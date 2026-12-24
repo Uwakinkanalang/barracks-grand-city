@@ -1,0 +1,24 @@
+import '@fontsource/big-shoulders-stencil-display/800';
+import '@fontsource/big-shoulders-stencil-display/700';
+import '@fontsource/barlow-condensed/500.css';
+import '@fontsource/barlow-condensed/600.css';
+import '@fontsource/barlow-condensed/700.css';
+import './ui/style.css';
+import { Game } from './game/game';
+import { RAPIER } from './game/physics';
+import { loadPeople } from './render/people';
+import peopleUrl from './assets/people.bin?url';
+import { loadCars } from './render/vehicles';
+import carsUrl from './assets/cars.bin?url';
+import { loadProps } from './world/props';
+import propsUrl from './assets/props.bin?url';
+
+const boot = document.getElementById('boot')!, bar = boot.querySelector<HTMLElement>('.bar i')!, msg = document.getElementById('bootmsg')!;
+const step = async (n: number, t: string) => { bar.style.transform = `scaleX(${n})`; msg.textContent = t; await new Promise((r) => setTimeout(r, 30)); };
+async function start() {
+  await step(0.1, 'Waking up the physics'); await RAPIER.init(); await step(0.25, 'Painting the signs'); await Promise.all([loadPeople(peopleUrl), loadCars(carsUrl), loadProps(propsUrl), ...['800 40px "Big Shoulders Stencil Display"', '600 40px "Barlow Condensed"', '700 40px "Barlow Condensed"'].map((f) => document.fonts.load(f).catch(() => null))]);
+  await step(0.4, 'Raising the skyline'); const game = new Game(document.getElementById('view') as HTMLCanvasElement, () => {}); await step(0.85, 'Letting the traffic in'); (window as unknown as { game: Game }).game = game; let last = performance.now(), failed = 0;
+  game.renderer.setAnimationLoop(() => { const now = performance.now(), dt = Math.max(0, (now - last) / 1000); last = now; try { game.frame(dt); failed = 0; } catch (e) { console.error(e); if (++failed > 30) { game.renderer.setAnimationLoop(null); fail(e); } } }); await step(1, 'Ready'); boot.classList.add('gone'); setTimeout(() => boot.remove(), 800);
+}
+function fail(e: unknown) { console.error(e); const gl = document.createElement('canvas').getContext('webgl2'); document.body.append(boot); boot.classList.remove('gone'); msg.textContent = gl ? 'Something broke while loading. Refresh the page to try again.' : 'This game needs WebGL 2. Turn on hardware acceleration or try another browser.'; }
+start().catch(fail);

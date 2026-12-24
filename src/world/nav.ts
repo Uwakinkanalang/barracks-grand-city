@@ -1,0 +1,109 @@
+import type { Building, CityData, REdge, RNode } from './citymap';
+import { clamp } from '../core/math';
+
+/** Road routing, traffic-signal timing and fast building queries. */
+export class Nav {
+  private cells = new Map<number, Building[]>();
+  private static CELL = 30;
+  constructor(readonly city: CityData) {
+    for (const b of city.buildings) {
+      if (!b.solid || b.y > 3) continue;
+      const C = Nav.CELL;
+      for (let i = Math.floor((b.x - b.w / 2 - 2) / C); i <= Math.floor((b.x + b.w / 2 + 2) / C); i++)
+        for (let j = Math.floor((b.z - b.d / 2 - 2) / C); j <= Math.floor((b.z + b.d / 2 + 2) / C); j++) {
+          const k = i * 4096 + j, a = this.cells.get(k);
+          if (a) a.push(b); else this.cells.set(k, [b]);
+        }
+    }
+  }
+  near(x: number, z: number): Building[] {
+    return this.cells.get(Math.floor(x / Nav.CELL) * 4096 + Math.floor(z / Nav.CELL)) || [];
+  }
+  /** Push a circle out of any building. Mutates and returns p. */
+  pushOut<T extends { x: number; z: number }>(p: T, r: number): T {
+    for (const b of this.near(p.x, p.z)) {
+      const hx = b.w / 2 + r, hz = b.d / 2 + r, dx = p.x - b.x, dz = p.z - b.z;
+      if (Math.abs(dx) >= hx || Math.abs(dz) >= hz) continue;
+      const ox = hx - Math.abs(dx), oz = hz - Math.abs(dz);
+      if (ox < oz) p.x = b.x + Math.sign(dx || 1) * hx; else p.z = b.z + Math.sign(dz || 1) * hz;
+    }
+    return p;
+  }
+  inside(x: number, z: number, r = 0) {
+    return this.near(x, z).some((b) => Math.abs(x - b.x) < b.w / 2 + r && Math.abs(z - b.z) < b.d / 2 + r);
+  }
+  /** True when no building stands between two points at eye level. */
+  clear(ax: number, az: number, bx: number, bz: number, pad = 0): boolean {
+    const dx = bx - ax, dz = bz - az, len = Math.hypot(dx, dz), steps = Math.ceil(len / (Nav.CELL * 0.45));
+    const seen = new Set<Building>();
+    for (let s = 0; s <= steps; s++) {
+      const t = steps ? s / steps : 0;
+      for (const b of this.near(ax + dx * t, az + dz * t)) {
+        if (seen.has(b)) continue;
+        seen.add(b);
+        let t0 = 0, t1 = 1;
+        for (const [o, d, c, h] of [[ax, dx, b.x, b.w / 2 + pad], [az, dz, b.z, b.d / 2 + pad]]) {
+          if (Math.abs(d) < 1e-6) { if (Math.abs(o - c) > h) { t0 = 2; break; } continue; }
+          const a = (c - h - o) / d, e = (c + h - o) / d;
+          t0 = Math.max(t0, Math.min(a, e)); t1 = Math.min(t1, Math.max(a, e));
+        }
+        if (t0 <= t1) return false;
+      }
+    }
+    return true;
+  }
+  nearestEdge(x: number, z: number, filter?: (e: REdge) => boolean) {
+    let best = this.city.edges[0], bd = Infinity, bt = 0;
+    for (const e of this.city.edges) {
+      if (filter && !filter(e)) continue;
+      const t = clamp((x - e.x1) * e.dx + (z - e.z1) * e.dz, 0, e.len), d = Math.hypot(x - e.x1 - e.dx * t, z - e.z1 - e.dz * t);
+      if (d < bd) { bd = d; best = e; bt = t; }
+    }
+    return { edge: best, t: bt, dist: bd, x: best.x1 + best.dx * bt, z: best.z1 + best.dz * bt };
+  }
+  /** Freeways have a barrier down the middle, so routes run along the right-hand carriageway. */
+  private keepRight(p: { x: number; z: number }[], freeway: boolean[]) {
+    const dir = (i: number) => { const a = p[i], b = p[i + 1], l = Math.hypot(b.x - a.x, b.z - a.z) || 1; return { x: (b.x - a.x) / l, z: (b.z - a.z) / l }; };
+    return p.map((q, i) => {
+      const on = [i - 1, i].filter((k) => freeway[k] && p[k + 1] && Math.hypot(p[k + 1].x - p[k].x, p[k + 1].z - p[k].z) > 0.5).map(dir); if (!on.length) return q;
+      const x = on.reduce((a, d) => a + d.x, 0), z = on.reduce((a, d) => a + d.z, 0), l = Math.hypot(x, z) || 1; return { x: q.x - (z / l) * 7, z: q.z + (x / l) * 7 };
+    });
+  }
+  private yard(x: number, z: number) { return this.city.yards.find((y) => x > y.w && x < y.e && z > y.n && z < y.s); }
+  /** A* over the road graph, leaving and entering fenced yards by their gate. Returns points from the start to the exact destination. */
+  route(ax: number, az: number, bx: number, bz: number): { x: number; z: number }[] {
+    const A = this.yard(ax, az), B = this.yard(bx, bz);
+    if (A !== B && A) return [{ x: ax, z: az }, { x: A.gate, z: A.s - 5 }, ...this.route(A.gate, A.s + 3, bx, bz)];
+    if (A !== B && B) return [...this.route(ax, az, B.gate, B.s + 3), { x: B.gate, z: B.s - 5 }, { x: bx, z: bz }];
+    if (A) return [{ x: ax, z: az }, { x: bx, z: bz }];
+    const { nodes, edges } = this.city, s = this.nearestEdge(ax, az), g = this.nearestEdge(bx, bz);
+    const end = g.dist < 3 ? [{ x: bx, z: bz }] : [{ x: g.x, z: g.z }, { x: bx, z: bz }];
+    if (s.edge === g.edge) return this.keepRight([{ x: s.x, z: s.z }, ...end], [s.edge.kind === 'freeway']);
+    const cost = new Map<number, number>(), from = new Map<number, number>(), open: number[] = [];
+    const h = (n: RNode) => Math.hypot(n.x - g.x, n.z - g.z);
+    cost.set(s.edge.a, s.t); cost.set(s.edge.b, s.edge.len - s.t); open.push(s.edge.a, s.edge.b);
+    let goal = -1, goalCost = Infinity;
+    while (open.length) {
+      let bi = 0;
+      for (let i = 1; i < open.length; i++) if (cost.get(open[i])! + h(nodes[open[i]]) < cost.get(open[bi])! + h(nodes[open[bi]])) bi = i;
+      const n = open.splice(bi, 1)[0], c = cost.get(n)!;
+      if (c >= goalCost) break;
+      if (n === g.edge.a && c + g.t < goalCost) { goal = n; goalCost = c + g.t; }
+      if (n === g.edge.b && c + g.edge.len - g.t < goalCost) { goal = n; goalCost = c + g.edge.len - g.t; }
+      for (const ei of nodes[n].edges) {
+        const e = edges[ei], m = e.a === n ? e.b : e.a, nc = c + e.len;
+        if (nc < (cost.get(m) ?? Infinity)) { cost.set(m, nc); from.set(m, n); if (!open.includes(m)) open.push(m); }
+      }
+    }
+    const ids: number[] = [];
+    for (let n: number | undefined = goal; n !== undefined && n >= 0; n = from.get(n)) ids.unshift(n);
+    const link = (a: number, b: number) => nodes[a].edges.some((e) => edges[e].kind === 'freeway' && (edges[e].a === b || edges[e].b === b));
+    return this.keepRight([{ x: s.x, z: s.z }, ...ids.map((n) => ({ x: nodes[n].x, z: nodes[n].z })), ...end], [s.edge.kind === 'freeway', ...ids.slice(1).map((n, i) => link(ids[i], n)), g.edge.kind === 'freeway']);
+  }
+  /** Signal state for traffic moving along the given axis. */
+  signal(node: RNode, alongZ: boolean, time: number): 'green' | 'yellow' | 'red' {
+    if (!node.light) return 'green';
+    const t = (time + node.phase) % 26, local = alongZ ? t : (t + 13) % 26;
+    return local < 9.5 ? 'green' : local < 12 ? 'yellow' : 'red';
+  }
+}

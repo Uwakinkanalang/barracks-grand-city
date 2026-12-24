@@ -1,0 +1,1 @@
+export function startServer(o?: { port?: number; host?: string; dist?: string; data?: string; quiet?: boolean; proxied?: boolean }): Promise<{ port: number; world: { d: any }; stop(): Promise<void> }>;

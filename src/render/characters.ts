@@ -1,0 +1,212 @@
+import * as THREE from 'three';
+import type { Appearance, WeaponId } from '../core/store';
+import { clamp01, pick, rand, wrapAngle } from '../core/math';
+import { patch } from './shared';
+import { FISTS_UP, GUARD, pose, type Clip, type Pose } from './moves';
+import { PARTS, PeopleMeshes, bindPose, sculpt, treads, type PartName } from './people';
+
+/** Bones: 0 hips 1 spine 2 chest 3 head | 4-6 left arm | 7-9 right arm | 10-12 left leg | 13-15 right leg. */
+const J: [number, number, number, number][] = [[-1, 0, 0.95, 0], [0, 0, 1.08, 0], [1, 0, 1.26, 0], [2, 0, 1.53, 0], [2, 0.185, 1.43, 0], [4, 0.2, 1.15, 0], [5, 0.205, 0.89, 0], [2, -0.185, 1.43, 0], [7, -0.2, 1.15, 0], [8, -0.205, 0.89, 0], [0, 0.095, 0.93, 0], [10, 0.1, 0.5, 0], [11, 0.1, 0.09, 0], [0, -0.095, 0.93, 0], [13, -0.1, 0.5, 0], [14, -0.1, 0.09, 0]];
+export const BONES = 16;
+export const PART = { cap: 'cap', shades: 'shades', pack: 'pack', vest: 'vest', officer: 'officer', jacket: 'jacket', bandana: 'bandana', boots: 'boots' } as const;
+type Extra = (typeof PART)[keyof typeof PART];
+
+// ---------------------------------------------------------------- appearance
+export interface Outfit { id: string; name: string; price: number; top: string; sleeve: string; fore: string; pants: string; shin: string; shoe: string; accent: string; parts?: Extra[]; acc?: string; print?: number; weave?: number }
+const S = 'skin';
+export const OUTFITS: Outfit[] = [
+  { id: 'fatigue', name: 'Barracks Fatigues', price: 0, top: '#5b6244', sleeve: '#5b6244', fore: S, pants: '#3c4032', shin: '#3c4032', shoe: '#2a2520', accent: '#2a2820', parts: ['boots'], print: 4, weave: 2 },
+  { id: 'street', name: 'Corner Standard', price: 0, top: '#e8e4da', sleeve: '#e8e4da', fore: S, pants: '#33405a', shin: '#33405a', shoe: '#c9c4ba', accent: '#26241f', print: 3, weave: 1 },
+  { id: 'leather', name: 'Night Shift Leather', price: 650, top: '#2b2524', sleeve: '#2b2524', fore: '#2b2524', pants: '#2c3444', shin: '#2c3444', shoe: '#1d1917', accent: '#8c2f2a', parts: ['jacket', 'boots'], weave: 1 },
+  { id: 'track', name: 'Lantern Mile Tracksuit', price: 480, top: '#8a2338', sleeve: '#8a2338', fore: '#8a2338', pants: '#8a2338', shin: '#8a2338', shoe: '#f0ece2', accent: '#f0c65a', parts: ['jacket'] },
+  { id: 'beach', name: 'Pelican Bay Casual', price: 320, top: '#2fa6a0', sleeve: '#2fa6a0', fore: S, pants: '#e2c48c', shin: S, shoe: '#a9743f', accent: '#f6e8c8', print: 5 },
+  { id: 'suit', name: 'Spire Executive', price: 2400, top: '#23283a', sleeve: '#23283a', fore: '#23283a', pants: '#23283a', shin: '#23283a', shoe: '#17120f', accent: '#efe9dc', parts: ['jacket'] },
+  { id: 'racer', name: 'Redline Racer', price: 1300, top: '#e0652a', sleeve: '#23262b', fore: '#23262b', pants: '#23262b', shin: '#23262b', shoe: '#e0652a', accent: '#f3f0e8', parts: ['jacket'] },
+  { id: 'tank', name: 'Heatwave Tank', price: 180, top: '#d9a32b', sleeve: S, fore: S, pants: '#4a4f58', shin: S, shoe: '#e6e2d8', accent: '#2c2a26' },
+];
+export const SKINS = ['#f0cdb0', '#dba985', '#c08a62', '#a9744f', '#7f5338', '#553626'];
+export const HAIR_COLORS = ['#1b1512', '#3b271b', '#6d4526', '#a9793f', '#d9b36a', '#8d8a86', '#9b2f2a', '#3f6fa8', '#c0508a'];
+export const ACC_NAMES = ['Field cap', 'Shades', 'Backpack'];
+export const HAIR_NAMES = ['Shaved', 'Short Crop', 'Buzz Cut', 'Long', 'Top Knot', 'Afro', 'Mohawk'];
+/** Everything the renderer needs to dress one person. */
+export interface Look { pal: Float32Array; parts: number[]; gender: number; scale: number; bulk: number; shape: number; hair: number; print: number; weave: number }
+const col = new THREE.Color(), bit = (n: PartName) => PARTS.indexOf(n), EYES = ['#4a3020', '#5c3d22', '#3b2a1c', '#6a7a4a', '#5a7f9c', '#7a6a4c'];
+interface Extras { print?: number; weave?: number; bulk?: number; shape?: number; eyes?: string }
+function makeLook(gender: number, skin: string, hair: number, hairColor: string, o: Outfit, parts: Extra[], acc: string, scale = 1, x: Extras = {}): Look {
+  const pal = new Float32Array(13 * 4), c = (s: string) => (s === S ? skin : s), all = [...parts, ...(o.parts || [])], lip = '#' + col.set(skin).multiplyScalar(0.7).lerp(new THREE.Color('#8a2f30'), gender ? 0.42 : 0.26).getHexString(), jacket = all.includes('jacket'), dark = new THREE.Color(o.shoe).getHSL({ h: 0, s: 0, l: 0 }).l < 0.35;
+  [skin, hairColor, o.top, jacket ? o.accent : o.top, x.eyes || EYES[Math.floor(((x.shape ?? 0.3) * 97) % EYES.length)], o.pants, dark ? '#1a1816' : '#e9e6df', o.shoe, jacket ? o.pants : o.accent, '#ecebe6', '#141417', lip, acc].forEach((s, i) => { col.set(c(s)); pal.set([col.r, col.g, col.b, 1], i * 4); });
+  if (jacket) { col.set(o.top).multiplyScalar(0.72); pal.set([col.r, col.g, col.b, 1], 8 * 4); }
+  const p: PartName[] = ['head', 'eyes'], bare = o.top === S; if (bare) p.push('torso', 'arms'); else { if (jacket || o.sleeve !== S) p.push('chest'); if (jacket) p.push('jacket', 'bib'); else if (o.sleeve === S) p.push('tank', 'yoke'); else if (o.fore === S) p.push('tee', 'forearms'); else p.push('longtop'); }
+  if (o.shin === S) p.push('shorts', 'legs'); else p.push('pants'); p.push(all.includes('boots') ? 'boots' : 'sneakers'); if (hair) p.push(('hair' + hair) as PartName); for (const e of all) if (e !== 'jacket' && e !== 'boots') p.push(e);
+  return { pal, parts: [...new Set(p)].map(bit), gender, scale: scale * (gender ? 0.955 : 1), bulk: x.bulk ?? 0, shape: x.shape ?? 0.3, hair: all.includes('cap') || all.includes('officer') ? 1 : hair, print: x.print ?? o.print ?? 0, weave: x.weave ?? o.weave ?? 0 };
+}
+export function lookFrom(a: Appearance): Look {
+  const o = OUTFITS.find((q) => q.id === a.outfit) || OUTFITS[0], p: Extra[] = []; if (a.accessory & 1) p.push(PART.cap); if (a.accessory & 2) p.push(PART.shades); if (a.accessory & 4) p.push(PART.pack);
+  return makeLook(a.gender, a.skin, a.accessory & 1 && (a.hair === 5 || a.hair === 6 || a.hair === 4) ? 2 : a.hair, a.hairColor, o, p, '#3b4a3a');
+}
+const TOPS = ['#c9544a', '#3d6fa3', '#e6dfd0', '#4b8a64', '#2d3038', '#d8a23c', '#7d5a9a', '#c77f9b', '#8c9aa6', '#6f4b3a', '#e2e6ea', '#1f4a56'], PANTS = ['#2f3b52', '#3b3a38', '#6b6250', '#1f2127', '#8a7a5e', '#4c5a6a', '#5b3f35'];
+export function randomLook(kind: 'ped' | 'beach' = 'ped'): Look {
+  const g = Math.random() < 0.5 ? 1 : 0, top = pick(TOPS), pants = pick(PANTS), long = Math.random() < 0.4, shorts = kind === 'beach' || Math.random() < 0.22, tank = kind === 'beach' ? Math.random() < 0.7 : Math.random() < 0.1, skin = pick(SKINS), parts: Extra[] = [];
+  if (Math.random() < 0.16) parts.push(PART.cap); if (Math.random() < 0.14) parts.push(PART.shades); if (Math.random() < 0.12) parts.push(PART.pack); if (long && Math.random() < 0.5) parts.push(PART.jacket);
+  const bare = kind === 'beach' && !g && Math.random() < 0.6, hair = parts.includes(PART.cap) ? 2 : g ? pick([3, 3, 4, 1, 5]) : pick([1, 1, 2, 2, 0, 5, 6, 3]);
+  return makeLook(g, skin, hair, pick(HAIR_COLORS.slice(0, 7)), { id: '', name: '', price: 0, top: bare ? S : top, sleeve: tank || bare ? S : top, fore: long && !tank && !bare ? top : S, pants, shin: shorts ? S : pants, shoe: pick(['#2a2522', '#e4e0d6', '#7a4a34', '#34424f']), accent: pick(['#26241f', '#e8e4da', '#6f5a40']) }, parts, pick(TOPS), rand(0.95, 1.05), { print: pick([0, 0, 0, 1, 2, 3, 3]), weave: ['#2f3b52', '#4c5a6a'].includes(pants) ? 1 : 0, bulk: Math.random() < 0.3 ? rand(0.4, 1) : rand(-0.25, 0.35), shape: Math.random() });
+}
+export type Role = 'cop' | 'swat' | 'gang' | 'boss' | 'clerk' | 'medic';
+export function roleLook(role: Role): Look {
+  const g = Math.random() < 0.4 ? 1 : 0, skin = pick(SKINS), hc = pick(HAIR_COLORS.slice(0, 4)), O = (top: string, pants: string, accent: string, shoe = '#17161a', fore = top): Outfit => ({ id: '', name: '', price: 0, top, sleeve: top, fore, pants, shin: pants, shoe, accent });
+  switch (role) {
+    case 'cop': return makeLook(g, skin, 2, hc, O('#33507a', '#1d2536', '#12151c', '#121216', S), [PART.officer, PART.vest, PART.boots], '#1a2233', 1, { bulk: rand(-0.1, 0.4), shape: Math.random() });
+    case 'swat': return makeLook(g, skin, 2, hc, O('#23272c', '#23272c', '#0f1114'), [PART.cap, PART.vest, PART.shades, PART.bandana, PART.boots], '#15181c', 1.03, { bulk: 0.3 });
+    case 'gang': return makeLook(g, skin, pick([1, 2, 6, 3]), hc, O(pick(['#2a2a2e', '#59331f', '#3a3f45']), pick(['#22252b', '#3b362e']), '#c9782c', '#221e1a', Math.random() < 0.5 ? S : '#2a2a2e'), [PART.jacket, ...(Math.random() < 0.6 ? [PART.bandana] : [])], '#c9782c', rand(0.98, 1.05), { bulk: rand(-0.1, 0.7), shape: Math.random(), weave: 1 });
+    case 'boss': return makeLook(0, '#c08a62', 1, '#8d8a86', O('#efe9dc', '#efe9dc', '#c9782c', '#5a3020'), [PART.jacket, PART.shades], '#c9782c', 1.04, { bulk: 0.75, shape: 0.8 });
+    case 'medic': return makeLook(g, skin, g ? 4 : 1, hc, O('#dfe8ea', '#2c6a72', '#c8372c', '#f0f0ec'), [], '#c8372c');
+    default: return makeLook(g, skin, g ? 3 : 1, hc, O('#e8e4da', '#33363d', '#8c2f2a', '#1c1a18', S), [], '#8c2f2a');
+  }
+}
+/** Named characters keep a fixed look. */
+export const CAST: Record<string, Look> = {
+  odette: makeLook(1, '#7f5338', 4, '#8d8a86', { id: '', name: '', price: 0, top: '#8c2f4a', sleeve: '#8c2f4a', fore: S, pants: '#2c2a30', shin: '#2c2a30', shoe: '#2a2420', accent: '#f0e6d2' }, [PART.jacket], '#f0e6d2'),
+  ruckus: makeLook(0, '#dba985', 6, '#9b2f2a', { id: '', name: '', price: 0, top: '#4c5a6a', sleeve: S, fore: S, pants: '#3a4552', shin: '#3a4552', shoe: '#2a2320', accent: '#d8a23c' }, [], '#d8a23c', 1.06),
+  vesper: makeLook(1, '#f0cdb0', 3, '#3f6fa8', { id: '', name: '', price: 0, top: '#25272d', sleeve: '#25272d', fore: '#25272d', pants: '#6b2f7a', shin: '#6b2f7a', shoe: '#e8e4da', accent: '#25e0ff' }, [PART.jacket, PART.shades], '#25e0ff'),
+  imani: makeLook(1, '#553626', 5, '#1b1512', { id: '', name: '', price: 0, top: '#e0a83a', sleeve: '#e0a83a', fore: S, pants: '#e9e2d2', shin: S, shoe: '#a9743f', accent: '#3d6f63' }, [], '#3d6f63'),
+  pryce: roleLook('boss'),
+};
+
+/** Put a cap on someone, flattening hair that would poke through it. */
+export function wearCap(l: Look) { l.parts = l.parts.filter((p) => !PARTS[p].startsWith('hair') && PARTS[p] !== 'cap'); l.parts.push(bit('cap'), bit('hair2')); l.hair = 2; }
+
+// ---------------------------------------------------------------- posing
+export type Stance = 'move' | 'air' | 'swim' | 'sit' | 'ride' | 'dead' | 'down' | 'handsup' | 'cower' | 'phone' | 'talk' | 'arrest' | 'bench' | 'squat' | 'work' | 'dance' | 'lounge';
+/** Lying flat, with the body turned about the heels. */
+const FLAT = new Set<Stance>(['dead', 'down', 'bench']);
+let soles: number[][][] | null = null;
+/** Shoe contact points for each foot, measured from its ankle with the sculpt's splayed stance undone. */
+const contacts = () => { if (soles) return soles; const fix = limbFix(), T = treads(); return (soles = [12, 15].map((b, i) => { const [c, s, ox, oy] = fix[b]!, [, jx, jy, jz] = J[b]; return T.map(([x, y, z]) => { const u = i ? -x : x; return [u * c + y * s + ox - jx, -u * s + y * c + oy - jy, z - jz]; }); })); };
+const row = new Float64Array(3);
+const turnRow = (a: Float32Array, b: number) => { const ex = a[b * 3], ey = a[b * 3 + 1], ez = a[b * 3 + 2], cx = Math.cos(ex), sx = Math.sin(ex), cY = Math.cos(ey), sY = Math.sin(ey), cz = Math.cos(ez), sz = Math.sin(ez), [p, q, r] = row; row[0] = p * (cY * cz + sY * sx * sz) + q * cx * sz + r * (-sY * cz + cY * sx * sz); row[1] = p * (-cY * sz + sY * sx * cz) + q * cx * cz + r * (sY * sz + cY * sx * cz); row[2] = p * sY * cx - q * sx + r * cY * cx; };
+/** Height of a foot's lowest point when the hips are at their resting height. */
+function lowest(a: Float32Array, foot: 0 | 1) {
+  row[0] = row[2] = 0; row[1] = 1; let y = J[0][2], from = 0; turnRow(a, 0);
+  for (let b = 10 + foot * 3, k = 0; k < 3; k++, b++) { y += row[0] * (J[b][1] - J[from][1]) + row[1] * (J[b][2] - J[from][2]) + row[2] * (J[b][3] - J[from][3]); turnRow(a, b); from = b; }
+  let low = 9; for (const p of contacts()[foot]) low = Math.min(low, row[0] * p[0] + row[1] * p[1] + row[2] * p[2]); return y + low;
+}
+const tops = new Map<Pose, Pose>(); /** Only the arms and torso of a pose, for guarding while on the move. */
+const upper = (p: Pose) => { let u = tops.get(p); if (!u) { const { h: _h, ll: _a, lk: _b, rl: _c, rk: _d, ...rest } = p; tops.set(p, (u = rest)); } return u; };
+export class Rig {
+  a = new Float32Array(BONES * 3); t = new Float32Array(BONES * 3); y = 0; pitch = 0; tp = 0; roll = 0; phase = Math.random() * 6; time = Math.random() * 10;
+  stance: Stance = 'move'; speed = 0; crouch = false; aim = 0; aimPitch = 0; weapon: WeaponId = 'fists'; punch = 0; punchSide = 1; recoil = 0; reload = 0; hit = 0; lean = 0; flail = 0; /** How far through a lift: 0 resting, 1 at full effort. */ effort = 0; carry = false;
+  /** A hand-to-hand move playing over the usual pose, and how far a fighting stance has taken over. */ clip: Clip | null = null; ct = 0; guard = 0; turn = 0; tilt = 0; private pace = 1; private ready = 0; private left = 0;
+  play(c: Clip, pace = 1) { this.left = wrapAngle(this.turn); this.clip = c; this.ct = 0; this.pace = pace; }
+  snap = false; /** Height of the ground under the left and right foot, relative to where the body stands. */ under = [0, 0];
+  /** Set the hips so the planted shoe rests exactly on the ground, then bend a knee if the other foot is on something higher. */
+  private plant(lift: number, dt: number) {
+    const a = this.a, [g0, g1] = this.under, g = Math.min(g0, g1), y = g - Math.min(lowest(a, 0), lowest(a, 1)) + lift; if (Math.abs(y - this.y) < 0.13) this.y = y; else this.y += (y - this.y) * (1 - Math.exp(-22 * dt));
+    for (const f of [0, 1] as const) { const o = 30 + f * 9, th = a[o], sh = a[o + 3], an = a[o + 6], want = this.under[f] - this.y; let d = 0; const at = (k: number) => { a[o] = th - k; a[o + 3] = sh + 2 * k; a[o + 6] = an - k; return lowest(a, f); }; for (let k = 0; k < 6; k++) { const h = at(d), miss = want - h; if (miss < 0.001 && (k === 0 || miss > -0.004)) break; const e = d + 0.04, slope = (at(e) - h) / 0.04; d = Math.min(1.3, Math.max(0, d + (slope > 0.05 ? miss / slope : 0.25))); at(d); } }
+  }
+  update(dt: number) {
+    const t = this.t, set = (b: number, x: number, y = 0, z = 0) => { t[b * 3] = x; t[b * 3 + 1] = y; t[b * 3 + 2] = z; }; t.fill(0); this.time += dt; this.tp = 0;
+    const T = this.time, v = this.speed, armed = this.weapon !== 'fists' && this.weapon !== 'bat' && this.weapon !== 'blade', long = this.weapon === 'rifle' || this.weapon === 'shotgun' || this.weapon === 'smg'; let auto = true, y = 0, rate = 16;
+    this.punch = Math.max(0, this.punch - dt * 2.9); this.recoil = Math.max(0, this.recoil - dt * 7); this.hit = Math.max(0, this.hit - dt * 3.4);
+    switch (this.stance) {
+      case 'move': {
+        const run = clamp01((v - 2.2) / 2.6), go = clamp01(v / 1.1), stride = 1.55 + run * 1.75; this.phase += ((v * dt) / stride) * 6.283; const s = Math.sin(this.phase), c = Math.cos(this.phase), A = go * (0.46 + run * 0.42), K = go * (0.8 + run * 0.95); if (go > 0.4) rate = 30;
+        set(10, -s * A - run * 0.24, 0, 0.02); set(13, s * A - run * 0.24, 0, -0.02); set(11, 0.07 + K * Math.max(0, Math.cos(this.phase + 0.35)) + run * 0.2); set(14, 0.07 + K * Math.max(0, -Math.cos(this.phase + 0.35)) + run * 0.2); 
+        set(4, s * A * 0.85 + run * 0.1, 0, 0.09 + run * 0.09); set(7, -s * A * 0.85 + run * 0.1, 0, -0.09 - run * 0.09); set(5, -0.16 - run * 1.25); set(8, -0.16 - run * 1.25);
+        set(0, 0, s * 0.1 * go, c * 0.03 * go); set(1, 0.03 + run * 0.13, -s * 0.09 * go); set(2, 0.02 + run * 0.05, -s * 0.1 * go); set(3, -run * 0.12);
+        if (go < 0.2) { const b = Math.sin(T * 1.7); t[6] = 0.015 + b * 0.016; t[7] = Math.sin(T * 0.5) * 0.05; t[10] = Math.sin(T * 0.37) * 0.22; t[14] += b * 0.02; t[23] -= b * 0.02; t[32] = 0.05; t[41] = -0.05; }
+        if (this.crouch) { t[30] -= 0.95; t[39] -= 0.95; t[33] += 1.5; t[42] += 1.5; t[3] += 0.34; t[9] -= 0.3; }
+        break;
+      }
+      case 'air': set(10, -0.7); set(11, 1); set(13, 0.12); set(14, 0.6); set(4, -0.5, 0, 0.6); set(7, -0.4, 0, -0.6); set(5, -0.6); set(8, -0.6); set(1, 0.12); auto = false; break;
+      case 'swim': { this.phase += dt * (2.2 + v * 1.1); const s = this.phase, k = v > 0.4 ? 1 : 0; this.tp = 1.25 * k; set(4, k ? -1.6 - Math.sin(s) * 1.5 : -0.6, 0, k ? 0.2 : 0.8 + Math.sin(s) * 0.3); set(7, k ? -1.6 + Math.sin(s) * 1.5 : -0.6, 0, k ? -0.2 : -0.8 - Math.sin(s) * 0.3); set(5, -0.4); set(8, -0.4); set(10, Math.sin(s * 2) * 0.35); set(13, -Math.sin(s * 2) * 0.35); set(11, 0.3); set(14, 0.3); set(3, -0.8 * k); y = k ? 0.1 : -1.3; auto = false; break; }
+      case 'sit': case 'ride': { const r = this.stance === 'ride'; set(10, r ? -1.15 : -1.45, 0, r ? 0.3 : 0.1); set(13, r ? -1.15 : -1.45, 0, r ? -0.3 : -0.1); set(11, r ? 1.5 : 1.2); set(14, r ? 1.5 : 1.2); set(1, r ? 0.38 : -0.1); set(2, r ? 0.2 : 0, 0, this.lean * 0.3); set(3, r ? -0.4 : 0); set(4, r ? -1.2 : -0.95, 0, 0.1); set(7, r ? -1.2 : -0.95, 0, -0.1); set(5, r ? -0.35 : -0.55); set(8, r ? -0.35 : -0.55); y = -0.95; auto = false; break; }
+      case 'lounge': set(10, -1.45, 0, 0.12); set(13, -1.45, 0, -0.12); set(11, 1.35); set(14, 1.35); set(1, -0.16); set(2, 0.04 + Math.sin(T * 1.6) * 0.012); set(3, 0.1, Math.sin(T * 0.4) * 0.25); set(4, -0.25, 0, 0.16); set(7, -0.3, 0, -0.16); set(5, -0.85, 0.3); set(8, -0.8, -0.3); y = -0.95; auto = false; break;
+      case 'dead': this.tp = -1.52; set(4, -0.3, 0, 0.9); set(7, 0.2, 0, -0.6); set(5, -0.4); set(8, -0.7); set(10, -0.15, 0, 0.16); set(13, -0.35, 0, -0.1); set(14, 0.5); set(3, 0.1, 0.5); y = 0.13; auto = false; rate = 8; break;
+      case 'down': this.tp = -1.45 + Math.sin(T * 9) * 0.3 * this.flail; set(4, -0.8 + Math.sin(T * 11) * this.flail, 0, 1); set(7, -0.5 - Math.sin(T * 10) * this.flail, 0, -1); set(10, -0.4 + Math.sin(T * 8) * 0.5 * this.flail); set(13, -0.1 - Math.sin(T * 9) * 0.5 * this.flail); set(11, 0.6); set(14, 0.3); y = 0.13; auto = false; rate = 9; break;
+      case 'handsup': set(4, -2.7, 0, 0.35); set(7, -2.7, 0, -0.35); set(5, -0.5); set(8, -0.5); set(3, 0.1); break;
+      case 'arrest': set(4, 0.6, 0, 0.12); set(7, 0.6, 0, -0.12); set(5, -0.9, 0.7); set(8, -0.9, -0.7); set(1, 0.25); set(3, 0.35); break;
+      case 'cower': set(10, -1.2); set(13, -1.35); set(11, 2.05); set(14, 2.1); set(1, 0.6); set(2, 0.3); set(3, 0.4); set(4, -2.2, 0, 0.3); set(7, -2.2, 0, -0.3); set(5, -1.7); set(8, -1.7); break;
+      case 'bench': { const e = this.effort; this.tp = -1.5; set(4, -0.75 - e * 0.8, 0, 0.75 - e * 0.55); set(7, -0.75 - e * 0.8, 0, -0.75 + e * 0.55); set(5, -1.5 + e * 1.4); set(8, -1.5 + e * 1.4); set(10, 0.25, 0, 0.2); set(13, 0.25, 0, -0.2); set(11, 1.25); set(14, 1.25); set(12, 0.1); set(15, 0.1); set(3, 0.1); y = 0.56; auto = false; rate = 20; break; }
+      case 'squat': { const e = this.effort; set(10, -0.12 - e * 1.35, 0, 0.12); set(13, -0.12 - e * 1.35, 0, -0.12); set(11, 0.14 + e * 1.85); set(14, 0.14 + e * 1.85); set(0, e * 0.35); set(1, 0.1 + e * 0.12); set(3, -e * 0.3); set(4, -0.3, 0.8, 0.8); set(7, -0.3, -0.8, -0.8); set(5, -2.7); set(8, -2.7); rate = 20; break; }
+      case 'work': set(1, 0.22, Math.sin(T * 2.4) * 0.12); set(2, 0.12); set(3, 0.22); set(4, -1.0 + Math.sin(T * 6.4) * 0.26, -0.1, 0.12); set(5, -0.75 - Math.sin(T * 6.4) * 0.3); set(7, -1.0 - Math.sin(T * 6.4 + 0.7) * 0.26, 0.1, -0.12); set(8, -0.75 + Math.sin(T * 6.4 + 0.7) * 0.3); set(10, -0.12, 0, 0.05); set(13, 0.05, 0, -0.05); set(11, 0.14); set(14, 0.08); break;
+      case 'dance': { const b = Math.sin(T * 3.8), q = Math.sin(T * 7.6); set(0, 0.04, b * 0.22, b * 0.07); set(1, 0.06, -b * 0.2, -b * 0.08); set(2, 0.02, -b * 0.12); set(3, q * 0.09, b * 0.12); set(4, -0.9 + q * 0.35, 0, 0.4); set(7, -0.9 - q * 0.35, 0, -0.4); set(5, -1.55 - q * 0.25); set(8, -1.55 + q * 0.25); set(10, -0.18 - Math.max(0, b) * 0.4, 0, 0.12); set(13, -0.18 + Math.min(0, b) * 0.4, 0, -0.12); set(11, 0.34 + Math.max(0, b) * 0.6); set(14, 0.34 - Math.min(0, b) * 0.6); break; }
+      case 'phone': set(7, -0.55, 0, -0.3); set(8, -2.25); set(3, 0.12, -0.1, 0.12); set(4, 0.05, 0, 0.09); set(5, -0.3); set(1, 0.03, Math.sin(T * 0.6) * 0.15); break;
+      case 'talk': set(4, -0.35 - Math.max(0, Math.sin(T * 2.1)) * 0.4, 0, 0.15); set(5, -1.1 - Math.sin(T * 3.1) * 0.35); set(7, -0.2 - Math.max(0, Math.sin(T * 1.7 + 2)) * 0.5, 0, -0.15); set(8, -0.9 - Math.sin(T * 2.6 + 1) * 0.4); set(3, Math.sin(T * 2.3) * 0.06, Math.sin(T * 0.9) * 0.15); set(1, 0.03); break;
+    }
+    if (this.stance === 'move' || this.stance === 'air' || (this.stance === 'sit' && this.aim > 0.5)) {
+      const p = -this.aimPitch, rc = this.recoil; // layered upper body
+      if (this.aim > 0.5 && armed) { rate = Math.max(rate, 22); if (long) { set(2, p * 0.35, -0.42); set(1, p * 0.2); set(7, -1.02 + p * 0.55 - rc * 0.1, 0.4, -0.18); set(8, -0.62 - rc * 0.12, 0, 0.1); set(9, 0.12); set(4, -1.3 + p * 0.55, -0.12, 0.1); set(5, -0.42, -0.5); set(3, p * 0.3, 0.38); } else { set(1, p * 0.2, -0.12); set(2, p * 0.3, -0.12); set(7, -1.5 + p * 0.5 - rc * 0.35, 0.22); set(8, -0.06); set(4, -1.36 + p * 0.5 - rc * 0.3, -0.45); set(5, -0.35, -0.3); set(3, p * 0.35, 0.2); } }
+      else if (long && armed) { set(7, -0.42, 0.25, -0.12); set(8, -1.2, 0.2); set(4, -0.78, -0.3, 0.06); set(5, -1.0, -0.5); }
+      if (this.carry) { set(4, -0.72, -0.12, 0.1); set(7, -0.72, 0.12, -0.1); set(5, -0.95); set(8, -0.95); set(1, -0.05); }
+      if (this.reload > 0) { set(7, -0.7, 0.2, -0.1); set(8, -1.1); set(4, -0.75 + Math.sin(T * 9) * 0.22, -0.4); set(5, -1.35); set(3, 0.35); rate = 18; }
+      if (this.punch > 0) { const q = this.punch, ext = Math.sin(clamp01((1 - q) * 1.5) * Math.PI); rate = 34; if (this.weapon === 'bat') { set(7, -2.5 + (1 - q) * 2.4, 0.5 - ext * 0.9, -0.4); set(8, -1.1 + ext); set(4, -2 + (1 - q) * 1.7, -0.7); set(5, -1.1); set(2, 0.1 + ext * 0.2, 0.5 - ext * 1.1); } else { const sL = this.punchSide > 0; set(sL ? 4 : 7, -0.75 - ext * 0.8, sL ? -0.35 * ext : 0.35 * ext, 0); set(sL ? 5 : 8, -1.9 + ext * 1.8); set(sL ? 7 : 4, -0.75, 0, 0); set(sL ? 8 : 5, -2); set(2, 0.14, (sL ? -1 : 1) * ext * 0.5); } }
+      if (this.weapon === 'blade' && !this.carry) { set(7, -0.12, 0, -0.24); set(8, -1.95); set(9, 0.1); } // resting on the shoulder
+      const on = this.guard && !this.clip && this.stance === 'move' ? 1 : 0; this.ready += (on - this.ready) * (1 - Math.exp(-9 * dt)); if (this.ready > 0.02) { const G = this.weapon === 'fists' ? FISTS_UP : GUARD, still = 1 - clamp01(v / 1.4); pose({ dur: 1, keys: [{ t: 0, p: upper(G) }] }, 0, t, this.ready * (0.45 + 0.55 * still)); if (still > 0) { pose({ dur: 1, keys: [{ t: 0, p: G }] }, 0, t, this.ready * still); t[33] += Math.sin(T * 5) * 0.05; t[42] += Math.sin(T * 5) * 0.05; } }
+      if (this.hit > 0 && !this.clip) { t[3] -= this.hit * 0.3; t[6] -= this.hit * 0.25; t[10] += this.hit * 0.4; }
+    }
+    this.left *= Math.exp(-16 * dt); this.turn = this.left; this.tilt = 0; const C = this.clip; if (C) { this.ct += dt * this.pace; if (this.ct >= C.dur || (this.stance !== 'move' && this.stance !== 'air')) this.clip = null; else { const q = pose(C, this.ct, t, Math.min(1, this.ct / 0.05, (C.dur - this.ct) / 0.12)); this.turn += q.turn; this.tilt = q.tilt; rate = 46; } }
+    if (auto) { const w = this.stance === 'move' ? 0.9 - 0.45 * clamp01((v - 2.2) / 2.6) : 1; for (const o of [30, 39]) t[o + 6] = Math.max(-0.95, Math.min(0.5, -(t[0] + t[o] + t[o + 3]) * w)); } // ankles keep the soles close to flat
+    const k = this.snap ? 1 : 1 - Math.exp(-rate * dt), a = this.a; this.snap = false; for (let i = 0; i < a.length; i++) a[i] += (t[i] - a[i]) * k;
+    if (auto) this.plant(this.stance === 'move' && v > 3 ? Math.abs(Math.cos(this.phase)) * 0.045 * clamp01((v - 3) / 3) : 0, dt); else this.y += (y - this.y) * (1 - Math.exp(-12 * dt));
+    this.pitch += (this.tp - this.pitch) * (1 - Math.exp(-(this.stance === 'dead' ? 7 : 10) * dt));
+  }
+}
+
+// ---------------------------------------------------------------- renderer
+export interface CharView { x: number; y: number; z: number; heading: number; rig: Rig; look: Look; visible?: boolean; /** Shrinks someone slightly so they fit under a low roof. */ fit?: number; /** Full orientation, for a rider who leans and pitches with the bike. */ quat?: THREE.Quaternion }
+const TW = 64, tmpW = new Float64Array(BONES * 12);
+/** The sculpts stand with arms and legs apart; this undoes that per limb so a zero pose hangs straight. */
+export function limbFix() { const { arm, leg } = bindPose(); return J.map((_, b) => { if (b < 4) return null; const left = b < 7 || (b > 9 && b < 13), isArm = b < 10, [, px, py] = J[isArm ? (left ? 4 : 7) : left ? 10 : 13], q = (left ? 1 : -1) * (isArm ? arm : leg), c = Math.cos(q), s = Math.sin(q); return [c, s, px - (c * px + s * py), py - (-s * px + c * py)]; }); }
+/** World matrix of every bone, plus the skinning matrices the shader reads, for one person. */
+export function skeleton(c: CharView, W: Float64Array, D: Float32Array, row: number, fix: (number[] | null)[]) {
+  const r = c.rig, a = r.a, s = c.look.scale * (c.fit ?? 1), h0 = c.heading + r.turn, pt = r.pitch + r.tilt, sy = Math.sin(h0), cy = Math.cos(h0), sp = Math.sin(pt), cp = Math.cos(pt);
+  for (let b = 0; b < BONES; b++) {
+    const [p, jx, jy, jz] = J[b], ex = a[b * 3], ey = a[b * 3 + 1], ez = a[b * 3 + 2], cx = Math.cos(ex), sx = Math.sin(ex), cY = Math.cos(ey), sY = Math.sin(ey), cz = Math.cos(ez), sz = Math.sin(ez);
+    const l0 = cY * cz + sY * sx * sz, l1 = -cY * sz + sY * sx * cz, l2 = sY * cx, l3 = cx * sz, l4 = cx * cz, l5 = -sx, l6 = -sY * cz + cY * sx * sz, l7 = sY * sz + cY * sx * cz, l8 = cY * cx, o = b * 12;
+    let P0, P1, P2, P3, P4, P5, P6, P7, P8, tx, ty, tz;
+    if (p < 0) { P0 = cy * s; P1 = sy * sp * s; P2 = sy * cp * s; P3 = 0; P4 = cp * s; P5 = -sp * s; P6 = -sy * s; P7 = cy * sp * s; P8 = cy * cp * s; if (c.quat) { const { x, y, z, w } = c.quat; P0 = (1 - 2 * (y * y + z * z)) * s; P1 = 2 * (x * y - w * z) * s; P2 = 2 * (x * z + w * y) * s; P3 = 2 * (x * y + w * z) * s; P4 = (1 - 2 * (x * x + z * z)) * s; P5 = 2 * (y * z - w * x) * s; P6 = 2 * (x * z - w * y) * s; P7 = 2 * (y * z + w * x) * s; P8 = (1 - 2 * (x * x + y * y)) * s; } const h = jy + r.y, flat = FLAT.has(r.stance), ry = flat ? jy : h, base = flat ? r.y : 0; tx = c.x + P1 * ry; ty = c.y + P4 * ry + base; tz = c.z + P7 * ry; }
+    else { const q = p * 12, dx = jx - J[p][1], dy = jy - J[p][2], dz = jz - J[p][3]; P0 = W[q]; P1 = W[q + 1]; P2 = W[q + 2]; P3 = W[q + 4]; P4 = W[q + 5]; P5 = W[q + 6]; P6 = W[q + 8]; P7 = W[q + 9]; P8 = W[q + 10]; tx = W[q + 3] + P0 * dx + P1 * dy + P2 * dz; ty = W[q + 7] + P3 * dx + P4 * dy + P5 * dz; tz = W[q + 11] + P6 * dx + P7 * dy + P8 * dz; }
+    const m0 = P0 * l0 + P1 * l3 + P2 * l6, m1 = P0 * l1 + P1 * l4 + P2 * l7, m2 = P0 * l2 + P1 * l5 + P2 * l8, m3 = P3 * l0 + P4 * l3 + P5 * l6, m4 = P3 * l1 + P4 * l4 + P5 * l7, m5 = P3 * l2 + P4 * l5 + P5 * l8, m6 = P6 * l0 + P7 * l3 + P8 * l6, m7 = P6 * l1 + P7 * l4 + P8 * l7, m8 = P6 * l2 + P7 * l5 + P8 * l8;
+    W[o] = m0; W[o + 1] = m1; W[o + 2] = m2; W[o + 3] = tx; W[o + 4] = m3; W[o + 5] = m4; W[o + 6] = m5; W[o + 7] = ty; W[o + 8] = m6; W[o + 9] = m7; W[o + 10] = m8; W[o + 11] = tz;
+    const d = row + b * 12; D[d] = m0; D[d + 1] = m1; D[d + 2] = m2; D[d + 3] = tx - m0 * jx - m1 * jy - m2 * jz; D[d + 4] = m3; D[d + 5] = m4; D[d + 6] = m5; D[d + 7] = ty - m3 * jx - m4 * jy - m5 * jz; D[d + 8] = m6; D[d + 9] = m7; D[d + 10] = m8; D[d + 11] = tz - m6 * jx - m7 * jy - m8 * jz;
+    const F = fix[b]; if (F) { const [k, q, ox, oy] = F; for (let e = d; e < d + 12; e += 4) { const u = D[e], v = D[e + 1]; D[e] = u * k - v * q; D[e + 1] = u * q + v * k; D[e + 3] += u * ox + v * oy; } }
+  }
+}
+const GRIP = PARTS.indexOf('grip'), HANDS = PARTS.indexOf('hands'), JACKET = PARTS.indexOf('jacket');
+export class CharacterRenderer {
+  readonly group = new THREE.Group(); private data: Float32Array; private tex: THREE.DataTexture; private meshes: PeopleMeshes; private fix = limbFix(); private n = 0; private guns = new Map<WeaponId, THREE.InstancedMesh>(); private M = new THREE.Matrix4(); private eye = new THREE.Vector3(); private zoom = 1;
+  constructor(private max = 96) {
+    this.data = new Float32Array(TW * max * 4); this.tex = new THREE.DataTexture(this.data, TW, max, THREE.RGBAFormat, THREE.FloatType); this.meshes = new PeopleMeshes(this.tex, max); this.group.add(this.meshes.group);
+    const gm = patch(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.4, metalness: 0.55 }), { key: 'gun' });
+    for (const id of ['bat', 'blade', 'pistol', 'smg', 'shotgun', 'rifle'] as WeaponId[]) { const im = new THREE.InstancedMesh(weaponGeometry(id), gm, 40); im.count = 0; im.frustumCulled = false; im.castShadow = true; this.guns.set(id, im); this.group.add(im); }
+  }
+  /** Detail follows how large someone appears on screen, so zooming in sharpens them too. */
+  begin(cam?: THREE.PerspectiveCamera) { this.n = 0; this.meshes.begin(); if (cam) { this.eye.copy(cam.position); this.zoom = Math.tan((cam.fov * Math.PI) / 360) / 0.55; } for (const g of this.guns.values()) g.count = 0; }
+  add(c: CharView) {
+    if (this.n >= this.max || c.visible === false) return;
+    const slot = this.n++, row = slot * TW * 4, D = this.data, r = c.rig, W = tmpW; skeleton(c, W, D, row, this.fix);
+    D.set(c.look.pal, row + 48 * 4); const L = c.look, e = row + 61 * 4; D[e] = L.gender; D[e + 1] = L.bulk; D[e + 2] = L.shape; D[e + 4] = L.hair + L.gender * 100; D[e + 5] = L.parts.includes(JACKET) ? 1 : 0; D[e + 7] = L.weave + L.print * 10;
+    const far = Math.hypot(c.x - this.eye.x, c.y + 1 - this.eye.y, c.z - this.eye.z) * this.zoom, lod = far < 7.5 ? 0 : far < 24 ? 1 : 2; for (const p of L.parts) if (lod < 2 || PARTS[p] !== 'eyes') this.meshes.add(p, lod, slot);
+    this.meshes.add(r.weapon !== 'fists' || r.punch > 0 || r.clip || r.guard || r.carry || r.stance === 'bench' || r.stance === 'squat' || r.stance === 'work' || r.stance === 'sit' || r.stance === 'ride' || r.stance === 'phone' ? GRIP : HANDS, lod, slot);
+    const g = this.guns.get(r.weapon); if (g && g.count < 40 && !r.carry && r.stance !== 'bench' && r.stance !== 'squat' && r.stance !== 'work' && r.stance !== 'dead' && r.stance !== 'swim' && r.stance !== 'down') {
+      const o = 9 * 12, u = W[o + 1], v = W[o + 5], w = W[o + 9]; // hand joint, gripped just below the wrist
+      this.M.set(W[o], W[o + 2], -u, W[o + 3] - u * 0.06, W[o + 4], W[o + 6], -v, W[o + 7] - v * 0.06, W[o + 8], W[o + 10], -w, W[o + 11] - w * 0.06, 0, 0, 0, 1); g.setMatrixAt(g.count++, this.M);
+    }
+  }
+  end() { this.meshes.end(); this.tex.needsUpdate = true; for (const g of this.guns.values()) g.instanceMatrix.needsUpdate = true; }
+}
+/** A slim, gently curved parade saber with a knuckle guard, gripped at the origin and pointing up. */
+function saber(): THREE.BufferGeometry {
+  const pos: number[] = [], rgb: number[] = [], idx: number[] = [], C = new THREE.Color(), loft = (rings: { y: number; z: number; w: number; d: number; x?: number }[], sides: number, color: (i: number, k: number) => string) => { rings.forEach((r, i) => { for (let k = 0; k <= sides; k++) { const a = (k / sides) * Math.PI * 2; pos.push((r.x || 0) + Math.cos(a) * r.w, r.y, r.z + Math.sin(a) * r.d); C.set(color(i, k % sides)); rgb.push(C.r, C.g, C.b); if (i && k) { const b = pos.length / 3 - 1, n = sides + 1; idx.push(b, b - 1, b - n, b - 1, b - 1 - n, b - n); } } }); };
+  const curve = (y: number) => 0.05 * (y / 0.95) ** 2 - 0.006, N = 14; loft(Array.from({ length: N + 1 }, (_, i) => { const u = i / N, y = 0.07 + u * 0.88, tip = Math.min(1, (1 - u) * 7); return { y, z: curve(y) + (1 - tip) * 0.012, w: 0.0042 * (0.35 + 0.65 * tip), d: 0.0165 * (1 - u * 0.28) * Math.max(0.05, tip) }; }), 4, (_i, k) => (k === 1 || k === 3 ? '#eef3f6' : '#aab4bb'));
+  loft([-0.075, -0.05, 0, 0.05, 0.062].map((y, i) => ({ y, z: 0, w: [0.011, 0.0135, 0.015, 0.0135, 0.012][i], d: [0.012, 0.016, 0.018, 0.016, 0.013][i] })), 8, (i) => (i % 2 ? '#241d1a' : '#312723')); loft([[-0.1, 0.006], [-0.094, 0.017], [-0.08, 0.018], [-0.073, 0.01]].map(([y, r]) => ({ y, z: 0, w: r, d: r })), 8, () => '#d9a441'); loft([[0.058, 0.02, 0.05], [0.066, 0.024, 0.056], [0.074, 0.02, 0.05]].map(([y, w, d]) => ({ y, z: -0.012, w, d })), 10, () => '#d9a441');
+  loft(Array.from({ length: 9 }, (_, i) => { const a = (i / 8) * Math.PI; return { y: 0.064 - (i / 8) * 0.148, z: -0.012 - Math.sin(a) * 0.05, w: 0.0065, d: 0.005 }; }), 5, () => '#c9932f');
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(rgb, 3)); g.setIndex(idx); g.computeVertexNormals(); return g;
+}
+const STEEL = ['#2c2f33', '#191a1c', '#4c5157', '#6d452a', '#b08a56', '#e0702a', '#2b6f8f', '#4d523f'];
+/** Sculpted, made-up weapons with contact shading baked into the vertex colours. */
+export function weaponGeometry(id: WeaponId): THREE.BufferGeometry {
+  if (id === 'blade') return saber(); const l = sculpt('gun-' + id), n = l.p.length / 4, g = new THREE.BufferGeometry(), pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), rgb = new Float32Array(n * 3), c = new THREE.Color();
+  for (let v = 0; v < n; v++) { for (let k = 0; k < 3; k++) { pos[v * 3 + k] = l.p[v * 4 + k]; nor[v * 3 + k] = l.q[v * 4 + k] / 127; } c.set(STEEL[l.p[v * 4 + 3]]).multiplyScalar(0.25 + (0.85 * Math.max(0, l.q[v * 4 + 3])) / 127); rgb.set([c.r, c.g, c.b], v * 3); }
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); g.setAttribute('color', new THREE.BufferAttribute(rgb, 3)); g.setIndex(new THREE.BufferAttribute(l.idx, 1)); return g;
+}

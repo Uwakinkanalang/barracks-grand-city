@@ -1,0 +1,29 @@
+import * as THREE from 'three';
+import { clamp, clamp01, damp, dampAngle, lerp, wrapAngle } from '../core/math';
+import { settings } from '../core/store';
+import { groundHeight } from '../world/citymap';
+import type { Game } from './game';
+
+/** Orbit camera on foot, spring chase camera in vehicles, shoulder camera while aiming. */
+export class CameraRig {
+  yaw = Math.PI; pitch = -0.12; pos = new THREE.Vector3(); private target = new THREE.Vector3(); private dist = 4; private side = 0; private idle = 9; private trauma = 0; private kick = 0; private fov = 62; mode = 0; private t = 0; private look = new THREE.Vector3();
+  constructor(private g: Game, readonly cam: THREE.PerspectiveCamera) {}
+  shake(n: number) { if (settings.getState().shake) this.trauma = clamp01(this.trauma + n); }
+  /** A quick push in on a heavy hit. */
+  punch(n: number) { if (settings.getState().shake) this.kick = Math.min(1.2, this.kick + n); }
+  snap() { this.idle = 9; this.t = 0; this.dist = 1; }
+  /** Slow flight over the city behind the title screen. */
+  title(dt: number) { this.t += dt; const a = this.t * 0.035 + 2.2, c = this.cam; c.position.set(Math.sin(a) * 235 + 20, 62 + Math.sin(this.t * 0.09) * 16, Math.cos(a) * 235 + 60); this.pos.copy(c.position); this.yaw = a + Math.PI; c.lookAt(30, 34, 0); if (c.fov !== 52) { c.fov = 52; c.updateProjectionMatrix(); } }
+  update(dt: number) {
+    const g = this.g, p = g.player, i = g.input, v = p.vehicle, aim = p.aiming, k = aim ? 0.62 : 1; if (g.mode === 'play') { this.yaw = wrapAngle(this.yaw - i.lookX * k); this.pitch = clamp(this.pitch - i.lookY * k, -1.25, 0.95); if (Math.abs(i.lookX) + Math.abs(i.lookY) > 0.0006) this.idle = 0; else this.idle += dt; if (i.hit('camera')) this.mode = (this.mode + 1) % 3; }
+    let tx: number, ty: number, tz: number, D: number, S = 0, F = 62;
+    if (v) {
+      const sp = Math.abs(v.speed); if (!aim && this.idle > (g.input.device === 'mouse' ? 1.3 : 0.7) && sp > 2.5) { const h = v.speed < -2 ? v.heading + Math.PI : Math.atan2(v.vx, v.vz); this.yaw = dampAngle(this.yaw, dampAngle(v.heading, h, 1, 0.35), clamp(sp * 0.22, 0.8, 3.4), dt); this.pitch = damp(this.pitch, -0.16, 1.8, dt); }
+      tx = v.pos.x; ty = v.pos.y + v.spec.ht * 0.78 + 0.35; tz = v.pos.z; D = v.spec.len * [1.02, 1.5, 0.6][this.mode] + [1.4, 2.4, 0.4][this.mode] + sp * 0.018; F = 62 + clamp01(sp / 55) * 21;
+    } else { const c = p.crouch ? 0.45 : 0; tx = p.pos.x; ty = p.pos.y + (p.stance === 'swim' ? 1.05 : 1.52) - c; tz = p.pos.z; D = p.interior ? 2.9 : [3.7, 5.4, 2.6][this.mode]; S = p.interior ? 0.25 : 0.42; if (g.fight.heat > 0 && !aim) { D += 0.9; S = 0.2; } if (aim) { D = 1.75; S = 0.62; F = 47; } else if (p.speed > 5.5) F = 67; }
+    this.fov = damp(this.fov, F, 7, dt); this.side = damp(this.side, S, 9, dt); const K = v ? 1 - Math.exp(-26 * dt) : 1 - Math.exp(-22 * dt); if (this.target.distanceToSquared(this.look.set(tx, ty, tz)) > 400) { this.target.copy(this.look); this.dist = D; } this.target.lerp(this.look, v ? 1 : K);
+    const cp = Math.cos(this.pitch), f = this.look.set(Math.sin(this.yaw) * cp, Math.sin(this.pitch), Math.cos(this.yaw) * cp), rx = -Math.cos(this.yaw), rz = Math.sin(this.yaw), T = this.target; let sx = this.side; const sc = g.phys.cast(T.x, T.y, T.z, rx, 0, rz, sx + 0.25); if (sc >= 0) sx = Math.max(0, sc - 0.25); const ox = T.x + rx * sx, oz = T.z + rz * sx, h = g.phys.cast(ox, T.y, oz, -f.x, -f.y, -f.z, D + 0.3), want = h >= 0 ? Math.max(0.35, h - 0.28) : D; this.dist = want < this.dist ? damp(this.dist, want, 30, dt) : damp(this.dist, want, 5, dt);
+    this.pos.set(ox - f.x * this.dist, T.y - f.y * this.dist, oz - f.z * this.dist); if (!p.interior) this.pos.y = Math.max(this.pos.y, groundHeight(this.pos.x, this.pos.z, this.pos.y + 1) + 0.28); this.t += dt; this.trauma = Math.max(0, this.trauma - dt * 1.5); const s = this.trauma * this.trauma, q = this.t * 34, c = this.cam; c.position.set(this.pos.x + Math.sin(q * 1.1) * s * 0.28, this.pos.y + Math.sin(q * 1.37 + 1) * s * 0.28, this.pos.z + Math.sin(q * 0.93 + 2) * s * 0.28); c.lookAt(c.position.x + f.x, c.position.y + f.y, c.position.z + f.z); c.rotateZ(Math.sin(q * 1.2) * s * 0.035);
+    this.kick *= Math.exp(-7 * dt); const fv = this.fov - this.kick * 7; if (Math.abs(c.fov - fv) > 0.05) { c.fov = fv; c.updateProjectionMatrix(); } g.post.speed = v ? lerp(0, 1.5, clamp01((Math.abs(v.speed) - 20) / 40)) : g.fight.dodging ? 0.9 : this.kick * 0.8;
+  }
+}

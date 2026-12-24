@@ -1,0 +1,111 @@
+import * as THREE from 'three';
+import { money, wrapAngle } from '../core/math';
+import { playerToken, profile, saveGame, settings, type Appearance, type HomeState, type WeaponId } from '../core/store';
+import { WEAPONS } from '../game/combat';
+import { PROPERTIES, hiringOf, receive } from '../game/economy';
+import { footing } from '../game/footing';
+import type { Game } from '../game/game';
+import LIFE from '../game/life.json';
+import type { Vehicle } from '../game/vehicle';
+import { DODGE, MOVES, type Move } from '../render/moves';
+import { Rig, lookFrom, type Look, type Stance } from '../render/characters';
+import { VEHICLES } from '../render/vehicles';
+
+export interface Biz { level: number; hiring: boolean; share: number; staff: number }
+export interface Person { id: string; name: string; look: Appearance; homes: Record<string, HomeState>; biz: Record<string, Biz>; on: boolean }
+export interface Contract { owner: string; biz: string; worker: string; share: number; jobs: number; earned: number; made: number; ownerName: string; workerName: string }
+export interface Ask { id: string; kind: 'visit' | 'job' | 'apply'; from: string; name: string; home?: string; biz?: string; share?: number; left: number }
+type CarState = [string, string, number, number, number, number, number, number, number, number, number, number];
+type State = [number, number, number, number, number, string, string, number, number, string, number, number, number, CarState?];
+
+const STANCES = new Set(['move', 'air', 'swim', 'sit', 'ride', 'dead', 'down', 'handsup', 'arrest', 'bench', 'squat', 'work', 'dance', 'lounge']), DELAY = 0.16, qa = new THREE.Quaternion(), qb = new THREE.Quaternion(), clock = () => performance.now() / 1000;
+/** The hand-to-hand move another player is making, if their pose names one we know. */
+const moveOf = (s: string) => (s === 'm:dodge' ? DODGE : s.startsWith('m:') && Object.hasOwn(MOVES, s.slice(2)) ? MOVES[s.slice(2)] : null);
+const mix = (a: number, b: number, k: number) => a + (b - a) * k;
+/** The city players join unless they choose another: the server this page came from. */
+export const usual = () => (typeof location !== 'undefined' && /^https?:$/.test(location.protocol) ? location.host : 'localhost:5179');
+/** "192.168.1.20:5179", a full web address, or nothing at all for the usual city. */
+export function address(s: string): string {
+  let t = s.trim().replace(/\/+$/, ''); const here = typeof location !== 'undefined' && /^https?:$/.test(location.protocol) ? location : null; if (!t) t = here ? here.origin : 'http://localhost:5179'; if (!/^[a-z]+:\/\//i.test(t)) t = (here?.protocol === 'https:' && !/^(localhost|127\.|\[::1\])/.test(t) ? 'https://' : 'http://') + t; const u = new URL(t); if (!/^(https?|wss?):$/.test(u.protocol)) throw new Error('protocol'); return (/^(https|wss):$/.test(u.protocol) ? 'wss://' : 'ws://') + u.host + '/play';
+}
+
+/** Another player in the city, shown slightly in the past so their movement stays smooth between updates. */
+export class Remote {
+  rig = new Rig(); look: Look; car: Vehicle | null = null; x = 0; y = 0; z = 0; heading = 0; inst = ''; out = { x: 0, z: 0 }; quiet = 0; private buf: { t: number; s: State }[] = []; private acts = -1; private move: Move | null = null; private arc = 0; private hot = 0;
+  constructor(private g: Game, readonly id: string, public name: string, look: Appearance) { this.look = lookFrom(look); this.rig.snap = true; }
+  push(s: State) { const t = clock(), last = this.buf.at(-1); this.buf.push({ t: last ? Math.max(t, last.t + 0.001) : t, s }); if (this.buf.length > 24) this.buf.shift(); }
+  wear(l: Appearance) { this.look = lookFrom(l); if (this.car) this.g.setCrew(this.car, this.look); }
+  update(dt: number) {
+    const B = this.buf, g = this.g; if (!B.length) return; const t = clock() - DELAY; while (B.length > 2 && B[1].t <= t) B.shift(); const a = B[0], b = B[1] || a, far = Math.hypot(b.s[0] - a.s[0], b.s[2] - a.s[2]) > 25, k = b === a || far ? (t >= b.t ? 1 : 0) : Math.min(1, Math.max(0, (t - a.t) / (b.t - a.t))), S = k > 0.5 ? b.s : a.s, over = Math.min(0.3, Math.max(0, t - b.t)); this.quiet = clock() - B.at(-1)!.t;
+    this.x = mix(a.s[0], b.s[0], k); this.y = mix(a.s[1], b.s[1], k); this.z = mix(a.s[2], b.s[2], k); this.heading = a.s[3] + wrapAngle(b.s[3] - a.s[3]) * k; this.inst = S[9]; this.out = { x: S[11], z: S[12] }; const C = S[13];
+    if (C) {
+      const spec = VEHICLES.find((v) => v.id === C[0]) || VEHICLES[0]; if (!this.car || this.car.spec !== spec || !g.vehicles.includes(this.car)) { this.dropCar(); this.car = g.spawnVehicle(spec.id, C[1], this.x, this.z, this.heading); this.car.puppet(this.id); g.setCrew(this.car, this.look); } const v = this.car, ca = a.s[13] || C, cb = b.s[13] || C, sp = mix(ca[6], cb[6], k); if (v.color !== C[1]) { v.color = C[1]; v.paint.set(C[1]); }
+      qa.set(ca[2], ca[3], ca[4], ca[5]).normalize(); qb.set(cb[2], cb[3], cb[4], cb[5]).normalize(); qa.slerp(qb, far ? Math.round(k) : k); this.x += Math.sin(this.heading) * sp * over; this.z += Math.cos(this.heading) * sp * over; v.follow(this.x, this.y, this.z, qa, sp, mix(ca[7], cb[7], k), dt); v.brake = C[9]; v.siren = C[10]; v.damage = C[11]; return;
+    }
+    this.dropCar(); const r = this.rig, st = S[5] === 'crouch' ? 'move' : S[5]; r.speed = mix(a.s[4], b.s[4], k); r.crouch = S[5] === 'crouch'; const fm = moveOf(st); r.stance = (fm ? (this.x < 1500 && this.y > g.surface(this.x, this.z, this.y + 0.5) + 0.35 ? 'air' : 'move') : STANCES.has(st) ? st : 'move') as Stance; r.guard = (this.hot -= dt) > 0 ? 1 : 0; r.weapon = (S[6] in WEAPONS ? S[6] : 'fists') as WeaponId; r.aim = S[7]; r.aimPitch = S[8]; r.carry = false; if (r.stance === 'bench' || r.stance === 'squat') r.effort = 0.5 - 0.5 * Math.cos(clock() * 3);
+    if (this.acts >= 0 && S[10] !== this.acts) { const w = WEAPONS[r.weapon]; if (fm) { r.play(fm); this.move = fm === DODGE ? null : (fm as Move); this.arc = 0; this.hot = 4; } else if (w.mag) { r.recoil = 1; if (this.near(60)) { const s = Math.sin(this.heading), c = Math.cos(this.heading); g.fx.muzzle(this.x + s * 0.75 - c * 0.15, this.y + 1.42, this.z + c * 0.75 + s * 0.15); g.audio.shot(w.id, this.x, this.z); } } else { r.punch = 1; r.punchSide = -r.punchSide; } } this.acts = S[10];
+    if (this.x > 1500 && this.y > 0.1) r.under = [0, 0]; else if (this.near(30)) footing(r, this.x, this.y, this.z, this.heading, g.surface); r.update(dt);
+    const m = this.move; if (m) { while (this.arc < m.blows.length && r.ct >= m.blows[this.arc].t - 0.05) { if (this.near(60)) g.slashes.swing(this.x, this.y, this.z, this.heading, m, this.arc); this.arc++; } if (r.clip !== m || this.arc >= m.blows.length) this.move = null; }
+  }
+  near(m: number) { return this.g.net.here === this.inst && Math.hypot(this.x - this.g.player.x, this.z - this.g.player.z) < m; }
+  dropCar() { if (this.car) { const v = this.car; this.car = null; v.remote = ''; this.g.removeVehicle(v); this.rig.snap = true; } }
+}
+
+export class Net {
+  on = false; me = ''; people = new Map<string, Person>(); remotes = new Map<string, Remote>(); staff: Contract[] = []; asks: Ask[] = []; status = '';
+  private ws: WebSocket | null = null; private url = ''; private sendT = 0; private meT = 0; private told = ''; private tries = 0; private retry = 0; private lastSent = '';
+  constructor(private g: Game) { setInterval(() => { if (this.on && document.hidden) this.state(); }, 1500); }
+  /** The room the player is in, named the way every player's game names it. */
+  get here() { return this.g.player.inst.replace(/:me$/, ':' + (this.me || 'me')); }
+  nameOf(id: string) { return id === this.me ? 'You' : this.people.get(id)?.name || 'Someone'; }
+  get others() { return [...this.people.values()].filter((p) => p.on && p.id !== this.me).sort((a, b) => a.name.localeCompare(b.name)); }
+  /** Who employs the player at a business. */
+  bosses(biz: string) { return this.on ? this.staff.filter((c) => c.worker === this.me && c.biz === biz) : []; }
+  team(biz: string) { return this.on ? this.staff.filter((c) => c.owner === this.me && c.biz === biz) : []; }
+
+  /** Join a city. Resolves with an empty string, or with the reason it did not work. */
+  join(name: string, server: string): Promise<string> { this.leave(); try { this.url = address(server); } catch { return Promise.resolve('That address does not look right.'); } settings.setState({ name, server: server.trim() }); this.tries = 0; return this.open(); }
+  private open(): Promise<string> {
+    return new Promise((res) => {
+      let ws: WebSocket; try { ws = new WebSocket(this.url); } catch { return res('That address does not look right.'); } this.ws = ws; this.status = 'Connecting'; const slow = setTimeout(() => ws.close(), 7000);
+      ws.onopen = () => { const s = profile.getState(); this.told = ''; ws.send(JSON.stringify({ t: 'hello', v: LIFE.protocol, name: settings.getState().name, token: playerToken(), look: s.look, homes: s.homes, biz: this.biz() })); };
+      ws.onmessage = (e) => { let m; try { m = JSON.parse(e.data); } catch { return; } if (this.ws !== ws || !m) return; if (m.t === 'welcome') { clearTimeout(slow); this.on = true; this.tries = 0; this.status = ''; this.handle(m); res(''); } else if (this.on) this.handle(m); };
+      ws.onclose = (e) => { clearTimeout(slow); if (this.ws !== ws) return res('Stopped.'); this.ws = null; const was = this.on; this.clear(); if (!was && !this.tries) { this.status = ''; return res(e.reason || 'No answer. Check the address and that the server is running.'); } res('lost'); if (e.code >= 4000 && e.code < 5000) { this.status = ''; this.tries = 0; this.g.lostCity(e.reason || 'The city closed your connection.'); return; } if (this.tries++ >= 10) { this.status = ''; this.tries = 0; this.g.lostCity('The connection to the city was lost.'); return; } if (this.tries === 1) this.g.hud.toast('Connection lost. Trying to reconnect', 'warn'); this.status = 'Reconnecting'; this.retry = Math.min(12, 1.5 * 2 ** (this.tries - 1)); };
+    });
+  }
+  leave() { const ws = this.ws; this.ws = null; this.tries = 0; this.retry = 0; this.status = ''; ws?.close(); this.clear(); }
+  private clear() { this.on = false; for (const r of this.remotes.values()) r.dropCar(); this.remotes.clear(); this.people.clear(); this.staff = []; this.asks = []; this.lastSent = ''; }
+  send(m: object) { if (this.on && this.ws?.readyState === 1) this.ws.send(JSON.stringify(m)); }
+  private biz() { const s = profile.getState(), o: Record<string, object> = {}; for (const p of PROPERTIES) { const q = s.properties[p.id]; if (q) { const h = hiringOf(p.id); o[p.id] = { level: q.level, hiring: h.on, share: h.share }; } } return o; }
+  private who(p: Person) { this.people.set(p.id, p); if (p.id === this.me) return; const r = this.remotes.get(p.id); if (!p.on) { r?.dropCar(); this.remotes.delete(p.id); } else if (r) { r.name = p.name; r.wear(p.look); } }
+  private saw(id: string, s: State) { const p = this.people.get(id); if (!p || id === this.me) return; let r = this.remotes.get(id); if (!r) this.remotes.set(id, (r = new Remote(this.g, id, p.name, p.look))); r.push(s); }
+  private handle(m: any) {
+    const g = this.g, H = g.hud; switch (m.t) {
+      case 'welcome': this.me = m.you; for (const p of m.people) this.who(p); for (const [id, s] of m.states) this.saw(id, s); g.syncClock(m.hour, true); break;
+      case 'person': { const old = this.people.get(m.p.id); this.who(m.p); if (m.p.id !== this.me && !!old?.on !== m.p.on) H.toast(m.p.on ? `${m.p.name} joined the city` : `${m.p.name} left the city`); break; }
+      case 's': for (const [id, s] of m.s) this.saw(id, s); break;
+      case 'clock': g.syncClock(m.hour); break;
+      case 'chat': H.social.line(m.name, m.text, m.from === this.me); break;
+      case 'note': H.toast(m.text, m.kind); if (m.kind === 'good') g.audio.ui('check'); break;
+      case 'staff': this.staff = m.list; break;
+      case 'ask': this.asks.push({ ...m, left: 45 }); g.audio.ui('star'); break;
+      case 'unask': this.asks = this.asks.filter((a) => a.id !== m.id); break;
+      case 'visit': { const o = this.people.get(m.owner); if (o?.homes[m.home]) g.life.enterHome(m.home, m.owner, o.homes[m.home]); break; }
+      case 'out': if (g.life.guest) { g.leaveRoom(); H.toast(m.text, 'warn'); } break;
+      case 'pay': { const biz = PROPERTIES.find((p) => p.id === m.biz)?.name || 'your business'; if (receive(m.id, m.amount, m.kind === 'staff')) { if (m.kind === 'wage') { profile.setState((s) => ({ stats: { ...s.stats, wages: s.stats.wages + m.amount } })); H.toast(`${m.why} paid you ${money(m.amount)}`, 'cash'); g.jobs.paid(m.amount); } else H.toast(m.n > 1 ? `Your staff finished ${m.n} jobs at ${biz}: ${money(m.amount)} banked` : `${m.why} earned you ${money(m.amount)} at ${biz}`, 'cash'); g.audio.ui('buy'); saveGame(); } this.send({ t: 'got', id: m.id }); break; }
+    }
+  }
+  answer(a: Ask, yes: boolean) { this.asks = this.asks.filter((q) => q !== a); this.send({ t: 'answer', id: a.id, yes }); this.g.audio.ui(yes ? 'ok' : 'back'); }
+  private state() {
+    const p = this.g.player, F = this.g.fight, v = p.vehicle, r = p.rig, n = (x: number, d = 100) => Math.round(x * d) / d, out = p.interior ? this.g.returnTo : p, s: State = [n(p.x), n(v ? v.pos.y : p.pos.y, 1000), n(p.z), n(p.heading, 1000), n(v ? Math.abs(v.speed) : r.speed), F.move ? 'm:' + F.move.id : F.dodging ? 'm:dodge' : r.stance === 'move' && r.crouch ? 'crouch' : r.stance, r.weapon, r.aim > 0.5 ? 1 : 0, n(r.aimPitch), this.here, p.acts & 255, n(out.x), n(out.z)];
+    if (v) { const q = v.quat; s[0] = n(v.pos.x); s[2] = n(v.pos.z); s.push([v.spec.id, v.color, n(q.x, 1e4), n(q.y, 1e4), n(q.z, 1e4), n(q.w, 1e4), n(v.speed), n(v.wheel), v.head ? 1 : 0, v.brake ? 1 : 0, v.siren ? 1 : 0, n(v.damage)]); } const j = JSON.stringify(s); if (j === this.lastSent && this.idle++ < 18) return; this.idle = 0; this.lastSent = j; this.send({ t: 'state', s });
+  }
+  private idle = 0;
+  update(dt: number) {
+    if (!this.on) { if (this.retry > 0 && (this.retry -= dt) <= 0) void this.open(); return; }
+    if ((this.sendT -= dt) < 0) { this.sendT = 0.08; this.state(); } if ((this.meT -= dt) < 0) { this.meT = 0.5; const s = profile.getState(), m = { look: s.look, homes: s.homes, biz: this.biz() }, j = JSON.stringify(m); if (this.told && j !== this.told) this.send({ t: 'me', ...m }); this.told = j; }
+    for (const a of [...this.asks]) if ((a.left -= dt) < 0) this.asks.splice(this.asks.indexOf(a), 1); for (const r of this.remotes.values()) r.update(dt);
+  }
+  /** Everyone on foot in the same place as the player. */
+  draw(seen: (x: number, z: number, r: number, m: number) => boolean) { if (!this.on) return; const here = this.here; for (const r of this.remotes.values()) if (!r.car && r.inst === here && seen(r.x, r.z, 2, 150)) this.g.chars.add({ x: r.x, y: r.y, z: r.z, heading: r.heading, rig: r.rig, look: r.look }); }
+}

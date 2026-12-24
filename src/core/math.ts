@@ -1,0 +1,44 @@
+export const TAU = Math.PI * 2;
+export const clamp = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v);
+export const clamp01 = (v: number) => (v < 0 ? 0 : v > 1 ? 1 : v);
+export const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
+export const smooth = (a: number, b: number, v: number) => {
+  const t = clamp01((v - a) / (b - a));
+  return t * t * (3 - 2 * t);
+};
+/** Frame-rate independent smoothing toward a target. */
+export const damp = (a: number, b: number, rate: number, dt: number) => b + (a - b) * Math.exp(-rate * dt);
+export const wrapAngle = (a: number) => {
+  a = (a + Math.PI) % TAU;
+  if (a < 0) a += TAU;
+  return a - Math.PI;
+};
+export const dampAngle = (a: number, b: number, rate: number, dt: number) =>
+  a + wrapAngle(b - a) * (1 - Math.exp(-rate * dt));
+export const dist2 = (ax: number, az: number, bx: number, bz: number) => Math.hypot(ax - bx, az - bz);
+
+/** Small deterministic generator so the city is identical on every device. */
+export class Rng {
+  private s: number;
+  constructor(seed: number) { this.s = seed >>> 0; }
+  next() {
+    this.s = (this.s + 0x6d2b79f5) >>> 0;
+    let t = this.s;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  }
+  range(a: number, b: number) { return a + (b - a) * this.next(); }
+  int(a: number, b: number) { return Math.floor(this.range(a, b + 1)); }
+  pick<T>(a: readonly T[]): T { return a[Math.floor(this.next() * a.length)]; }
+  chance(p: number) { return this.next() < p; }
+}
+export const rand = (a: number, b: number) => a + Math.random() * (b - a);
+export const pick = <T,>(a: readonly T[]): T => a[Math.floor(Math.random() * a.length)];
+/** Make text from elsewhere, such as another player's name, safe to place in the page. */
+export const esc = (s: string) => s.replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';');
+export const money = (n: number) => '$' + Math.floor(n).toLocaleString('en-US');
+export const clockText = (h: number) => {
+  const hh = Math.floor(h) % 24, mm = Math.floor((h % 1) * 60);
+  return `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
+};

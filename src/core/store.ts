@@ -1,0 +1,116 @@
+import { createStore } from 'zustand/vanilla';
+
+export type Quality = 'low' | 'medium' | 'high' | 'ultra';
+export type WeaponId = 'fists' | 'bat' | 'blade' | 'pistol' | 'smg' | 'shotgun' | 'rifle';
+
+export interface Appearance {
+  gender: 0 | 1;
+  skin: string;
+  hair: number;
+  hairColor: string;
+  outfit: string;
+  accessory: number; // bitmask: 1 cap, 2 shades, 4 backpack
+}
+export interface GarageCar { model: string; color: string; engine: number; brakes: number; armor: number }
+export interface WeaponState { mag: number; ammo: number }
+
+export type Open = 'all' | 'ask' | 'none';
+/** A home the player owns: how it is painted and who may walk in. */
+export interface HomeState { wall: number; accent: number; open: Open }
+export interface Profile {
+  started: boolean;
+  cash: number;
+  bank: number;
+  health: number;
+  armor: number;
+  weapons: Partial<Record<WeaponId, WeaponState>>;
+  weapon: WeaponId;
+  look: Appearance;
+  outfits: string[];
+  properties: Record<string, { level: number; stored: number }>;
+  /** For each business: whether anyone may join the staff, and the cut a worker keeps. */
+  hiring: Record<string, { on: boolean; share: number }>;
+  homes: Record<string, HomeState>;
+  fit: { power: number; stamina: number; grit: number; sets: number; day: number; member: boolean; /** The day the last gym pass was bought for. */ pass: number };
+  /** Payments already received from online play, so none is ever counted twice. */
+  paid: string[];
+  garage: GarageCar[];
+  garageSlots: number;
+  missions: string[];
+  best: Record<string, number>;
+  tags: number[];
+  hour: number;
+  day: number;
+  pos: [number, number, number] | null;
+  stats: { distance: number; stolen: number; knockouts: number; evaded: number; busted: number; downed: number; fares: number; jobs: number; wages: number };
+}
+export interface Settings {
+  quality: Quality;
+  autoScale: boolean;
+  master: number;
+  music: number;
+  sfx: number;
+  sens: number;
+  invertY: boolean;
+  touch: 'auto' | 'on' | 'off';
+  fps: boolean;
+  shake: boolean;
+  /** Name shown to other players online. */
+  name: string;
+  server: string;
+}
+
+export const newProfile = (): Profile => ({
+  started: false,
+  cash: 250, bank: 1200, health: 100, armor: 0,
+  weapons: { fists: { mag: 0, ammo: 0 }, blade: { mag: 0, ammo: 0 } }, weapon: 'fists',
+  look: { gender: 0, skin: '#a9744f', hair: 1, hairColor: '#1b1512', outfit: 'fatigue', accessory: 0 },
+  outfits: ['fatigue', 'street'],
+  properties: {}, hiring: {}, homes: {}, fit: { power: 0, stamina: 0, grit: 0, sets: 0, day: 0, member: false, pass: 0 }, paid: [], garage: [], garageSlots: 2,
+  missions: [], best: {}, tags: [], hour: 9, day: 1, pos: null,
+  stats: { distance: 0, stolen: 0, knockouts: 0, evaded: 0, busted: 0, downed: 0, fares: 0, jobs: 0, wages: 0 },
+});
+export const defaultSettings = (): Settings => ({
+  quality: 'medium', autoScale: true, master: 0.8, music: 0.6, sfx: 0.9, sens: 1, invertY: false, touch: 'auto', fps: false, shake: true, name: '', server: '',
+});
+
+export const SAVE_KEY = 'barracks-grand-city/save';
+export const SETTINGS_KEY = 'barracks-grand-city/settings';
+const PLAYER_KEY = 'barracks-grand-city/player';
+/** A random secret that proves this browser is the same player each time it joins an online city. */
+export function playerToken(): string { let t = ''; try { t = localStorage.getItem(PLAYER_KEY) || ''; } catch { /* storage blocked */ } if (t.length < 16) { t = [...crypto.getRandomValues(new Uint8Array(24))].map((b) => b.toString(16).padStart(2, '0')).join(''); try { localStorage.setItem(PLAYER_KEY, t); } catch { /* a new player next time */ } } return t; }
+
+const canStore = () => typeof localStorage !== 'undefined';
+function read<T>(key: string): Partial<T> | null {
+  if (!canStore()) return null;
+  try { return JSON.parse(localStorage.getItem(key) || 'null'); } catch { return null; }
+}
+/** Older or damaged saves are merged onto defaults, so a missing field never breaks loading. */
+export function mergeProfile(raw: Partial<Profile> | null): Profile {
+  const base = newProfile();
+  if (!raw || typeof raw !== 'object') return base;
+  const p = { ...base, ...raw, look: { ...base.look, ...raw.look }, stats: { ...base.stats, ...raw.stats }, fit: { ...base.fit, ...raw.fit } } as Profile;
+  for (const k of ['properties', 'hiring', 'homes'] as const) if (!p[k] || typeof p[k] !== 'object') p[k] = {} as never;
+  if (!Array.isArray(p.paid)) p.paid = [];
+  for (const k of ['power', 'stamina', 'grit'] as const) p.fit[k] = Number.isFinite(p.fit[k]) ? Math.min(100, Math.max(0, p.fit[k])) : 0;
+  if (!Number.isFinite(p.cash) || p.cash < 0) p.cash = 0;
+  if (!Number.isFinite(p.bank) || p.bank < 0) p.bank = 0;
+  for (const id of ['fists', 'blade'] as const) if (!p.weapons?.[id]) p.weapons = { ...p.weapons, [id]: { mag: 0, ammo: 0 } };
+  if (!p.weapons[p.weapon]) p.weapon = 'fists';
+  return p;
+}
+
+export const profile = createStore<Profile>(() => mergeProfile(read<Profile>(SAVE_KEY)));
+export const settings = createStore<Settings>(() => ({ ...defaultSettings(), ...read<Settings>(SETTINGS_KEY) }));
+if (canStore()) settings.subscribe((s) => { try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(s)); } catch { /* storage blocked */ } });
+
+export function saveGame(): boolean {
+  if (!canStore()) return false;
+  try { localStorage.setItem(SAVE_KEY, JSON.stringify(profile.getState())); return true; } catch { return false; }
+}
+export function resetGame(keepLook = true) {
+  const look = profile.getState().look;
+  const p = newProfile();
+  if (keepLook) p.look = look;
+  profile.setState(p, true);
+}

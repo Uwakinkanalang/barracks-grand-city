@@ -1,0 +1,22 @@
+{
+  "protocol": 1,
+  "homes": [
+    { "id": "lodge", "wall": 0, "accent": 0, "name": "Tidewater Lodge, Room 12", "kind": "Room", "price": 1200, "room": "studio", "blurb": "One bed, one window, no roaches that anyone will admit to." },
+    { "id": "loft", "wall": 6, "accent": 2, "name": "Foundry Loft 3B", "kind": "Apartment", "price": 14000, "room": "loft", "blurb": "Brick walls, big windows and a sofa that seats a crew." },
+    { "id": "bungalow", "wall": 1, "accent": 8, "name": "Palmetto Bungalow", "kind": "House", "price": 38000, "room": "house", "blurb": "Front porch, real kitchen, neighbors who wave." },
+    { "id": "ridge", "wall": 2, "accent": 9, "name": "Marlin Ridge House", "kind": "House", "price": 92000, "room": "house", "blurb": "Quiet street in the Heights. The mailbox alone costs more than Room 12." },
+    { "id": "spire", "wall": 1, "accent": 5, "name": "Grand Spire Penthouse", "kind": "Penthouse", "price": 260000, "room": "pent", "blurb": "The whole city, laid out like a menu." }
+  ],
+  "work": {
+    "carwash": { "title": "Car washer", "pay": 60, "min": 9 },
+    "depot": { "title": "Cab driver", "pay": 150, "min": 15 },
+    "noodle": { "title": "Line cook", "pay": 80, "min": 9 },
+    "arcade": { "title": "Machine tech", "pay": 70, "min": 8 },
+    "club": { "title": "Bartender", "pay": 90, "min": 9 },
+    "freight": { "title": "Freight loader", "pay": 15, "min": 5 }
+  },
+  "houseCut": 0.5,
+  "levelBonus": 0.35,
+  "staffPerLevel": 2,
+  "shares": [0.5, 0.6, 0.7, 0.8]
+}

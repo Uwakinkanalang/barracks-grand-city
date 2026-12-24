@@ -1,0 +1,61 @@
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { startServer } from '../server/server.mjs';
+
+interface Msg { t: string; [k: string]: any }
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'barracks-')); let srv: any;
+const LOOK = { gender: 1, skin: '#7f5338', hair: 3, hairColor: '#1b1512', outfit: 'street', accessory: 2 };
+class Player {
+  log: Msg[] = []; ws!: WebSocket; id = ''; closed = '';
+  constructor(readonly name: string, readonly token = name.toLowerCase() + '-secret-token-000') {}
+  async join(extra: object = {}) { this.log = []; this.closed = ''; this.ws = new WebSocket(`ws://127.0.0.1:${srv.port}/play`); this.ws.onmessage = (e) => this.log.push(JSON.parse(e.data)); this.ws.onclose = (e) => { this.closed = e.reason || 'closed'; }; await new Promise((r) => { this.ws.onopen = r; }); this.send({ t: 'hello', v: 1, name: this.name, token: this.token, look: LOOK, homes: {}, biz: {}, ...extra }); const w = await this.get('welcome'); this.id = w.you; return w; }
+  send(m: object) { this.ws.send(JSON.stringify(m)); }
+  async get(t: string, ok: (m: Msg) => boolean = () => true, ms = 2500) { for (const end = Date.now() + ms; Date.now() < end; await new Promise((r) => setTimeout(r, 8))) { const i = this.log.findIndex((m) => m.t === t && ok(m)); if (i >= 0) return this.log.splice(i, 1)[0]; if (this.closed) break; } throw new Error(`${this.name} never got "${t}" (${this.closed || this.log.map((m) => m.t).join()})`); }
+  async none(t: string, ms = 250) { await new Promise((r) => setTimeout(r, ms)); expect(this.log.filter((m) => m.t === t)).toEqual([]); }
+  async leave() { this.ws.close(); while (!this.closed) await new Promise((r) => setTimeout(r, 5)); await new Promise((r) => setTimeout(r, 30)); }
+}
+const at = (x: number, z: number, inst = '') => [x, 0.15, z, 1.2, 3, 'move', 'fists', 0, 0, inst, 0, x, z];
+const boot = async () => { srv = await startServer({ port: 0, host: '127.0.0.1', data: dir, dist: dir, quiet: true }); };
+beforeAll(boot); afterAll(async () => { await srv.stop(); fs.rmSync(dir, { recursive: true, force: true }); });
+
+describe('online play', () => {
+  it('lets players see each other arrive, move and leave', async () => {
+    const a = new Player('Asha'), b = new Player('Bruno'); await a.join(); const w = await b.join(); expect(w.people.find((p: any) => p.id === a.id)).toMatchObject({ name: 'Asha', on: true }); expect((await a.get('person', (m) => m.p.id === b.id)).p.on).toBe(true);
+    b.send({ t: 'state', s: [...at(10, 20), ['wasp', '#e2b714', 0, 0, 0, 1, 12, 0, 1, 0, 0, 0.1]] }); const s = (await a.get('s')).s[0]; expect(s[0]).toBe(b.id); expect(s[1].slice(0, 3)).toEqual([10, 0.15, 20]); expect(s[1][13][0]).toBe('wasp'); await b.none('s', 120);
+    a.send({ t: 'chat', text: '  hello\u0000 there  ' }); expect(await b.get('chat')).toMatchObject({ name: 'Asha', text: 'hello there' }); await b.leave(); expect((await a.get('person', (m) => m.p.id === b.id && !m.p.on)).p.name).toBe('Bruno'); await a.leave();
+  });
+  it('gives each person their own identity without revealing their secret', async () => {
+    const a = new Player('Asha'), b = new Player('Bruno'); const w = await a.join(); expect(JSON.stringify(w)).not.toMatch(/secret|key/); await b.join(); const copy = new Player('Asha', 'someone-elses-token-1'); await expect(copy.join()).rejects.toThrow(/already uses that name/); const again = new Player('Asha'); await again.join(); expect(again.id).toBe(a.id); await new Promise((r) => setTimeout(r, 40)); expect(a.closed).toMatch(/another window/); await again.leave(); await b.leave();
+  });
+  it('opens a home to visitors only as its owner chose', async () => {
+    const o = new Player('Owner'), v = new Player('Vee'); await o.join({ homes: { loft: { wall: 2, accent: 3, open: 'ask' } } }); await v.join();
+    v.send({ t: 'state', s: at(3300, 0, `home:loft:${o.id}`) }); expect((await o.get('s')).s[0][1][9]).toBe('hidden'); // walking in uninvited shows nobody anything
+    v.send({ t: 'visit', owner: o.id, home: 'loft' }); const q = await o.get('ask'); expect(q).toMatchObject({ kind: 'visit', name: 'Vee', home: 'loft' }); await v.none('visit', 80); o.send({ t: 'answer', id: q.id, yes: true }); expect(await v.get('visit')).toMatchObject({ owner: o.id, home: 'loft' });
+    v.send({ t: 'state', s: at(3300, 0, `home:loft:${o.id}`) }); expect((await o.get('s')).s[0][1][9]).toBe(`home:loft:${o.id}`); o.send({ t: 'me', homes: { loft: { wall: 2, accent: 3, open: 'none' } } }); await v.get('out'); v.send({ t: 'visit', owner: o.id, home: 'loft' }); expect((await v.get('note', (m) => /visitors/.test(m.text))).kind).toBe('warn');
+    o.send({ t: 'me', homes: { loft: { wall: 2, accent: 3, open: 'all' } } }); await v.get('person', (m) => m.p.homes.loft?.open === 'all'); await o.leave(); v.send({ t: 'visit', owner: o.id, home: 'loft' }); await v.get('visit'); await v.leave(); // open homes can be visited while the owner is away
+  });
+  it('hires by offer, splits the pay, and holds the owner\'s share while they are away', async () => {
+    const o = new Player('Boss'), w = new Player('Wren'), biz = { noodle: { level: 1, hiring: false, share: 0.6 } }; await o.join({ biz }); await w.join(); o.send({ t: 'offer', to: w.id, biz: 'noodle' }); const q = await w.get('ask'); expect(q).toMatchObject({ kind: 'job', biz: 'noodle', share: 0.6 }); w.send({ t: 'job', owner: o.id, biz: 'noodle' }); await w.get('note', (m) => /no longer work/.test(m.text)); await w.none('pay', 60);
+    w.send({ t: 'answer', id: q.id, yes: true }); expect((await w.get('staff', (m) => m.list.length === 1)).list[0]).toMatchObject({ ownerName: 'Boss', share: 0.6 }); w.send({ t: 'job', owner: o.id, biz: 'noodle' }); const p1 = await w.get('pay'), p2 = await o.get('pay'); expect([p1.amount, p1.kind, p2.amount, p2.kind]).toEqual([48, 'wage', 32, 'staff']);
+    w.send({ t: 'job', owner: o.id, biz: 'noodle' }); await w.none('pay', 200); // no faster than the work itself takes
+    w.send({ t: 'got', id: p1.id }); o.send({ t: 'got', id: p2.id }); await new Promise((r) => setTimeout(r, 40)); await o.leave(); const k = srv.world.d.contracts[0]; for (let i = 0; i < 3; i++) { k.last = 0; w.send({ t: 'job', owner: o.id, biz: 'noodle' }); w.send({ t: 'got', id: (await w.get('pay')).id }); }
+    await w.leave(); await srv.stop(); await boot(); await o.join({ biz }); const back = await o.get('pay'); expect(back).toMatchObject({ amount: 96, n: 3, kind: 'staff' }); expect((await o.get('staff')).list[0]).toMatchObject({ workerName: 'Wren', jobs: 4, earned: 192, made: 128 }); // survives a restart
+    await o.leave(); await o.join({ biz }); expect((await o.get('pay')).id).toBe(back.id); o.send({ t: 'got', id: back.id }); await new Promise((r) => setTimeout(r, 40)); await o.leave(); await o.join({ biz }); await o.none('pay', 120); // sent again until confirmed, then never again
+    await w.join(); o.send({ t: 'fire', biz: 'noodle', worker: w.id }); await w.get('note', (m) => /let you go/.test(m.text)); expect((await w.get('staff', (m) => !m.list.length)).list).toEqual([]); await o.leave(); await w.leave();
+  });
+  it('takes on anyone while a business is hiring, up to its limit', async () => {
+    const o = new Player('Boss'), W = ['Uma', 'Vik', 'Xan'].map((n) => new Player(n)); await o.join({ biz: { club: { level: 1, hiring: true, share: 0.5 } } }); for (const w of W) await w.join(); await o.leave(); for (const w of W) { w.send({ t: 'apply', owner: o.id, biz: 'club' }); await w.get('note', (m) => /hired|no room/.test(m.text)); } expect(srv.world.d.contracts.filter((c: any) => c.biz === 'club').length).toBe(2); W[0].send({ t: 'quit', owner: o.id, biz: 'club' }); await W[0].get('staff', (m) => !m.list.length); for (const w of W) await w.leave();
+  });
+  it('ignores nonsense and never crashes', async () => {
+    const a = new Player('Asha'), b = new Player('Bruno'); await a.join(); await b.join({ look: { skin: 'javascript:1', hair: 1e9 }, homes: { palace: {}, loft: 'x' }, biz: { noodle: { level: 99, share: 5 }, freight: {} } });
+    expect(await a.get('person', (m) => m.p.id === b.id)).toMatchObject({ p: { look: { skin: '#a9744f', hair: 6 }, homes: { loft: { open: 'ask' } }, biz: { noodle: { level: 3, share: 0.8 } } } });
+    for (const m of ['x', '[]', 'null', '{"t":"__proto__"}', '{"t":"constructor"}', '{"t":"state","s":[1]}', '{"t":"answer","id":"a1"}', '{"t":"visit"}', '{"t":"offer"}', '{"t":"job"}', '{"t":"me","homes":5,"biz":[1]}', `{"t":"chat","text":${JSON.stringify('<b>' + 'y'.repeat(400))}}`]) b.ws.send(m); b.send({ t: 'state', s: [NaN, null, 'x', 1e99, -5, '<i>', {}, 2, 9, 'a b', 999, 0, 0, ['<x>', 'red', 9, 9, 9, 9, 9, 9, 9, 9, 9, 9]] });
+    const s = (await a.get('s')).s[0][1]; expect(s.slice(0, 5)).toEqual([0, 0, 0, 7, 0]); expect(s[13].slice(0, 3)).toEqual(['marlowe', '#888888', 1]); expect((await a.get('chat')).text.length).toBe(120); const bad = new Player('X'); await expect(bad.join()).rejects.toThrow(/at least 2 letters/); await a.leave(); await b.leave();
+  });
+  it('serves only the game, and only to its own pages', async () => {
+    fs.writeFileSync(path.join(dir, 'index.html'), '<title>ok</title>'); fs.writeFileSync(path.join(os.tmpdir(), 'barracks-outside.txt'), 'private'); const u = `http://127.0.0.1:${srv.port}`; expect(await (await fetch(u + '/')).text()).toContain('ok'); for (const p of ['/..%2fbarracks-outside.txt', '/..%5cbarracks-outside.txt', '/%2e%2e/barracks-outside.txt', '/nope', '/%zz']) expect((await fetch(u + p)).status).toBeGreaterThanOrEqual(400); fs.rmSync(path.join(os.tmpdir(), 'barracks-outside.txt')); expect((await (await fetch(u + '/status')).json()).game).toBe('barracks');
+    const http = await import('node:http'), code = await new Promise<number>((r) => { const q = http.request({ port: srv.port, host: '127.0.0.1', path: '/play', headers: { connection: 'Upgrade', upgrade: 'websocket', 'sec-websocket-version': '13', 'sec-websocket-key': 'dGhlIHNhbXBsZSBub25jZQ==', origin: 'https://evil.example' } }); q.on('response', (s: any) => r(s.statusCode)); q.on('upgrade', () => r(101)); q.on('error', () => r(0)); q.end(); }); expect(code).toBe(403);
+  });
+});
