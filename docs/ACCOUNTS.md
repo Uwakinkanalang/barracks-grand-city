@@ -8,14 +8,16 @@ Do the steps in this order. Secrets go straight from where you create them into 
 
 ### 1. Give the bot its Grand City service
 
-1. Open https://github.com/Uwakinkanalang/Barracks-Bot/compare/main...grand-city-bcash, press **Create pull request**, look it over and merge it. The bot restarts with the new service, which stays off until it has a secret.
+1. The service is in the bot since 26 December 2026, on `main` and on `railway-migration-fix`. **The live bot runs from `railway-migration-fix`**, so later changes have to reach that branch. The service stays off until it has a secret.
 2. Make a secret. This PowerShell line creates one and puts it on your clipboard without showing it:
 
    ```powershell
    $b = New-Object byte[] 32; [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($b); [BitConverter]::ToString($b).Replace('-','').ToLower() | Set-Clipboard
    ```
 
-3. In Railway, open the **bot's** service, then **Variables**, and add `GRANDCITY_API_SECRET` with that secret. Keep it on your clipboard, or paste it into the game's `BCASH_API_SECRET` (step 3) right away.
+3. In Railway, open the **bot's** service (`Barracks-Bot`, in the project `extraordinary-youthfulness`), then **Variables**. Add `GRANDCITY_API_SECRET` with that secret and deploy. Paste the same secret into the game's `BCASH_API_SECRET` (step 3) right away, before you copy anything else.
+
+The bot and the game are on two different Railway accounts. Use your normal browser window for one and a private window for the other, so you can stay logged in to both. Railway shows "404" on a project's page when the wrong account, or none, is logged in.
 
 ### 2. Create the Discord application
 
@@ -39,10 +41,10 @@ In Railway, open the project `barracks-grand-city`, its service, then **Variable
 | `DISCORD_CLIENT_ID` | The Client ID from step 2 |
 | `DISCORD_CLIENT_SECRET` | The Client Secret from step 2 |
 | `PUBLIC_URL` | `https://barracks-grand-city-production.up.railway.app` |
-| `BCASH_API_URL` | The bot's address: the same value as `BOT_API_BASE_URL` in B-Games |
+| `BCASH_API_URL` | `https://barracks-bot-production-97626ceb.up.railway.app` |
 | `BCASH_API_SECRET` | The same secret as `GRANDCITY_API_SECRET` in the bot |
 
-`BCASH_API_URL` has to start with `https://`. If the one in B-Games ends in `.railway.internal`, it only works inside that project; use the bot's public address instead (bot service, **Settings**, **Networking**).
+`BCASH_API_URL` is the bot's public address (bot service, **Settings**, **Networking**) and has to start with `https://`. An address ending in `.railway.internal` only works inside the bot's own project.
 
 ### 4. Check it
 
