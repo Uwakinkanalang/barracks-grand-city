@@ -2,7 +2,8 @@ import { RINGTONES, STATIONS } from '../core/audio';
 import { cityTime, forecast, type Weather } from '../core/forecast';
 import { clamp01, clockText, money } from '../core/math';
 import { profile, settings, type Plugin } from '../core/store';
-import { SITS_A_DAY, calm, freshLegs } from '../game/economy';
+import { SITS_A_DAY, bankNote, calm, freshLegs } from '../game/economy';
+import { teller } from '../game/teller';
 import { MISSIONS } from '../game/missions';
 import type { Buzz, Phone, Place } from '../game/phone';
 import { specOf } from '../render/vehicles';
@@ -146,8 +147,8 @@ export class PhoneUi {
   // ------------------------------------------------------------ Bcash
   private bcash() {
     const g = this.g, s = profile.getState(), a = this.p.nearest('atm'), here = !!a && a.d < 4 && !g.player.vehicle && !g.player.interior;
-    return this.app('Bcash', [el('div', 'bank2', el('small', '', 'In your account'), el('b', '', money(s.bank)), el('span', '', `${money(s.cash)} in your pocket`)), el('div', 'acts two', this.act(G.send, 'Send money', () => this.go('bcash', 'to')), here ? this.act(ICON.bcash, 'Use this machine', () => g.menus.panel(g.interact.atm())) : this.act(ICON.bcash, 'Add cash', () => { if (a) { this.p.route(a.q.x, a.q.z, 'a cash machine'); this.say('Cash goes in at a cash machine'); } })), a && !here ? el('p', 'hint', `Cash can only be paid in or taken out at a machine. The nearest is ${far(a.d)} away.`) : null,
-      s.wires.length ? this.h('On the way') : null, s.wires.length ? this.list(s.wires.map((w) => ({ label: 'To ' + w.name, note: w.city === g.net.city ? 'Waiting for the city to confirm' : `Waiting until you are back in ${w.city}`, side: money(w.amount) }))) : null, this.h('Statement'), s.ledger.length ? el('div', 'led', ...s.ledger.map((l) => el('div', l.n > 0 ? 'in' : '', el('span', '', l.what, el('small', '', `Day ${l.day}, ${clockText(l.hour)}`)), el('b', '', (l.n > 0 ? '+' : '-') + money(Math.abs(l.n)))))) : el('p', 'hint', 'Nothing yet. Deposits, card payments and transfers are listed here.')]);
+    return this.app('Bcash', [el('div', 'bank2', el('small', '', teller.real ? 'Your Bcash' : 'In your account'), el('b', '', money(s.bank)), el('span', '', `${money(s.cash)} in your pocket`)), el('div', 'acts two', this.act(G.send, 'Send money', () => this.go('bcash', 'to')), here ? this.act(ICON.bcash, 'Use this machine', () => g.menus.panel(g.interact.atm())) : this.act(ICON.bcash, 'Add cash', () => { if (a) { this.p.route(a.q.x, a.q.z, 'a cash machine'); this.say('Cash goes in at a cash machine'); } })), a && !here ? el('p', 'hint', `Cash can only be paid in or taken out at a machine. The nearest is ${far(a.d)} away.`) : null,
+      bankNote() ? el('p', 'hint', bankNote()) : teller.real ? el('p', 'hint', 'The same balance as in the Barracks Discord.') : null, s.wires.length ? this.h('On the way') : null, s.wires.length ? this.list(s.wires.map((w) => ({ label: 'To ' + w.name, note: w.city === g.net.city ? 'Waiting for the city to confirm' : `Waiting until you are back in ${w.city}`, side: money(w.amount) }))) : null, this.h('Statement'), s.ledger.length ? el('div', 'led', ...s.ledger.map((l) => el('div', l.n > 0 ? 'in' : '', el('span', '', l.what, el('small', '', `Day ${l.day}, ${clockText(l.hour)}`)), el('b', '', (l.n > 0 ? '+' : '-') + money(Math.abs(l.n)))))) : el('p', 'hint', 'Nothing yet. Deposits, card payments and transfers are listed here.')]);
   }
   private payee() { const N = this.g.net, B = N.book, L = [...new Set([...B.friends, ...N.others.map((q) => q.id)])].filter((id) => !B.blocked.includes(id)); return this.app('Send to', L.length ? [this.list(L.map((id) => ({ label: N.nameOf(id), note: B.friends.includes(id) ? 'Friend' : 'In the city', icon: this.face(id), act: () => { this.stack.pop(); this.go('bcash', id); } })))] : [el('p', 'hint', 'Nobody to send money to yet. Players show up here when they join your city.')]); }
   private pay(id: string) {

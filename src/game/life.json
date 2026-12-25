@@ -4,9 +4,20 @@
     { "id": "lodge", "wall": 0, "accent": 0, "name": "Tidewater Lodge, Room 12", "kind": "Room", "price": 1200, "room": "studio", "blurb": "One bed, one window, no roaches that anyone will admit to." },
     { "id": "loft", "wall": 6, "accent": 2, "name": "Foundry Loft 3B", "kind": "Apartment", "price": 14000, "room": "loft", "blurb": "Brick walls, big windows and a sofa that seats a crew." },
     { "id": "bungalow", "wall": 1, "accent": 8, "name": "Palmetto Bungalow", "kind": "House", "price": 38000, "room": "house", "blurb": "Front porch, real kitchen, neighbors who wave." },
-    { "id": "ridge", "wall": 2, "accent": 9, "name": "Marlin Ridge House", "kind": "House", "price": 92000, "room": "house", "blurb": "Quiet street in the Heights. The mailbox alone costs more than Room 12." },
-    { "id": "spire", "wall": 1, "accent": 5, "name": "Grand Spire Penthouse", "kind": "Penthouse", "price": 260000, "room": "pent", "blurb": "The whole city, laid out like a menu." }
+    { "id": "ridge", "needs": 3, "wall": 2, "accent": 9, "name": "Marlin Ridge House", "kind": "House", "price": 92000, "room": "house", "blurb": "Quiet street in the Heights. The mailbox alone costs more than Room 12." },
+    { "id": "spire", "needs": 6, "wall": 1, "accent": 5, "name": "Grand Spire Penthouse", "kind": "Penthouse", "price": 260000, "room": "pent", "blurb": "The whole city, laid out like a menu." }
   ],
+  "biz": [
+    { "id": "carwash", "name": "Suds & Shine Car Wash", "price": 4500, "income": 4, "blurb": "Clean cars. Cleaner books." },
+    { "id": "depot", "name": "Gridline Cab Depot", "price": 9000, "income": 7, "blurb": "Every fare in the city pays you a slice." },
+    { "id": "noodle", "name": "Noodle Republic", "price": 14000, "income": 11, "blurb": "Open late. Very, very late." },
+    { "id": "arcade", "name": "Pixel Harbor Arcade", "price": 22000, "income": 16, "blurb": "Quarters add up." },
+    { "id": "club", "name": "Club Velvet Static", "price": 45000, "income": 30, "blurb": "The loudest front in Grand City." }
+  ],
+  "maxLevel": 3,
+  "upgrade": 0.6,
+  "incomeBonus": 0.75,
+  "resale": 0.7,
   "work": {
     "carwash": { "title": "Car washer", "pay": 60, "min": 9 },
     "depot": { "title": "Cab driver", "pay": 150, "min": 15 },
@@ -19,6 +30,7 @@
   "levelBonus": 0.35,
   "staffPerLevel": 2,
   "shares": [0.5, 0.6, 0.7, 0.8],
+  "bank": { "hour": 10000, "day": 30000, "earnHour": 20000, "earnBurst": 15000, "earnMax": 12000 },
   "wire": { "max": 50000, "hour": 200000 },
   "texts": 40
 }

@@ -1,12 +1,13 @@
 import * as THREE from 'three';
 import { clock as cityClock } from '../core/forecast';
 import { money, wrapAngle } from '../core/math';
-import { playerToken, profile, saveGame, settings, type Appearance, type HomeState, type WeaponId } from '../core/store';
+import { account, mergeProfile, newProfile, playerToken, profile, saveGame, settings, type Profile, type Appearance, type HomeState, type WeaponId } from '../core/store';
 import { WEAPONS } from '../game/combat';
 import { PROPERTIES, hiringOf, pendingWires, receive } from '../game/economy';
 import { footing } from '../game/footing';
 import type { Game } from '../game/game';
 import LIFE from '../game/life.json';
+import { teller, type Answer, type Op } from '../game/teller';
 import type { Vehicle } from '../game/vehicle';
 import { DODGE, MOVES, type Move } from '../render/moves';
 import { Rig, lookFrom, type Look, type Stance } from '../render/characters';
@@ -20,6 +21,8 @@ export interface Ask { id: string; kind: 'visit' | 'job' | 'apply' | 'meet'; fro
 export interface Text { from: string; text: string; at: number }
 /** What the city remembers for this player's phone. */
 export interface Book { friends: string[]; asked: string[]; sent: string[]; blocked: string[]; unread: Record<string, number>; last: Record<string, Text> }
+/** Progress that could not be sent before the connection was gone. */
+const UNSENT = 'barracks-grand-city/unsent';
 const blank = (): Book => ({ friends: [], asked: [], sent: [], blocked: [], unread: {}, last: {} });
 type CarState = [string, string, number, number, number, number, number, number, number, number, number, number];
 type State = [number, number, number, number, number, string, string, number, number, string, number, number, number, CarState?];
@@ -59,8 +62,8 @@ export class Remote {
 
 export class Net {
   on = false; me = ''; people = new Map<string, Person>(); remotes = new Map<string, Remote>(); staff: Contract[] = []; asks: Ask[] = []; status = ''; book = blank(); threads = new Map<string, Text[]>(); /** What has been said to everyone since joining. */ room: (Text & { name: string })[] = [];
-  private ws: WebSocket | null = null; private url = ''; private sendT = 0; private meT = 0; private told = ''; private tries = 0; private retry = 0; private lastSent = '';
-  constructor(private g: Game) { setInterval(() => { if (this.on && document.hidden) this.state(); }, 1500); }
+  private ws: WebSocket | null = null; private url = ''; private sendT = 0; private meT = 0; private told = ''; private tries = 0; private retry = 0; private lastSent = ''; private fresh = false; private held: object | null = null; private keptAt = 0; private capped = 0;
+  constructor(private g: Game) { setInterval(() => { if (this.on && document.hidden) this.state(); }, 1500); const away = () => { if (account.keep && this.on && g.mode !== 'title' && g.mode !== 'creator') { g.persist(); saveGame(); this.flush(); } }; addEventListener('pagehide', away); document.addEventListener('visibilitychange', () => { if (document.hidden) away(); }); }
   /** The room the player is in, named the way every player's game names it. */
   get here() { return this.g.player.inst.replace(/:me$/, ':' + (this.me || 'me')); }
   /** The address of the city, which also says where a transfer belongs. */
@@ -72,16 +75,33 @@ export class Net {
   team(biz: string) { return this.on ? this.staff.filter((c) => c.owner === this.me && c.biz === biz) : []; }
 
   /** Join a city. Resolves with an empty string, or with the reason it did not work. */
-  join(name: string, server: string): Promise<string> { this.leave(); try { this.url = address(server); } catch { return Promise.resolve('That address does not look right.'); } settings.setState({ name, server: server.trim() }); this.tries = 0; return this.open(); }
+  join(name: string, server: string, fresh = false): Promise<string> { this.leave(); this.fresh = fresh; try { this.url = address(server); } catch { return Promise.resolve('That address does not look right.'); } settings.setState({ name, server: server.trim() }); this.tries = 0; return this.open(); }
   private open(): Promise<string> {
     return new Promise((res) => {
-      let ws: WebSocket; try { ws = new WebSocket(this.url); } catch { return res('That address does not look right.'); } this.ws = ws; this.status = 'Connecting'; const slow = setTimeout(() => ws.close(), 7000);
-      ws.onopen = () => { const s = profile.getState(); this.told = ''; ws.send(JSON.stringify({ t: 'hello', v: LIFE.protocol, name: settings.getState().name, token: playerToken(), look: s.look, homes: s.homes, biz: this.biz() })); };
-      ws.onmessage = (e) => { let m; try { m = JSON.parse(e.data); } catch { return; } if (this.ws !== ws || !m) return; if (m.t === 'welcome') { clearTimeout(slow); this.on = true; this.tries = 0; this.status = ''; this.handle(m); res(''); } else if (this.on) this.handle(m); };
+      let ws: WebSocket; try { ws = new WebSocket(this.url); } catch { return res('That address does not look right.'); } this.ws = ws; this.status = 'Connecting'; const again = this.tries > 0, slow = setTimeout(() => ws.close(), 7000);
+      ws.onopen = () => { const s = profile.getState(); this.told = ''; ws.send(JSON.stringify({ t: 'hello', v: LIFE.protocol, name: settings.getState().name, ...(account.on ? {} : { token: playerToken() }), ...(account.on && !again && !this.fresh ? {} : { look: s.look, homes: s.homes, biz: this.biz() }) })); };
+      ws.onmessage = (e) => { let m; try { m = JSON.parse(e.data); } catch { return; } if (this.ws !== ws || !m) return; if (m.t === 'welcome') { clearTimeout(slow); this.on = true; this.tries = 0; this.status = ''; if (m.acct) this.unpack(m, again); this.handle(m); res(''); } else if (this.on) this.handle(m); };
       ws.onclose = (e) => { clearTimeout(slow); if (this.ws !== ws) return res('Stopped.'); this.ws = null; const was = this.on; this.clear(); if (!was && !this.tries) { this.status = ''; return res(e.reason || 'No answer. Check the address and that the server is running.'); } res('lost'); if (e.code >= 4000 && e.code < 5000) { this.status = ''; this.tries = 0; this.g.lostCity(e.reason || 'The city closed your connection.'); return; } if (this.tries++ >= 10) { this.status = ''; this.tries = 0; this.g.lostCity('The connection to the city was lost.'); return; } if (this.tries === 1) this.g.hud.toast('Connection lost. Trying to reconnect', 'warn'); this.status = 'Reconnecting'; this.retry = Math.min(12, 1.5 * 2 ** (this.tries - 1)); };
     });
   }
-  leave() { const ws = this.ws; this.ws = null; this.tries = 0; this.retry = 0; this.status = ''; ws?.close(); this.clear(); }
+  /** The city handed over the player's progress and money. After a short interruption the game carries on with what it has. */
+  private unpack(m: any, again: boolean) {
+    const key = `${m.you}@${this.city}`; let save = m.acct.save as Partial<Profile> | null; try { const u = JSON.parse(localStorage.getItem(UNSENT) || 'null'); if (u?.key === key && u.at > (m.acct.at || 0)) { save = u.s; this.held = u.s; } localStorage.removeItem(UNSENT); } catch { /* nothing was left over */ }
+    this.me = m.you; if (!again) profile.setState(save ? mergeProfile(save) : { ...newProfile(), look: profile.getState().look }, true); teller.open(key, m.acct, (op) => this.send({ t: 'op', op }), (o, a) => this.heard(o, a)); account.keep = (p) => this.keep(p); this.told = ' '; if (again) saveGame();
+  }
+  /** Progress goes to the city, at most every two seconds. Money and property are left out: the city already knows. */
+  private keep(p: Profile) { const { cash: _c, bank: _b, properties: _p, paid: _d, wires: _w, ...s } = p; this.held = s; if (!this.on) { try { localStorage.setItem(UNSENT, JSON.stringify({ key: `${this.me}@${this.city}`, at: Date.now() + cityClock.skew, s })); } catch { /* storage blocked */ } } else if (clock() - this.keptAt > 2) this.flush(); }
+  private flush() { if (!this.held || !this.on) return; this.send({ t: 'save', s: this.held }); this.held = null; this.keptAt = clock(); }
+  private heard(o: Op, a: Answer) {
+    const g = this.g; if (o.k === 'wire') return g.phone.settled(a); if (!a.ok) { g.hud.toast(a.why, 'warn'); g.audio.ui('bad'); return; }
+    if (o.k === 'earn' && a.n < o.n && clock() - this.capped > 300) { this.capped = clock(); g.hud.toast('You have earned about as much as this city pays in an hour. It pays again soon.', 'warn'); }
+  }
+  /** Money another player's game earned or sent. The city has already added it. */
+  private credited(m: any) {
+    const g = this.g, H = g.hud, n = money(m.amount), biz = PROPERTIES.find((p) => p.id === m.biz)?.name || 'your business'; g.audio.ui('buy');
+    if (m.kind === 'gift') { H.toast(`${m.why} sent you ${n}`, 'cash'); g.phone.received(`${n} from ${m.why}`, 'It is in your account.'); } else if (m.kind === 'wage') { profile.setState((s) => ({ stats: { ...s.stats, wages: s.stats.wages + m.amount } })); H.toast(`${m.why} paid you ${n}`, 'cash'); g.jobs.paid(m.amount); } else H.toast(m.n > 1 ? `Your staff finished ${m.n} jobs at ${biz} and brought you ${n}` : `${m.why} earned you ${n} at ${biz}`, 'cash');
+  }
+  leave() { this.flush(); const ws = this.ws; this.ws = null; this.tries = 0; this.retry = 0; this.status = ''; ws?.close(); this.clear(); teller.close(); account.keep = null; }
   private clear() { this.on = false; for (const r of this.remotes.values()) r.dropCar(); this.remotes.clear(); this.people.clear(); this.staff = []; this.asks = []; this.book = blank(); this.threads.clear(); this.lastSent = ''; }
   send(m: object) { if (this.on && this.ws?.readyState === 1) this.ws.send(JSON.stringify(m)); }
   private biz() { const s = profile.getState(), o: Record<string, object> = {}; for (const p of PROPERTIES) { const q = s.properties[p.id]; if (q) { const h = hiringOf(p.id); o[p.id] = { level: q.level, hiring: h.on, share: h.share }; } } return o; }
@@ -89,7 +109,7 @@ export class Net {
   private saw(id: string, s: State) { const p = this.people.get(id); if (!p || id === this.me) return; let r = this.remotes.get(id); if (!r) this.remotes.set(id, (r = new Remote(this.g, id, p.name, p.look))); r.push(s); }
   private handle(m: any) {
     const g = this.g, H = g.hud; switch (m.t) {
-      case 'welcome': this.me = m.you; for (const p of m.people) this.who(p); for (const [id, s] of m.states) this.saw(id, s); g.syncClock(m.hour, true); this.tell(m.now); for (const w of pendingWires(this.city)) this.send({ t: 'wire', id: w.id, to: w.to, amount: w.amount }); break;
+      case 'welcome': this.me = m.you; for (const p of m.people) this.who(p); for (const [id, s] of m.states) this.saw(id, s); g.syncClock(m.hour, true); this.tell(m.now); if (!teller.live) for (const w of pendingWires(this.city)) this.send({ t: 'wire', id: w.id, to: w.to, amount: w.amount }); break;
       case 'person': { const old = this.people.get(m.p.id); this.who(m.p); if (m.p.id !== this.me && !!old?.on !== m.p.on) H.toast(m.p.on ? `${m.p.name} joined the city` : `${m.p.name} left the city`); break; }
       case 's': for (const [id, s] of m.s) this.saw(id, s); break;
       case 'clock': g.syncClock(m.hour); this.tell(m.now); break;
@@ -105,7 +125,8 @@ export class Net {
       case 'unask': this.asks = this.asks.filter((a) => a.id !== m.id); break;
       case 'visit': { const o = this.people.get(m.owner); if (o?.homes[m.home]) g.life.enterHome(m.home, m.owner, o.homes[m.home]); break; }
       case 'out': if (g.life.guest) { g.leaveRoom(); H.toast(m.text, 'warn'); } break;
-      case 'pay': if (m.kind === 'gift') { if (receive(m.id, m.amount, true, 'From ' + m.why)) { H.toast(`${m.why} sent you ${money(m.amount)}`, 'cash'); g.phone.received(`${money(m.amount)} from ${m.why}`, 'It is in your account.'); g.audio.ui('buy'); saveGame(); } this.send({ t: 'got', id: m.id }); break; } else { const biz = PROPERTIES.find((p) => p.id === m.biz)?.name || 'your business'; if (receive(m.id, m.amount, m.kind === 'staff', biz)) { if (m.kind === 'wage') { profile.setState((s) => ({ stats: { ...s.stats, wages: s.stats.wages + m.amount } })); H.toast(`${m.why} paid you ${money(m.amount)}`, 'cash'); g.jobs.paid(m.amount); } else H.toast(m.n > 1 ? `Your staff finished ${m.n} jobs at ${biz}: ${money(m.amount)} banked` : `${m.why} earned you ${money(m.amount)} at ${biz}`, 'cash'); g.audio.ui('buy'); saveGame(); } this.send({ t: 'got', id: m.id }); break; }
+      case 'money': teller.settle(m); g.menus.redraw?.(); g.phone.ui.draw(); break;
+      case 'pay': if (m.kept) { this.credited(m); this.send({ t: 'got', id: m.id }); break; } if (m.kind === 'gift') { if (receive(m.id, m.amount, true, 'From ' + m.why)) { H.toast(`${m.why} sent you ${money(m.amount)}`, 'cash'); g.phone.received(`${money(m.amount)} from ${m.why}`, 'It is in your account.'); g.audio.ui('buy'); saveGame(); } this.send({ t: 'got', id: m.id }); break; } else { const biz = PROPERTIES.find((p) => p.id === m.biz)?.name || 'your business'; if (receive(m.id, m.amount, m.kind === 'staff', biz)) { if (m.kind === 'wage') { profile.setState((s) => ({ stats: { ...s.stats, wages: s.stats.wages + m.amount } })); H.toast(`${m.why} paid you ${money(m.amount)}`, 'cash'); g.jobs.paid(m.amount); } else H.toast(m.n > 1 ? `Your staff finished ${m.n} jobs at ${biz}: ${money(m.amount)} banked` : `${m.why} earned you ${money(m.amount)} at ${biz}`, 'cash'); g.audio.ui('buy'); saveGame(); } this.send({ t: 'got', id: m.id }); break; }
     }
   }
   /** Weather and message times follow the city's clock, whatever this computer's says. */
@@ -118,7 +139,7 @@ export class Net {
   private idle = 0;
   update(dt: number) {
     if (!this.on) { if (this.retry > 0 && (this.retry -= dt) <= 0) void this.open(); return; }
-    if ((this.sendT -= dt) < 0) { this.sendT = 0.08; this.state(); } if ((this.meT -= dt) < 0) { this.meT = 0.5; const s = profile.getState(), m = { look: s.look, homes: s.homes, biz: this.biz() }, j = JSON.stringify(m); if (this.told && j !== this.told) this.send({ t: 'me', ...m }); this.told = j; }
+    teller.update(dt); if (this.held && clock() - this.keptAt > 2) this.flush(); if ((this.sendT -= dt) < 0) { this.sendT = 0.08; this.state(); } if ((this.meT -= dt) < 0) { this.meT = 0.5; const s = profile.getState(), m = { look: s.look, homes: s.homes, biz: this.biz() }, j = JSON.stringify(m); if (this.told && j !== this.told) this.send({ t: 'me', ...m }); this.told = j; }
     for (const a of [...this.asks]) if ((a.left -= dt) < 0) this.asks.splice(this.asks.indexOf(a), 1); for (const r of this.remotes.values()) r.update(dt);
   }
   /** Everyone on foot in the same place as the player. */

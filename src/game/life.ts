@@ -4,7 +4,7 @@ import { profile, saveGame, type HomeState, type Open } from '../core/store';
 import type { Poi } from '../world/citymap';
 import type { Room } from '../world/interiors';
 import { FABRICS, WALLS } from '../world/places';
-import { DAY_PASS, HOMES, MEMBERSHIP, PROPERTIES, SHARES, STAFF_PER_LEVEL, WORK, buyHome, freshLegs, hiringOf, homeOf, jobValue, resale, sellHome, setHiring, setHome, spend, train, wageAt, type FitKey, type WorkId } from './economy';
+import { DAY_PASS, HOMES, MEMBERSHIP, PROPERTIES, SHARES, STAFF_PER_LEVEL, WORK, buyHome, freshLegs, hiringOf, homeLock, homeOf, jobValue, resale, sellHome, setHiring, setHome, spend, train, wageAt, type FitKey, type WorkId } from './economy';
 import type { Game } from './game';
 import type { Panel, Row } from './interact';
 import { ROOM_OF } from './jobs';
@@ -35,7 +35,7 @@ export class Life {
   enterHome(id: string, owner: string, look: HomeState) { const g = this.g, q = g.city.pois.find((p) => p.id === id)!, h = homeOf(id)!; if (g.player.vehicle || g.player.interior || Math.hypot(g.player.x - q.x, g.player.z - q.z) > 14) { if (owner !== 'me') { g.net.send({ t: 'left' }); g.hud.toast('You walked away before the door opened', 'warn'); } return; } g.enterRoom(h.room, q, `home:${id}:${owner}`, () => g.hud.banner(owner === 'me' ? h.name : `${g.net.nameOf(owner)}'s ${h.kind.toLowerCase()}`, owner === 'me' ? 'Home' : h.name), look); }
   home(id: string): Panel {
     const g = this.g, h = homeOf(id)!, q = g.city.pois.find((p) => p.id === id)!; return { title: h.name, sub: `${h.kind}. ${h.blurb}`, rows: () => {
-      const mine = profile.getState().homes[id], rows: Row[] = mine ? [{ label: 'Go inside', note: DOOR[mine.open], act: () => { g.menus.close(); this.enterHome(id, 'me', mine); } }] : [{ label: `Buy this ${h.kind.toLowerCase()}`, note: 'Sleep, save, redecorate and have people over', price: money(h.price), act: () => { if (!buyHome(id)) return this.no('Not enough money'); g.audio.ui('pass'); g.hud.banner(h.name, 'Welcome home'); saveGame(); return 'It is yours. Go inside and make it look like it.'; } }, { label: 'Look around first', note: 'A quick tour, no pressure', act: () => { g.menus.close(); g.enterRoom(h.room, q, `tour:${id}`, undefined, { wall: h.wall, accent: h.accent, open: 'none' }); } }];
+      const mine = profile.getState().homes[id], rows: Row[] = mine ? [{ label: 'Go inside', note: DOOR[mine.open], act: () => { g.menus.close(); this.enterHome(id, 'me', mine); } }] : [{ label: `Buy this ${h.kind.toLowerCase()}`, note: homeLock(id) || 'Sleep, save, redecorate and have people over', price: money(h.price), act: () => { if (!buyHome(id)) return this.no(homeLock(id) || 'Not enough money'); g.audio.ui('pass'); g.hud.banner(h.name, 'Welcome home'); saveGame(); return 'It is yours. Go inside and make it look like it.'; } }, { label: 'Look around first', note: 'A quick tour, no pressure', act: () => { g.menus.close(); g.enterRoom(h.room, q, `tour:${id}`, undefined, { wall: h.wall, accent: h.accent, open: 'none' }); } }];
       for (const p of this.residents(id)) { const o = p.homes[id].open; rows.push({ label: `Visit ${p.name}`, note: p.on ? (o === 'all' ? 'Door is open' : o === 'ask' ? 'Ring the bell' : 'Not taking visitors') : o === 'all' ? 'Away, but the door is open' : 'Away', off: o === 'none' || (!p.on && o !== 'all'), act: () => { g.menus.close(); g.net.send({ t: 'visit', owner: p.id, home: id }); } }); }
       return rows; } };
   }
@@ -46,7 +46,7 @@ export class Life {
     if (i.startsWith('biz:')) { if (!g.jobs.now && near(R.x, 1.5, 3)) { const biz = i.slice(4) as WorkId, own = !!profile.getState().properties[biz], boss = g.net.bosses(biz)[0]; add('job', own ? 'Start working' : boss ? `Work for ${boss.ownerName}` : 'Start a shift', () => g.jobs.start(biz, own ? 'me' : boss?.owner || '')); } return true; }
     const tour = i.startsWith('tour:'), id = i.split(':')[1]; if (!tour && !i.startsWith('home:')) return false; const mine = i.endsWith(':me');
     if (at.startsWith('seat')) { const s = S[at], up = () => p.place(s.x + Math.sin(s.h) * 0.75, s.z + Math.cos(s.h) * 0.75, s.h, 0); add('interact', 'Sit down', () => g.tasks.start({ label: 'Get up', view: 2.6, pin: { ...s, y: 0.56, stance: 'lounge' }, done: up, quit: up })); }
-    else if (tour && at) add('interact', `Buy it for ${money(homeOf(id)!.price)}`, () => { if (!buyHome(id)) { g.audio.ui('bad'); g.hud.toast('Not enough money', 'warn'); return; } p.inst = `home:${id}:me`; g.audio.ui('pass'); g.hud.banner(homeOf(id)!.name, 'Welcome home'); saveGame(); });
+    else if (tour && at) add('interact', `Buy it for ${money(homeOf(id)!.price)}`, () => { if (!buyHome(id)) { g.audio.ui('bad'); g.hud.toast(homeLock(id) || 'Not enough money', 'warn'); return; } p.inst = `home:${id}:me`; g.audio.ui('pass'); g.hud.banner(homeOf(id)!.name, 'Welcome home'); saveGame(); });
     else if (mine && at === 'bed') add('interact', 'Sleep and save', () => g.sleep()); else if (mine && at === 'closet') add('interact', 'Open wardrobe', () => g.menus.panel(g.interact.wardrobe())); else if (mine && at === 'desk') add('interact', 'Decorate and set visitors', () => g.menus.panel(this.decorate(id, R))); return true;
   }
   decorate(id: string, R: Room): Panel {

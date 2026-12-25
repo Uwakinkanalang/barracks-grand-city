@@ -7,6 +7,7 @@ import { districtAt, groundHeight, type Poi } from '../world/citymap';
 import type { Nav } from '../world/nav';
 import { WIRE_MAX, breathe, calm, homeOf, spend, wire, wired } from './economy';
 import type { Game } from './game';
+import { teller } from './teller';
 
 export interface Place { id: string; name: string; what: string; x: number; z: number; /** Which way someone leaving by the door would face. */ rot?: number }
 export interface Buzz { app: AppId; arg?: string; title: string; text: string }
@@ -94,7 +95,7 @@ export class Phone {
   no(m: string) { this.g.audio.ui('bad'); return m; }
 
   // ------------------------------------------------------------ Bcash
-  send(to: string, amount: number): string { const N = this.g.net, s = profile.getState(); if (!N.on) return this.no('No signal. Try again in a moment'); if (!Number.isInteger(amount) || amount < 1) return this.no('Enter a whole amount'); if (amount > WIRE_MAX) return this.no(`${money(WIRE_MAX)} is the most you can send at once`); if (amount > s.bank) return this.no('There is not that much in your account'); const w = wire(to, N.nameOf(to), amount, N.city); if (!w) return this.no('That did not go through'); saveGame(); N.send({ t: 'wire', id: w.id, to, amount }); return ''; }
+  send(to: string, amount: number): string { const N = this.g.net, s = profile.getState(); if (!N.on) return this.no('No signal. Try again in a moment'); if (!Number.isInteger(amount) || amount < 1) return this.no('Enter a whole amount'); if (amount > WIRE_MAX) return this.no(`${money(WIRE_MAX)} is the most you can send at once`); if (teller.away) return this.no('Bcash is not answering right now. Try again in a moment'); if (amount > s.bank) return this.no('There is not that much in your account'); const w = wire(to, N.nameOf(to), amount, N.city); if (!w) return this.no('That did not go through'); saveGame(); if (!teller.live) N.send({ t: 'wire', id: w.id, to, amount }); return ''; }
   /** The city has answered a transfer. */
   settled(m: { id: string; ok: boolean; why: string }) { const w = profile.getState().wires.find((q) => q.id === m.id); if (!w || !wired(m.id, m.ok)) return; saveGame(); this.g.audio.ui(m.ok ? 'buy' : 'bad'); this.buzz({ app: 'bcash', title: m.ok ? `Sent ${money(w.amount)}` : 'Not sent', text: m.ok ? `${w.name} has it now.` : `${m.why} ${money(w.amount)} is back in your account.` }, false); this.ui.draw(); }
   received(title: string, text: string) { if (this.has('alerts')) this.buzz({ app: 'bcash', title, text }); this.ui.draw(); }

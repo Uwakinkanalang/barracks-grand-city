@@ -37,7 +37,7 @@ export const rand = (a: number, b: number) => a + Math.random() * (b - a);
 export const pick = <T,>(a: readonly T[]): T => a[Math.floor(Math.random() * a.length)];
 /** Make text from elsewhere, such as another player's name, safe to place in the page. */
 export const esc = (s: string) => s.replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';');
-export const money = (n: number) => '$' + Math.floor(n).toLocaleString('en-US');
+export const money = (n: number) => (n < 0 ? '-$' : '$') + Math.floor(Math.abs(n)).toLocaleString('en-US');
 export const clockText = (h: number) => {
   const hh = Math.floor(h) % 24, mm = Math.floor((h % 1) * 60);
   return `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;

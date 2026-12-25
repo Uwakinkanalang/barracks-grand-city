@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { mergeProfile, newProfile, profile } from '../src/core/store';
-import { HOMES, SETS_A_DAY, SHARES, WORK, accrue, buyHome, buyProperty, collectIncome, deposit, earn, fee, freshLegs, jobValue, punchPower, receive, sellHome, setHome, setHiring, spend, tireRate, toughness, train, upgradeProperty, wageAt, withdraw } from '../src/game/economy';
+import { HOMES, PROPERTIES, SETS_A_DAY, SHARES, WORK, accrue, buyHome, buyProperty, collectIncome, deposit, earn, fee, freshLegs, jobValue, punchPower, receive, sellHome, setHome, setHiring, spend, tireRate, toughness, train, upgradeProperty, wageAt, withdraw } from '../src/game/economy';
 
 beforeEach(() => profile.setState({ ...newProfile(), cash: 100, bank: 500 }, true));
 const wallet = () => { const s = profile.getState(); return [s.cash, s.bank]; };
@@ -12,9 +12,9 @@ describe('economy', () => {
   it('moves money between wallet and bank without creating any', () => { deposit(1000); expect(wallet()).toEqual([0, 600]); withdraw(250); expect(wallet()).toEqual([250, 350]); withdraw(-5); expect(wallet()).toEqual([250, 350]); });
   it('buys, accrues, caps and collects from a business', () => {
     earn(5000); expect(buyProperty('carwash')).toBe(true); expect(buyProperty('carwash')).toBe(false);
-    accrue(2); expect(profile.getState().properties.carwash.stored).toBe(120);
-    accrue(1000); expect(profile.getState().properties.carwash.stored).toBe(60 * 24);
-    const before = profile.getState().cash; expect(collectIncome('carwash')).toBe(1440); expect(profile.getState().cash).toBe(before + 1440);
+    const rate = PROPERTIES.find((p) => p.id === 'carwash')!.income; accrue(2); expect(profile.getState().properties.carwash.stored).toBe(rate * 2);
+    accrue(1000); expect(profile.getState().properties.carwash.stored).toBe(rate * 24);
+    const before = profile.getState().cash; expect(collectIncome('carwash')).toBe(rate * 24); expect(profile.getState().cash).toBe(before + rate * 24);
   });
   it('stops upgrading at the top level', () => { earn(99999); buyProperty('carwash'); expect(upgradeProperty('carwash')).toBe(true); expect(upgradeProperty('carwash')).toBe(true); expect(upgradeProperty('carwash')).toBe(false); });
   it('never charges a fee beyond carried cash', () => { expect(fee(500)).toBe(100); expect(wallet()).toEqual([0, 500]); });

@@ -1,6 +1,7 @@
 import { clamp01, clockText, esc, money, wrapAngle } from '../core/math';
 import { profile, settings } from '../core/store';
 import { WEAPONS } from '../game/combat';
+import { bankName } from '../game/economy';
 import type { Game } from '../game/game';
 import { districtAt } from '../world/citymap';
 import { MapArt, blip, type Blip } from './minimap';
@@ -41,7 +42,7 @@ export class Hud {
   }
   update(dt: number) {
     const g = this.g, p = g.player, s = profile.getState(), b = this.bars; [p.hp, p.armor, p.stamina].forEach((v, i) => ((b[i].firstChild as HTMLElement).style.transform = `scaleX(${clamp01(v / 100)})`)); b[0].classList.toggle('low', p.hp < 28); b[1].style.opacity = p.armor > 0 ? '1' : '.35';
-    const W = g.wanted; this.stars.className = 'heat' + (W.stars ? '' : ' none') + (W.evading ? ' cool' : ''); for (let i = 0; i < 5; i++) this.stars.children[i].classList.toggle('on', 5 - i <= W.stars); if (this.shownCash < 0) this.shownCash = s.cash; this.shownCash += (s.cash - this.shownCash) * Math.min(1, dt * 9); if (Math.abs(this.shownCash - s.cash) < 1) this.shownCash = s.cash; this.set('cash', this.cash, money(Math.round(this.shownCash))); this.set('bank', this.bank, 'Bank ' + money(s.bank)); this.set('clock', this.clock, `Day ${s.day}  ${clockText(g.hour)}`);
+    const W = g.wanted; this.stars.className = 'heat' + (W.stars ? '' : ' none') + (W.evading ? ' cool' : ''); for (let i = 0; i < 5; i++) this.stars.children[i].classList.toggle('on', 5 - i <= W.stars); if (this.shownCash < 0) this.shownCash = s.cash; this.shownCash += (s.cash - this.shownCash) * Math.min(1, dt * 9); if (Math.abs(this.shownCash - s.cash) < 1) this.shownCash = s.cash; this.set('cash', this.cash, money(Math.round(this.shownCash))); this.set('bank', this.bank, bankName() + ' ' + money(s.bank)); this.set('clock', this.clock, `Day ${s.day}  ${clockText(g.hour)}`);
     const o = g.objective, ev = g.events.live; if (o) { const d = o.at ? Math.hypot(o.at.x - p.x, o.at.z - p.z) : 0; this.set('goal', this.goal, `<b>${o.text}</b>${o.at && d > 8 ? `<small>${d > 999 ? (d / 1000).toFixed(1) + ' km' : Math.round(d / 5) * 5 + ' m'}</small>` : ''}${o.timer >= 0 ? `<div class="time${o.timer < 12 ? ' hot' : ''}">${o.timer.toFixed(1)}</div>` : ''}`); } else this.set('goal', this.goal, ev ? `<b>${ev.name}</b><small>City event</small>` : ''); this.goal.style.display = o || ev ? '' : 'none';
     const w = WEAPONS[s.weapon], st = s.weapons[s.weapon], v = p.vehicle; this.set('gun', this.gun, v || p.interior ? '' : `<em>${w.name}</em>${w.mag && st ? (p.reloading ? '<b>Reloading</b>' : `<b>${st.mag}</b> <span>/ ${st.ammo}</span>`) : ''}`); this.speed.style.display = v ? '' : 'none'; if (v) this.drawSpeed();
     const K = { interact: 'E', enter: 'F', job: 'T' }; const pad = { interact: 'X', enter: 'Y', job: '↑' }, keys = g.input.device === 'pad' ? pad : K, ps = g.mode === 'play' ? g.interact.prompts : [], html = ps.map((q, i) => `<div class="prompt cut" data-i="${i}"><kbd>${keys[q.key]}</kbd>${esc(q.text)}</div>`).join(''); if (this.last.pr !== html) { this.last.pr = html; this.prompts.innerHTML = html; if (g.input.touch.on) for (const e of this.prompts.children) (e as HTMLElement).onpointerdown = (x) => { x.preventDefault(); x.stopPropagation(); g.interact.prompts[+(e as HTMLElement).dataset.i!]?.act(); }; }
