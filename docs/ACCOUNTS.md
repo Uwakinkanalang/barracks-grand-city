@@ -96,7 +96,7 @@ The numbers are in `src/game/life.json` under `bank`. The bot has its own copy i
 - Every change has a name of its own, and both the game server and the bot remember it. Asking twice never charges twice, whether the connection drops, the server restarts or the bot is offline.
 - If the bot does not answer, the game keeps going on cash and catches up by itself.
 - If Bcash was spent in Discord at the same moment, a small purchase can turn into a debt. Earned or withdrawn cash pays it back.
-- The bot's own commands save a member's whole account at once. If one runs at the very same moment as a purchase in the game, the later one can overwrite the earlier. B-Home and B-Games have the same limitation today.
+- A bot command and a purchase in the game at the very same moment both count. Since 26 December 2026 the bot saves only what a command changed, to the account as it is at that moment (`src/utils/economyMerge.js` in the bot).
 
 ## What is stored
 
