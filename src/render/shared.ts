@@ -1,19 +1,43 @@
 import * as THREE from 'three';
+import { GI } from '../world/bounce';
 
 /** Uniforms every world material reads, so time of day and rain touch the whole city at once. */
 export const U = {
   night: { value: 0 }, wet: { value: 0 }, time: { value: 0 }, day: { value: 1 },
   lightmap: { value: null as THREE.Texture | null },
   facade: { value: null as THREE.Texture | null }, relief: { value: null as THREE.Texture | null },
+  /** Emissive maps: the lights in and on each kind of wall. */
+  lights: { value: null as THREE.Texture | null },
+  /** Bounced light: what can be seen from every spot in the city (world/bounce.ts), the light falling on it, and how strongly it counts. */
+  bounce: { value: null as THREE.Texture | null }, sunDir: { value: new THREE.Vector3(0, 1, 0) }, sunC: { value: new THREE.Color(0, 0, 0) }, gi: { value: 1 },
+  /** The same indoors: light arriving from the ceiling and walls, and from the floor. */
+  roomUp: { value: new THREE.Color(0, 0, 0) }, roomDown: { value: new THREE.Color(0, 0, 0) },
   /** Soft shade around the feet of buildings and trees, baked from above. */
   shade: { value: null as THREE.Texture | null },
 };
 export const LM = { x: 0, z: 130, size: 1140 };
+/**
+ * Global illumination. The city's walls and ground hand on the sunlight that falls on them: a sunlit brick wall warms the pavement in front of it,
+ * grass tints the wall beside it, and a narrow street gets less sky than a square. What each spot can see is baked once; the sun moves freely.
+ */
+const BOUNCE = /* glsl */`
+uniform sampler2DArray uBounce; uniform vec3 uSunDir,uSunC,uRoomUp,uRoomDown; uniform float uGi;
+float facing(float n){ return clamp(.42+.58*n,0.,1.); }
+vec3 bounced(vec3 p,vec3 N,out float open){
+  open=1.; if(p.x>1500.) return mix(uRoomDown,uRoomUp,N.y*.5+.5);
+  vec2 uv=(p.xz+N.xz*2.4)/${GI.size.toFixed(1)}+.5; if(uv.x<.004||uv.y<.004||uv.x>.996||uv.y>.996) return vec3(0.);
+  vec4 g=texture(uBounce,vec3(uv,4.)),px=texture(uBounce,vec3(uv,0.)),nx=texture(uBounce,vec3(uv,1.)),pz=texture(uBounce,vec3(uv,2.)),nz=texture(uBounce,vec3(uv,3.));
+  float tall=max(g.a*96.,4.),low=clamp(1.-p.y/tall,0.,1.); vec2 h=uSunDir.xz*uSunDir.xz; float wall=((uSunDir.x>0.?px.a:nx.a)*h.x+(uSunDir.z>0.?pz.a:nz.a)*h.y)/max(h.x+h.y,1e-4)*low;
+  float street=smoothstep(wall-.16,wall+.16,uSunDir.y); vec4 w=vec4(facing(N.x),facing(-N.x),facing(N.z),facing(-N.z));
+  vec3 E=px.rgb*px.rgb*max(-uSunDir.x,0.)*w.x+nx.rgb*nx.rgb*max(uSunDir.x,0.)*w.y+pz.rgb*pz.rgb*max(-uSunDir.z,0.)*w.z+nz.rgb*nz.rgb*max(uSunDir.z,0.)*w.w;
+  E*=low*mix(.5,1.,street); E+=g.rgb*g.rgb*max(uSunDir.y,0.)*street*(.12+.88*clamp(.5-.5*N.y,0.,1.))/(1.+max(p.y,0.)*.035);
+  open=1.-low*.8*dot(vec4(px.a,nx.a,pz.a,nz.a),w)/dot(w,vec4(1.)); return E*uSunC*1.9; /* light that bounces more than once is folded into the first */
+}`;
 
-interface PatchOpts { vertexNormal?: string; ground?: boolean; facade?: boolean; key: string; vertexPars?: string; vertexMain?: string; fragPars?: string; fragColor?: string; fragRough?: string; fragEmissive?: string; fragLight?: string; fragNormal?: string; uniforms?: Record<string, THREE.IUniform> }
+interface PatchOpts { /** For materials that take no light. */ unlit?: boolean; vertexNormal?: string; ground?: boolean; facade?: boolean; key: string; vertexPars?: string; vertexMain?: string; fragPars?: string; fragColor?: string; fragRough?: string; fragMetal?: string; fragEmissive?: string; fragLight?: string; fragNormal?: string; uniforms?: Record<string, THREE.IUniform> }
 
 const FACADE_PARS = /* glsl */`
-uniform sampler2DArray uFacade,uRelief;
+uniform sampler2DArray uFacade,uRelief,uLights;
 varying vec2 vFuv; flat varying float vLayer; flat varying float vSeed; varying vec3 vWN;
 float h21(vec2 p){ p=fract(p*vec2(123.34,456.21)); p+=dot(p,p+45.32); return fract(p.x*p.y); }
 vec4 facTex; float glassMask,facReveal; vec3 facT;
@@ -31,7 +55,7 @@ vec3 roomColor(vec2 cell, vec2 f, vec3 d, float hsh){
 /** Adds baked street light, wetness and optional facade rendering to a standard material. */
 export function patch<T extends THREE.Material>(mat: T, o: PatchOpts): T {
   mat.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, { uNight: U.night, uWet: U.wet, uTime: U.time, uDay: U.day, uLightmap: U.lightmap }, o.facade ? { uFacade: U.facade, uRelief: U.relief } : {}, o.uniforms || {});
+    Object.assign(s.uniforms, { uNight: U.night, uWet: U.wet, uTime: U.time, uDay: U.day, uLightmap: U.lightmap, uBounce: U.bounce, uSunDir: U.sunDir, uSunC: U.sunC, uGi: U.gi, uRoomUp: U.roomUp, uRoomDown: U.roomDown }, o.facade ? { uFacade: U.facade, uRelief: U.relief, uLights: U.lights } : {}, o.uniforms || {});
     s.vertexShader = s.vertexShader
       .replace('#include <common>', `#include <common>
 varying vec3 vWPos;
@@ -49,6 +73,7 @@ vWPos=(modelMatrix*wpp).xyz;`);
       .replace('#include <common>', `#include <common>
 uniform float uNight,uWet,uTime,uDay; uniform sampler2D uLightmap; varying vec3 vWPos;
 vec3 streetLight(vec3 p){ vec3 l=texture2D(uLightmap,(p.xz-vec2(${LM.x.toFixed(1)},${LM.z.toFixed(1)}))/${LM.size.toFixed(1)}+.5).rgb; return l*l*(.12+.88*smoothstep(15.0,2.0,p.y)); }
+${o.unlit ? '' : BOUNCE}
 ${o.facade ? FACADE_PARS : ''}
 ${o.fragPars || ''}`);
     if (o.facade) {
@@ -69,24 +94,29 @@ diffuseColor.rgb=mix(wallC,glassC,glassMask);`)
         .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
 if(!plain&&facD<46.&&glassMask<.9&&abs(vWN.y)<.9&&facReveal>.99){ vec3 rn=textureGrad(uRelief,vec3(vFuv*.5,vLayer),fdx,fdy).xyz*2.-1.; float rk=(1.-glassMask)*smoothstep(46.,24.,facD); normal=normalize((viewMatrix*vec4(normalize(vWN*max(rn.z,.2)+facT*rn.x*rk*.9+vec3(0,1,0)*rn.y*rk*.9),0.)).xyz); }`)
         .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+vec4 lampMap=plain?vec4(0.):textureGrad(uLights,vec3(vFuv*.5,vLayer),fdx,fdy);
+if(lampMap.a>.02) totalEmissiveRadiance+=lampMap.rgb*lampMap.a*uNight*1.5*step(.3,h21(vec2(vSeed*37.,3.7)))*(1.-glassMask*.6);
 if(glassMask>.05){
   float shop=step(8.5,vLayer)*step(vLayer,9.5);
   float lit=max(step(facHash,.42*smoothstep(.05,.7,uNight+facHash*.4)),shop*step(.12,fract(facHash*5.1)));
   float dist=length(vWPos-cameraPosition); vec3 tint=mix(vec3(1.0,.72,.42),vec3(.72,.86,1.0),step(.72,fract(facHash*17.0)));
-  vec3 room=vec3(.42);
+  vec3 room=vec3(.3);
   if(dist<80.0){ vec3 V=normalize(vWPos-cameraPosition); vec3 T=normalize(cross(vec3(0,1,0),vWN)); room=mix(roomColor(facCell,fract(vFuv),vec3(dot(V,T),V.y,-dot(V,vWN)),facHash),room,smoothstep(50.0,80.0,dist)); }
   float curtain=smoothstep(.5,.52,abs(fract(vFuv.x)-.5)+.5*fract(facHash*3.7));
   room=mix(room,tint*.5,curtain*.7*(1.0-shop));
-  totalEmissiveRadiance+=room*tint*glassMask*(lit*mix(.12,1.15,uNight)*(1.0+shop*.7)+.05*uDay);
+  vec3 lamps=lampMap.rgb*(1.-lampMap.a)*(1.-curtain*.55*(1.-shop));
+  totalEmissiveRadiance+=glassMask*(room*tint*(lit*mix(.1,.62,uNight)*(1.0-shop*.35)+.05*uDay)+lamps*lit*mix(.12,1.2,uNight)*(1.-shop*.42));
 }`);
     }
     if (o.fragColor) f = f.replace('#include <color_fragment>', `#include <color_fragment>\n${o.fragColor}`);
     if (o.fragRough) f = f.replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\n${o.fragRough}`);
+    if (o.fragMetal) f = f.replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>\n${o.fragMetal}`);
     if (o.fragLight) f = f.replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n${o.fragLight}`);
     if (o.fragNormal) f = f.replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${o.fragNormal}`);
     if (o.fragEmissive) f = f.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n${o.fragEmissive}`);
     s.fragmentShader = f.replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
-reflectedLight.indirectDiffuse+=diffuseColor.rgb*streetLight(vWPos)*uNight*2.6;`);
+${o.unlit ? '' : `vec3 lampL=streetLight(vWPos)*uNight*2.6; vec3 giN=transformDirectionByInverseViewMatrix(normal,viewMatrix); reflectedLight.indirectDiffuse+=material.diffuseContribution*lampL; { vec3 R=reflect(normalize(vWPos-cameraPosition),giN); reflectedLight.indirectSpecular+=material.specularColor*lampL*(.25+.75*smoothstep(-.1,.9,R.y))*(1.-material.roughness*.6); }
+if(uGi>0.){ float open; vec3 E=bounced(vWPos,giN,open); reflectedLight.indirectDiffuse=reflectedLight.indirectDiffuse*mix(1.,open,uGi*uDay*.92)+material.diffuseContribution*E*uGi*RECIPROCAL_PI; reflectedLight.indirectSpecular*=mix(1.,open,uGi*uDay*.5); }`}`);
   };
   mat.customProgramCacheKey = () => 'gc-' + o.key;
   return mat;

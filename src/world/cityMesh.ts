@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { BRIDGE, CITY_X, CITY_Z, F, ISLAND, bridgeY, groundHeight, type CityData } from './citymap';
 import { LM, MeshBuilder, U, patch } from '../render/shared';
-import { facadeArray, groundTextures, makeCanvas, noiseTexture, type GroundTex } from '../render/textures';
+import { bounceTexture } from './bounce';
+import { facadeArray, glowArray, groundTextures, makeCanvas, noiseTexture, type GroundTex } from '../render/textures';
 import { buildSigns } from './signs';
 import { Rng } from '../core/math';
 import { dress } from './dress';
@@ -81,7 +82,7 @@ function markings(city: CityData): MeshBuilder {
 
 export function buildCity(city: CityData, anisotropy: number): CityMeshes {
   const group = new THREE.Group(), trimeshes: TriMesh[] = [], noise = noiseTexture();
-  const art = facadeArray(!matchMedia('(pointer: coarse)').matches); U.facade.value = art.color; U.relief.value = art.relief; U.lightmap.value = lightmap(city); U.shade.value = shadeMap(city);
+  const art = facadeArray(!matchMedia('(pointer: coarse)').matches); U.facade.value = art.color; U.relief.value = art.relief; U.lights.value = glowArray(); U.lightmap.value = lightmap(city); U.shade.value = shadeMap(city); U.bounce.value = bounceTexture(city);
   const facadeMat = patch(new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.FrontSide }), { key: 'facade', facade: true });
   group.add(...buildingChunks(city, facadeMat));
 

@@ -6,10 +6,11 @@ import { WEAPONS } from './combat';
 import type { WeaponId } from '../core/store';
 import { footing } from './footing';
 import type { Game } from './game';
+import { CUSHION, type Seat } from './seats';
 import type { Vehicle } from './vehicle';
 
 export type NpcKind = 'ped' | 'cop' | 'swat' | 'gang' | 'boss' | 'actor' | 'thief' | 'spar';
-export type NpcState = 'walk' | 'wander' | 'idle' | 'phone' | 'talk' | 'flee' | 'cower' | 'down' | 'dead' | 'guard' | 'fight' | 'board' | 'leave' | 'handsup' | 'follow' | 'sit' | 'dance' | 'reel' | 'spar';
+export type NpcState = 'walk' | 'wander' | 'idle' | 'phone' | 'talk' | 'flee' | 'cower' | 'down' | 'dead' | 'guard' | 'fight' | 'board' | 'leave' | 'handsup' | 'follow' | 'sit' | 'dance' | 'reel' | 'spar' | 'toseat' | 'rest';
 let ids = 1;
 
 /** Sparring partners shrug it off: they catch their breath instead of staying down. */
@@ -17,6 +18,7 @@ const SPAR_HP = 600;
 export class Npc implements CharView {
   id = ids++; x: number; y: number; z: number; heading = rand(-3, 3); rig = new Rig(); look: Look; hp: number; state: NpcState; t = 0; age = 0; persistent = false; gone = false; female: boolean;
   weapon: WeaponId = 'fists'; homeX: number; homeZ: number; sight = 32; alerted = false; onDown: (() => void) | null = null; car: Vehicle | null = null; cash = Math.floor(rand(8, 60)); name = ''; blip = ''; followSpeed = 4.6;
+  /** Where this person is sitting or about to. */ seat: Seat | null = null; private tired = rand(2, 9);
   private c = 0; private r = 0; private corner = 0; private turn: 1 | -1 = 1; private off = rand(1.3, 3); private tx = 0; private tz = 0; private pace = rand(1.15, 1.75); private fx = 0; private fz = 0; private cd = rand(0.4, 1.4); private burst = 0; private strafe = Math.random() < 0.5 ? 1 : -1; private vx = 0; private vy = 0; private vz = 0; private stuck = 0; private lx = 0; private lz = 0; private detour = 0; private seen = 0; private crossing = false; private float = 0; private next: NpcState = 'walk'; private ground = 0;
   constructor(readonly kind: NpcKind, x: number, z: number, look?: Look, y?: number) {
     this.x = x; this.z = z; this.y = y ?? groundHeight(x, z); this.homeX = x; this.homeZ = z; this.look = look || (kind === 'ped' ? randomLook(z > 346 ? 'beach' : 'ped') : kind === 'actor' || kind === 'thief' ? randomLook() : roleLook(kind as Role)); this.female = this.look.gender > 0.5;
@@ -65,8 +67,10 @@ export class Npc implements CharView {
   }
   private face(x: number, z: number, dt: number, rate = 9) { this.heading = dampAngle(this.heading, Math.atan2(x - this.x, z - this.z), rate, dt); this.rig.speed = damp(this.rig.speed, 0, 9, dt); }
   update(g: Game, dt: number) {
-    this.age += dt; this.t -= dt; const r = this.rig, p = g.player, pd = Math.hypot(p.x - this.x, p.z - this.z); r.aim = 0; r.weapon = this.weapon; r.stance = 'move'; const gy = (this.ground = this.x > 1500 ? 0 : groundHeight(this.x, this.z, this.y + 0.5)); r.guard = this.state === 'spar' || this.state === 'reel' || (this.state === 'fight' && !WEAPONS[this.weapon].mag && pd < 7) ? 1 : 0;
+    this.age += dt; this.t -= dt; if ((this.tired -= dt) < 0) { this.tired = rand(5, 14); if (this.kind === 'ped' && !this.crossing && (this.state === 'walk' || this.state === 'wander') && this.x < 1500) { const s = g.seats.near(this.x, this.z, this.y, undefined, 7)?.seat; if (s) { this.seat = s; this.state = 'toseat'; this.t = 9; } } } const r = this.rig, p = g.player, pd = Math.hypot(p.x - this.x, p.z - this.z); r.aim = 0; r.weapon = this.weapon; r.stance = 'move'; const gy = (this.ground = this.x > 1500 ? 0 : groundHeight(this.x, this.z, this.y + 0.5)); r.guard = this.state === 'spar' || this.state === 'reel' || (this.state === 'fight' && !WEAPONS[this.weapon].mag && pd < 7) ? 1 : 0;
     switch (this.state) {
+      case 'toseat': { const s = this.seat; if (!s || this.t < 0 || !g.seats.free(s, this)) { this.seat = null; this.state = 'walk'; this.rejoin(); break; } if (this.go(g, s.x + Math.sin(s.h) * 0.5, s.z + Math.cos(s.h) * 0.5, this.pace, dt, 0.35) < 0.4) { this.state = 'rest'; this.t = rand(14, 50); } break; }
+      case 'rest': { const s = this.seat; if (!s || this.t < 0 || (s.prop && g.props.batches.get(s.prop.kind)?.live[s.prop.i])) { this.seat = null; this.tired = rand(40, 120); this.state = this.homeZ > 346 || g.inPark(this.homeX, this.homeZ) ? 'wander' : 'walk'; this.t = 20; if (this.state === 'walk') this.rejoin(); break; } this.heading = dampAngle(this.heading, s.h, 7, dt); this.x = damp(this.x, s.x, 6, dt); this.z = damp(this.z, s.z, 6, dt); r.speed = 0; r.stance = s.lie ? 'recline' : 'lounge'; const top = s.base + s.top + CUSHION; this.y = damp(this.y, top, 8, dt); r.seat = top - gy; r.under = [gy - this.y, gy - this.y]; return void r.update(dt); }
       case 'walk': if (this.go(g, this.tx, this.tz, this.crossing ? this.pace * 1.35 : this.pace, dt, 0.8) < 0.8) this.nextCorner(g); break;
       case 'wander': if (this.t < 0 || this.go(g, this.tx, this.tz, this.pace * 0.85, dt, 0.8) < 0.8) { if (Math.random() < 0.5) { this.state = pick(['idle', 'phone', 'talk'] as const); this.t = rand(4, 12); } else { this.tx = this.homeX + rand(-16, 16); this.tz = this.homeZ + rand(-9, 9); this.t = 20; } } break;
       case 'idle': case 'phone': case 'talk': r.speed = damp(r.speed, 0, 8, dt); r.stance = this.state === 'idle' ? 'move' : this.state; if (this.kind === 'actor') { if (pd < 7) { this.face(p.x, p.z, dt, 5); } } else if (this.t < 0) { this.state = this.homeZ > 346 || g.inPark(this.homeX, this.homeZ) ? 'wander' : 'walk'; this.t = 20; if (this.state === 'walk') this.nextCorner(g); } break;

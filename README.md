@@ -58,6 +58,8 @@ A city can log players in with Discord, so their profile follows them to any dev
 ## City life
 
 - **Homes.** Five places to buy, from a $1,200 room to a $260,000 penthouse, shown as houses on the map. The two best ask for 3 and 6 finished missions first. Sleep, change clothes, repaint, sit down, and choose who may visit. Several players can own a place at the same address, and each gets their own.
+- **Seats.** Every chair, sofa, stool, park bench and beach lounger can be used: press E next to one, and E again or walk away to get up. Where E already does something else, such as at a shop counter, it is T. Passers-by sit down too.
+- **Names.** Everyone's name and health float above their head. Your own can be turned off under Settings.
 - **Iron Tide Gym.** Buy a pass at the desk, then press E inside the band to train. Power makes punches harder, stamina lets you sprint for longer and toughness makes hits hurt less. Six good sets a day.
 - **Jobs.** Press T at any business to work a shift: cook noodles, fix arcade machines, tend bar, wash cars or drive a cab. Foundry Freight pays by the crate. Working in your own business, you keep everything.
 - **Hiring.** Open a business you own to hire players, set their cut from 50 to 80 percent, and see what each has earned you. Your share is kept for you while you are away. Each level adds room for two people.
@@ -94,17 +96,25 @@ Enemies take turns and wind up before they swing, so a crowd can be read. Attack
 
 Moves are plain data in `src/render/moves.ts`: body poses over time, when each blow lands, how hard it pushes or lifts, and the arc of light it leaves. The rules are in `src/game/fight.ts`.
 
+## How it looks and moves
+
+- **Walking.** `src/render/gait.ts` works out each step from the feet: the heel lands, the foot stays where it was put while the body passes over it, and it rolls off over the toes. People walk by default and run with Shift. When chased, hurt, fighting or against the clock, they jog.
+- **Buildings.** `src/world/modules.ts` is a kit of parts, such as bay windows, shutters, balconies, doorways and roof gardens, and the rules that combine them for each building. Only parts that face the camera and are in view are drawn.
+- **Light.** `src/world/bounce.ts` works out once what every spot in the city can see. While playing, sunlit walls and ground then hand their colour on to what is near them. Off at Low graphics.
+- **Glow.** Windows, shops and signs have maps of what gives light, drawn in `src/render/textures.ts` and `src/world/signs.ts`.
+- **Cars.** Each kind has its own springs, shock absorbers and anti-roll bar in `src/game/vehicle.ts`. Paint has a clear coat.
+
 ## Controls
 
 | Action | Keyboard and mouse | Gamepad |
 |---|---|---|
 | Move, steer | WASD or arrows | Left stick |
 | Look | Mouse | Right stick |
-| Sprint | Shift | Left stick press |
+| Walk, run | WASD to walk, hold Shift to run | How far the stick is pushed, press it to sprint |
 | Jump, handbrake | Space | A |
 | Crouch | C or Ctrl | |
 | Enter or leave a vehicle | F | Y |
-| Talk, shop, use | E | X |
+| Talk, shop, use, sit down | E | X |
 | Attack, aim | Left click, right click | RT, LT |
 | Launch, or slam in the air, without a gun | Right click | LT |
 | Dodge, without a gun | R, or C during a fight | B |

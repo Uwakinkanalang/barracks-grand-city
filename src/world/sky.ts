@@ -93,7 +93,7 @@ float shore=smoothstep(393.0,372.0,vW.z+sin(vW.x*.09+uT*.5)*2.2+sin(uT*.8)*2.5);
     this.sun.position.copy(tgt).addScaledVector(this.sunDir, 260); this.sun.target.updateMatrixWorld();
     this.fog.color.copy(this.h).multiplyScalar(lerp(0.35, 1, this.dim) * 0.95); const u = this.dome.material.uniforms; u.cloud.value = this.cloud; u.dim.value = this.dim; u.flash.value = this.flash * 0.35;
     const n = Math.floor(this.rain * 2600); this.rainMesh.geometry.instanceCount = n; this.rainMesh.visible = n > 20 && cam.x < 1500; this.rainMesh.material.uniforms.c.value.copy(cam); this.rainMesh.material.uniforms.a.value = 0.34 * this.rain;
-    this.scene.environmentIntensity = lerp(a[5], b[5], t) * lerp(0.62, 1, this.dim); this.moon.intensity = U.night.value * 0.62; this.bounce.intensity = U.day.value * lerp(0.75, 0.95, this.dim);
+    this.scene.environmentIntensity = lerp(a[5], b[5], t) * lerp(0.62, 1, this.dim); this.moon.intensity = U.night.value * 0.62; this.bounce.intensity = U.day.value * lerp(0.75, 0.95, this.dim) * (U.gi.value ? 0.4 : 1); U.sunDir.value.copy(this.sunDir); U.sunC.value.copy(this.sun.color).multiplyScalar(this.sun.intensity);
     if ((this.envAge += dt) > 9 || Math.abs(hour - this.envHour) > 0.25) { this.envAge = 0; this.envHour = hour; this.bakeEnv(); } // sleeping or waking up elsewhere must not keep the old light
   }
   bakeEnv() {

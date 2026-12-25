@@ -1,13 +1,14 @@
 import * as THREE from 'three';
 import { money } from '../core/math';
 import { profile, saveGame, type HomeState, type Open } from '../core/store';
-import type { Poi } from '../world/citymap';
-import type { Room } from '../world/interiors';
+import { groundHeight, type Poi } from '../world/citymap';
+import type { Room, RoomKind } from '../world/interiors';
 import { FABRICS, WALLS } from '../world/places';
 import { DAY_PASS, HOMES, MEMBERSHIP, PROPERTIES, SHARES, STAFF_PER_LEVEL, WORK, buyHome, freshLegs, hiringOf, homeLock, homeOf, jobValue, resale, sellHome, setHiring, setHome, spend, train, wageAt, type FitKey, type WorkId } from './economy';
 import type { Game } from './game';
 import type { Panel, Row } from './interact';
 import { ROOM_OF } from './jobs';
+import { CUSHION, type Seat } from './seats';
 
 type Add = (k: 'interact' | 'enter' | 'job', t: string, a: () => void) => void;
 const DOOR: Record<Open, string> = { all: 'Anyone can walk in', ask: 'Visitors ring the bell', none: 'No visitors' }, STATIONS: Record<string, { key: FitKey; name: string; does: string }> = { bench: { key: 'power', name: 'Bench press', does: 'Push at the top of the lift' }, rack: { key: 'power', name: 'Squats', does: 'Drive up from the bottom' }, run: { key: 'stamina', name: 'Treadmill', does: 'Keep your stride' }, bag: { key: 'grit', name: 'Heavy bag', does: 'Hit on the beat' } }, LABEL: Record<FitKey, string> = { power: 'Power', stamina: 'Stamina', grit: 'Toughness' };
@@ -40,13 +41,22 @@ export class Life {
       return rows; } };
   }
 
+  // ------------------------------------------------------------ sitting
+  /** Offer the closest free seat, on E, or on T where E already does something else. */
+  seatPrompt(add: Add, taken: (k: 'interact' | 'job') => boolean) {
+    const g = this.g, p = g.player; if (p.vehicle || p.carry || p.crouch || g.jobs.now || p.stance !== 'ground' || p.speed > 5) return; const s = g.seats.near(p.x, p.z, p.y, p.interior ? g.rooms[p.interior as RoomKind] : undefined)?.seat; if (!s) return; const k = !taken('interact') ? 'interact' : !taken('job') ? 'job' : null; if (k) add(k, s.lie ? 'Lie down' : 'Sit down', () => this.sit(s));
+  }
+  sit(s: Seat) {
+    const g = this.g, p = g.player, up = () => { const q = g.seats.exit(s) || { x: s.x + Math.sin(s.h) * 0.75, z: s.z + Math.cos(s.h) * 0.75 }; p.getUp(q.x, q.z); };
+    g.tasks.start({ label: 'Get up', view: 2.6, pin: { x: s.x, z: s.z, h: s.h, y: s.base + s.top + CUSHION - 0.02 - (s.x > 1500 ? 0 : groundHeight(s.x, s.z)), stance: s.lie ? 'recline' : 'lounge' }, done: up, quit: up });
+  }
+
   // ------------------------------------------------------------ indoors
   inside(R: Room, add: Add, near: (x: number, z: number, r: number) => boolean): boolean {
-    const g = this.g, p = g.player, S = R.spots || {}, i = p.inst, at = Object.entries(S).filter(([, s]) => near(s.x, s.z, 1.15)).sort((a, b) => Math.hypot(a[1].x - p.x, a[1].z - p.z) - Math.hypot(b[1].x - p.x, b[1].z - p.z))[0]?.[0] || ''; if (R.kind === 'gym') { this.gymFloor(R, at, add, near); return true; }
+    const g = this.g, p = g.player, S = R.spots || {}, i = p.inst, seat = g.seats.near(p.x, p.z, 0, R), at = Object.entries(S).filter(([, s]) => near(s.x, s.z, Math.min(1.15, seat?.d ?? 9))).sort((a, b) => Math.hypot(a[1].x - p.x, a[1].z - p.z) - Math.hypot(b[1].x - p.x, b[1].z - p.z))[0]?.[0] || ''; if (R.kind === 'gym') { this.gymFloor(R, at, add, near); return true; }
     if (i.startsWith('biz:')) { if (!g.jobs.now && near(R.x, 1.5, 3)) { const biz = i.slice(4) as WorkId, own = !!profile.getState().properties[biz], boss = g.net.bosses(biz)[0]; add('job', own ? 'Start working' : boss ? `Work for ${boss.ownerName}` : 'Start a shift', () => g.jobs.start(biz, own ? 'me' : boss?.owner || '')); } return true; }
     const tour = i.startsWith('tour:'), id = i.split(':')[1]; if (!tour && !i.startsWith('home:')) return false; const mine = i.endsWith(':me');
-    if (at.startsWith('seat')) { const s = S[at], up = () => p.place(s.x + Math.sin(s.h) * 0.75, s.z + Math.cos(s.h) * 0.75, s.h, 0); add('interact', 'Sit down', () => g.tasks.start({ label: 'Get up', view: 2.6, pin: { ...s, y: 0.56, stance: 'lounge' }, done: up, quit: up })); }
-    else if (tour && at) add('interact', `Buy it for ${money(homeOf(id)!.price)}`, () => { if (!buyHome(id)) { g.audio.ui('bad'); g.hud.toast(homeLock(id) || 'Not enough money', 'warn'); return; } p.inst = `home:${id}:me`; g.audio.ui('pass'); g.hud.banner(homeOf(id)!.name, 'Welcome home'); saveGame(); });
+    if (tour && at) add('interact', `Buy it for ${money(homeOf(id)!.price)}`, () => { if (!buyHome(id)) { g.audio.ui('bad'); g.hud.toast(homeLock(id) || 'Not enough money', 'warn'); return; } p.inst = `home:${id}:me`; g.audio.ui('pass'); g.hud.banner(homeOf(id)!.name, 'Welcome home'); saveGame(); });
     else if (mine && at === 'bed') add('interact', 'Sleep and save', () => g.sleep()); else if (mine && at === 'closet') add('interact', 'Open wardrobe', () => g.menus.panel(g.interact.wardrobe())); else if (mine && at === 'desk') add('interact', 'Decorate and set visitors', () => g.menus.panel(this.decorate(id, R))); return true;
   }
   decorate(id: string, R: Room): Panel {

@@ -19,6 +19,7 @@ export function cleanState(s) {
   if (!Array.isArray(s) || s.length < 13) return null; const v = s[13];
   const o = [num(s[0], -6000, 6000), num(s[1], -200, 500), num(s[2], -6000, 6000), num(s[3], -7, 7), num(s[4], 0, 120), word(s[5], 10) || 'move', word(s[6], 10) || 'fists', s[7] ? 1 : 0, num(s[8], -2, 2), word(s[9], 60), int(s[10], 0, 255), num(s[11], -6000, 6000), num(s[12], -6000, 6000)];
   if (Array.isArray(v)) o.push([word(v[0]) || 'marlowe', HEX.test(v[1]) ? v[1] : '#888888', num(v[2], -1, 1), num(v[3], -1, 1), num(v[4], -1, 1), num(v[5], -1, 1, 1), num(v[6], -120, 120), num(v[7], -1, 1), v[8] ? 1 : 0, v[9] ? 1 : 0, v[10] ? 1 : 0, num(v[11], 0, 1)]);
+  if (typeof s[14] === 'number' && Number.isFinite(s[14])) { if (o.length < 14) o.push(null); o.push(int(s[14], 0, 100)); } // health; pages from before this existed do not send it
   return o;
 }
 /** A player's progress. Money, homes and businesses are left out on purpose: those only change through the server. */

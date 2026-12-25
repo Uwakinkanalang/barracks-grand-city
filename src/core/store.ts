@@ -50,6 +50,7 @@ export interface Profile {
   stats: { distance: number; stolen: number; knockouts: number; evaded: number; busted: number; downed: number; fares: number; jobs: number; wages: number; walked: number };
 }
 export interface Settings {
+  /** Show the player's own name and health above their head. */ tags: boolean;
   quality: Quality;
   autoScale: boolean;
   master: number;
@@ -80,7 +81,7 @@ export const newProfile = (): Profile => ({
   stats: { distance: 0, stolen: 0, knockouts: 0, evaded: 0, busted: 0, downed: 0, fares: 0, jobs: 0, wages: 0, walked: 0 },
 });
 export const defaultSettings = (): Settings => ({
-  quality: 'medium', autoScale: true, master: 0.8, music: 0.6, sfx: 0.9, sens: 1, invertY: false, touch: 'auto', fps: false, shake: true, name: '', server: '',
+  quality: 'medium', autoScale: true, master: 0.8, music: 0.6, sfx: 0.9, sens: 1, invertY: false, touch: 'auto', fps: false, shake: true, tags: true, name: '', server: '',
   phone: { wall: 0, photo: '', ring: 0, quiet: false, plugins: { weather: true, nearby: true, fitness: false, torch: true, alerts: true, large: false } },
 });
 /** Settings saved before the phone existed, or by a newer version, keep whatever they have. */

@@ -99,4 +99,36 @@ export function noiseTexture(S = 256): THREE.Texture {
   const t = new THREE.DataTexture(d, S, S); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true;
   return t;
 }
+/**
+ * Emissive maps for the walls: what gives light, and where, on each kind of facade. Colour is the light itself. Alpha says whose it is:
+ * 0 for lamps, ceiling panels and televisions behind a window, which only burn when someone is in, and 1 for lights fixed to the building.
+ */
+export function glowArray(): THREE.DataArrayTexture {
+  const S = 256, N = 14, data = new Uint8Array(S * S * 4 * N), rng = new Rng(29), WARM = ['255,190,110', '255,206,140', '255,170,90'];
+  for (let layer = 0; layer < N; layer++) {
+    const [, g] = canvas(S, S), [, f] = canvas(S, S); for (const q of [g, f]) { q.fillStyle = '#000'; q.fillRect(0, 0, S, S); q.scale(0.5, 0.5); q.globalCompositeOperation = 'lighter'; }
+    const spot = (c: CanvasRenderingContext2D, x: number, y: number, r: number, rgb: string, a = 1, squash = 1) => { c.save(); c.translate(x, y); c.scale(1, squash); const gr = c.createRadialGradient(0, 0, 0, 0, 0, r); gr.addColorStop(0, `rgba(${rgb},${a})`); gr.addColorStop(0.35, `rgba(${rgb},${a * 0.42})`); gr.addColorStop(1, `rgba(${rgb},0)`); c.fillStyle = gr; c.fillRect(-r, -r, r * 2, r * 2); c.restore(); }, bar = (c: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, rgb: string, a = 1) => { c.fillStyle = `rgba(${rgb},${a})`; c.fillRect(x, y, w, h); };
+    const cells = (fn: (x: number, y: number, k: number) => void) => { for (let i = 0; i < 2; i++) for (let j = 0; j < 2; j++) fn(i * 256, j * 256, i * 2 + j); };
+    /** Inside a window: the glow of a lamp somewhere in the room, darker toward the edges, with a television on in one of the four. */
+    const home = (x: number, y: number, w: number, h: number, k: number) => { g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip(); bar(g, x, y, w, h, WARM[k % 3], 0.2); if (k === 2) { spot(g, x + w * 0.35, y + h * 0.72, w * 0.8, '90,150,255', 0.95); bar(g, x + w * 0.2, y + h * 0.6, w * 0.3, h * 0.17, '190,220,255', 0.9); } else { const lx = x + w * rng.range(0.2, 0.8); spot(g, lx, y + h * 0.35, w * 0.75, WARM[k % 3], 1); spot(g, lx, y + h * 0.35, w * 0.14, '255,240,215', 1); } g.restore(); };
+    /** Rows of ceiling panels, as seen from the street through an office window. */
+    const office = (x: number, y: number, w: number, h: number, k: number) => { g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip(); const c = k % 2 ? '225,238,255' : '255,240,214'; const gr = g.createLinearGradient(0, y, 0, y + h); gr.addColorStop(0, `rgba(${c},.5)`); gr.addColorStop(1, `rgba(${c},.1)`); g.fillStyle = gr; g.fillRect(x, y, w, h); for (let r = 0; r < 3; r++) for (let q = 0; q < 3; q++) bar(g, x + w * (0.08 + q * 0.32) + r * 6, y + 9 + r * 15, w * 0.2 - r * 5, 7 - r * 1.6, c, 1 - r * 0.22); if (k === 1) bar(g, x + w * 0.6, y + h * 0.66, w * 0.14, h * 0.12, '120,180,255', 0.9); g.restore(); };
+    switch (layer) {
+      case F.glass: cells((x, y, k) => { office(x + 5, y + 5, 246, 200, k); bar(f, x, y + 206, 256, 5, '205,228,255', 0.75); }); break;
+      case F.darkGlass: cells((x, y, k) => office(x + 3, y + 26, 250, 226, k)); break;
+      case F.ribbon: cells((x, y, k) => office(x, y + 56, 256, 122, k)); break;
+      case F.brick: cells((x, y, k) => home(x + 82, y + 69, 92, 126, k)); break;
+      case F.stucco: cells((x, y, k) => home(x + 58, y + 62, 140, 130, k)); break;
+      case F.deco: cells((x, y, k) => { home(x + 54, y + 48, 148, 140, k); bar(f, x, y + 40, 256, 3, '255,214,170', 0.9); const gr = f.createLinearGradient(0, y + 42, 0, y + 80); gr.addColorStop(0, 'rgba(255,200,150,.42)'); gr.addColorStop(1, 'rgba(255,200,150,0)'); f.fillStyle = gr; f.fillRect(x, y + 42, 256, 38); }); break;
+      case F.stone: cells((x, y, k) => { home(x + 84, y + 42, 88, 164, k); if (k === 0) spot(f, x + 28, y + 236, 62, '255,205,150', 0.55, 1.6); }); break;
+      case F.metal: office(70, 40, 120, 66, 0); spot(f, 256, 70, 70, '255,190,110', 0.8, 1.5); break;
+      case F.siding: cells((x, y, k) => home(x + 74, y + 70, 108, 104, k)); break;
+      case F.shop: cells((x, y, k) => { g.save(); g.beginPath(); g.rect(x + 9, y + 74, 238, 152); g.clip(); const c = ['255,226,180', '235,242,255', '255,205,150', '255,236,205'][k]; bar(g, x + 9, y + 74, 238, 152, c, 0.26); for (let q = 0; q < 5; q++) { spot(g, x + 30 + q * 49, y + 84, 30, c, 1, 1.9); bar(g, x + 26 + q * 49, y + 76, 9, 4, '255,250,240', 1); } for (let r = 0; r < 2; r++) bar(g, x + 24, y + 150 + r * 34, 208, 3, c, 0.75); if (k === 1) { g.font = '800 34px "Barlow Condensed", sans-serif'; g.textAlign = 'center'; g.strokeStyle = 'rgba(255,60,80,1)'; g.lineWidth = 5; g.shadowColor = 'rgb(255,60,80)'; g.shadowBlur = 16; g.strokeText('OPEN', x + 190, y + 134); g.shadowBlur = 0; g.strokeStyle = 'rgba(255,220,225,1)'; g.lineWidth = 1.6; g.strokeText('OPEN', x + 190, y + 134); } g.restore(); bar(f, x, y + 63, 256, 4, c, 0.8); }); break;
+      case F.garage: cells((x, y) => { spot(f, x + 128, y + 44, 90, '255,205,140', 0.8, 1.7); bar(f, x + 116, y + 36, 24, 6, '255,240,215', 1); }); break;
+      case F.balcony: cells((x, y, k) => { home(x + 40, y + 34, 176, 190, k); spot(f, x + 20, y + 96, 46, '255,200,130', 0.85, 1.5); }); break;
+    }
+    const a = g.getImageData(0, 0, S, S).data, b = f.getImageData(0, 0, S, S).data; for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) { const s = ((S - 1 - y) * S + x) * 4, d = (layer * S * S + y * S + x) * 4, fixed = b[s] + b[s + 1] + b[s + 2] > a[s] + a[s + 1] + a[s + 2], q = fixed ? b : a; data[d] = q[s]; data[d + 1] = q[s + 1]; data[d + 2] = q[s + 2]; data[d + 3] = fixed ? 255 : 0; }
+  }
+  const t = new THREE.DataArrayTexture(data, S, S, N); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = 2; t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; return t;
+}
 export { canvas as makeCanvas };
