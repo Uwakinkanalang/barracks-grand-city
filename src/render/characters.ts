@@ -92,6 +92,10 @@ function lowest(a: Float32Array, foot: 0 | 1) {
 }
 const tops = new Map<Pose, Pose>(); /** Only the arms and torso of a pose, for guarding while on the move. */
 const upper = (p: Pose) => { let u = tops.get(p); if (!u) { const { h: _h, ll: _a, lk: _b, rl: _c, rk: _d, ...rest } = p; tops.set(p, (u = rest)); } return u; };
+/** Poses with no room for a weapon in the hand. In a car or on a bike it would stick out through the roof. */
+const STOWED: ReadonlySet<Stance> = new Set<Stance>(['sit', 'ride', 'lounge', 'bench', 'squat', 'work', 'swim', 'down', 'dead']);
+export const showsWeapon = (r: Rig) => r.weapon !== 'fists' && !r.carry && !r.held && !STOWED.has(r.stance);
+
 export class Rig {
   a = new Float32Array(BONES * 3); t = new Float32Array(BONES * 3); y = 0; pitch = 0; tp = 0; roll = 0; phase = Math.random() * 6; time = Math.random() * 10;
   stance: Stance = 'move'; speed = 0; crouch = false; aim = 0; aimPitch = 0; weapon: WeaponId = 'fists'; punch = 0; punchSide = 1; recoil = 0; reload = 0; hit = 0; lean = 0; flail = 0; /** How far through a lift: 0 resting, 1 at full effort. */ effort = 0; carry = false; /** A phone in the right hand: 1 while reading it, 2 held out at arm's length. */ held: 0 | 1 | 2 = 0; /** Looking through that phone right now, so it cannot be in its own picture. */ filming = false;
@@ -189,7 +193,7 @@ export class CharacterRenderer {
     D.set(c.look.pal, row + 48 * 4); const L = c.look, e = row + 61 * 4; D[e] = L.gender; D[e + 1] = L.bulk; D[e + 2] = L.shape; D[e + 4] = L.hair + L.gender * 100; D[e + 5] = L.parts.includes(JACKET) ? 1 : 0; D[e + 7] = L.weave + L.print * 10;
     const far = Math.hypot(c.x - this.eye.x, c.y + 1 - this.eye.y, c.z - this.eye.z) * this.zoom, lod = far < 7.5 ? 0 : far < 24 ? 1 : 2; for (const p of L.parts) if (lod < 2 || PARTS[p] !== 'eyes') this.meshes.add(p, lod, slot);
     this.meshes.add(r.weapon !== 'fists' || r.punch > 0 || r.clip || r.guard || r.carry || r.held || r.stance === 'bench' || r.stance === 'squat' || r.stance === 'work' || r.stance === 'sit' || r.stance === 'ride' || r.stance === 'phone' ? GRIP : HANDS, lod, slot);
-    const phone = r.held && r.stance === 'move', g = phone ? this.phones : this.guns.get(r.weapon); if (g && g.count < (phone ? 24 : 40) && !r.carry && !(phone && r.filming) && r.stance !== 'bench' && r.stance !== 'squat' && r.stance !== 'work' && r.stance !== 'dead' && r.stance !== 'swim' && r.stance !== 'down') {
+    const phone = r.held && r.stance === 'move' && !r.carry && !r.filming, g = phone ? this.phones : showsWeapon(r) ? this.guns.get(r.weapon) : undefined; if (g && g.count < (phone ? 24 : 40)) {
       const o = 9 * 12, u = W[o + 1], v = W[o + 5], w = W[o + 9]; // hand joint, gripped just below the wrist
       this.M.set(W[o], W[o + 2], -u, W[o + 3] - u * 0.06, W[o + 4], W[o + 6], -v, W[o + 7] - v * 0.06, W[o + 8], W[o + 10], -w, W[o + 11] - w * 0.06, 0, 0, 0, 1); g.setMatrixAt(g.count++, this.M);
     }
