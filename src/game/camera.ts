@@ -14,8 +14,13 @@ export class CameraRig {
   snap() { this.idle = 9; this.t = 0; this.dist = 1; }
   /** Slow flight over the city behind the title screen. */
   title(dt: number) { this.t += dt; const a = this.t * 0.035 + 2.2, c = this.cam; c.position.set(Math.sin(a) * 235 + 20, 62 + Math.sin(this.t * 0.09) * 16, Math.cos(a) * 235 + 60); this.pos.copy(c.position); this.yaw = a + Math.PI; c.lookAt(30, 34, 0); if (c.fov !== 52) { c.fov = 52; c.updateProjectionMatrix(); } }
+  /** What the phone's camera sees: out from the eyes, or back at the player from the end of their arm. */
+  private photo(self: boolean, zoom: number) {
+    const g = this.g, p = g.player, c = this.cam, y = p.pos.y + (p.stance === 'swim' ? 1.05 : p.crouch ? 1.15 : 1.62) * p.look.scale, s = Math.sin(this.yaw), k = Math.cos(this.yaw), cp = Math.cos(this.pitch), sp = Math.sin(this.pitch); if (self) { const hit = g.phys.cast(p.pos.x, y, p.pos.z, s, 0, k, 0.8), d = hit >= 0 ? Math.max(0.45, hit - 0.12) : 0.66; c.position.set(p.pos.x + s * d - k * 0.12, y + 0.16 - sp * 0.3, p.pos.z + k * d + s * 0.12); c.lookAt(p.pos.x - k * 0.05, y - 0.06, p.pos.z + s * 0.05); } else { c.position.set(p.pos.x + s * 0.12, y, p.pos.z + k * 0.12); c.lookAt(c.position.x + s * cp, c.position.y + sp, c.position.z + k * cp); }
+    const f = (self ? 66 : 56) / zoom; if (Math.abs(c.fov - f) > 0.05) { c.fov = this.fov = f; c.updateProjectionMatrix(); } this.pos.copy(c.position); this.kick = this.trauma = 0; g.post.speed = 0;
+  }
   update(dt: number) {
-    const g = this.g, p = g.player, i = g.input, v = p.vehicle, aim = p.aiming, k = aim ? 0.62 : 1; if (g.mode === 'play') { this.yaw = wrapAngle(this.yaw - i.lookX * k); this.pitch = clamp(this.pitch - i.lookY * k, -1.25, 0.95); if (Math.abs(i.lookX) + Math.abs(i.lookY) > 0.0006) this.idle = 0; else this.idle += dt; if (i.hit('camera')) this.mode = (this.mode + 1) % 3; }
+    const g = this.g, p = g.player, i = g.input, v = p.vehicle, aim = p.aiming, k = aim ? 0.62 : 1; if (g.mode === 'play') { this.yaw = wrapAngle(this.yaw - i.lookX * k); this.pitch = clamp(this.pitch - i.lookY * k, -1.25, 0.95); if (Math.abs(i.lookX) + Math.abs(i.lookY) > 0.0006) this.idle = 0; else this.idle += dt; if (i.hit('camera')) this.mode = (this.mode + 1) % 3; } if (g.phone.lens && !v) return this.photo(g.phone.lens === 'front', g.phone.zoom);
     let tx: number, ty: number, tz: number, D: number, S = 0, F = 62;
     if (v) {
       const sp = Math.abs(v.speed); if (!aim && this.idle > (g.input.device === 'mouse' ? 1.3 : 0.7) && sp > 2.5) { const h = v.speed < -2 ? v.heading + Math.PI : Math.atan2(v.vx, v.vz); this.yaw = dampAngle(this.yaw, dampAngle(v.heading, h, 1, 0.35), clamp(sp * 0.22, 0.8, 3.4), dt); this.pitch = damp(this.pitch, -0.16, 1.8, dt); }

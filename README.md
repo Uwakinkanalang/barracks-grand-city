@@ -58,6 +58,26 @@ Anyone with the link can join. Up to 40 connections are allowed from one interne
 - **Jobs.** Press T at any business to work a shift: cook noodles, fix arcade machines, tend bar, wash cars or drive a cab. Foundry Freight pays by the crate. Working in your own business, you keep everything.
 - **Hiring.** Open a business you own to hire players, set their cut from 50 to 80 percent, and see what each has earned you. Your share is kept for you while you are away. Each level adds room for two people.
 
+## Phone
+
+Press B to take out your phone. You can keep walking while you read it; click the street or press B again to put it away.
+
+| App | What it does |
+|---|---|
+| Contacts | Add friends, see who is in the city and how far away, call them over, block someone. Also the people you work for, cabs, a mechanic and a medic |
+| Messages | Private messages, which wait for friends who are away, and the city chat |
+| Camera, Photos | Photos and selfies. The last 16 are kept in your browser and can be saved to your device or used as wallpaper |
+| Music | The radio stations, on foot too |
+| Maps | The nearest of every kind of place, your homes and businesses, and friends |
+| Rides | A cab straight to any of those places. The fare depends on the distance |
+| Garage | Have your own car brought to you, find it, or repair the one you are in |
+| Bcash | Your account, a statement, and money for other players, up to $50,000 at a time. Cash goes in and out at cash machines |
+| Fitness | Health, stamina, training, distance walked, and a breathing exercise that builds focus. Focus widens the timing band at work and in the gym, and slows time for longer after a dodge |
+| Weather | The forecast. Everyone in a city has the same weather |
+| Settings | Wallpapers, ringtones, and plugins such as the flashlight, home screen widgets and large text |
+
+Private messages, friend lists and transfers are stored on the game server, in its data folder, and are not encrypted there. Whoever runs the server could read them.
+
 ## Fighting
 
 With fists, a bat or the Parade Saber that every player carries:
@@ -89,6 +109,7 @@ Moves are plain data in `src/render/moves.ts`: body poses over time, when each b
 | Map | M | Back |
 | Camera, lights, horn, radio | V, L, H, N | D-pad, right stick press |
 | Work or finish a shift | T | D-pad up |
+| Phone | B | D-pad left, on foot |
 | Players in the city | O | Menu |
 | Chat | Enter | Players menu |
 | Accept or refuse a request | Y, X | Players menu |

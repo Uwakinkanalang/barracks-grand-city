@@ -8,6 +8,12 @@ export const STATIONS: Station[] = [
   { name: 'Block Party FM', tag: 'Dusty beats', bpm: 88, root: 41, scale: [0, 2, 3, 7, 9], chords: [[0, 3, 7, 14], [5, 8, 12, 15], [-2, 2, 5, 10], [3, 7, 10, 14]], kick: 'x..x..x...x.....', snare: '....x.......x..x', hat: 'x.x.x.x.x.x.x.xx', bass: 'x..x....x.x...x.', lead: 'triangle', swing: 0.22 },
   { name: 'Pelican Lounge', tag: 'Beachside mellow', bpm: 74, root: 48, scale: [0, 2, 4, 7, 9, 11], chords: [[0, 4, 7, 11], [-3, 0, 4, 7], [-7, -3, 0, 4], [-5, -1, 2, 5]], kick: 'x.......x.......', snare: '........x.......', hat: '..x.x.x...x.x.x.', bass: 'x.....x.x.......', lead: 'sine', swing: 0.12 },
 ];
+/** Ringtones: which note, when, and for how long. Made for the game like all its music. */
+export const RINGTONES: { name: string; wave: OscillatorType; notes: [number, number, number][] }[] = [
+  { name: 'Morning Muster', wave: 'triangle', notes: [[67, 0, 0.16], [72, 0.14, 0.16], [76, 0.28, 0.16], [79, 0.42, 0.36], [76, 0.78, 0.16], [79, 0.92, 0.5]] }, { name: 'Tidewater', wave: 'sine', notes: [[74, 0, 0.5], [81, 0.18, 0.5], [78, 0.36, 0.5], [86, 0.54, 0.8], [81, 1, 0.7]] },
+  { name: 'Gridline', wave: 'square', notes: [[64, 0, 0.08], [64, 0.12, 0.08], [71, 0.24, 0.08], [64, 0.48, 0.08], [64, 0.6, 0.08], [74, 0.72, 0.16]] }, { name: 'Pixel Harbor', wave: 'square', notes: [[60, 0, 0.06], [64, 0.06, 0.06], [67, 0.12, 0.06], [72, 0.18, 0.06], [76, 0.24, 0.06], [79, 0.3, 0.2], [72, 0.56, 0.06], [76, 0.62, 0.06], [79, 0.68, 0.06], [84, 0.74, 0.24]] },
+  { name: 'Old Brass Bell', wave: 'sine', notes: [[88, 0, 0.9], [100, 0, 0.5], [88, 0.5, 0.9], [100, 0.5, 0.5]] }, { name: 'Buzz', wave: 'sawtooth', notes: [[33, 0, 0.32], [33, 0.45, 0.32]] },
+];
 const hz = (n: number) => 440 * 2 ** ((n - 69) / 12);
 
 export class GameAudio {
@@ -50,6 +56,9 @@ export class GameAudio {
   dry() { this.burst(0.09, 0.03, 'highpass', 3200, 3000); }
   honk(x: number, z: number) { if (!this.gate('honk', 700)) return; const [v, p] = this.at(x, z, 18), f = 340 + Math.random() * 120; this.tone(0.1 * v, 0.34, 'sawtooth', f, f, p); this.tone(0.1 * v, 0.34, 'sawtooth', f * 1.26, f * 1.26, p); }
   yelp(x: number, z: number, high: boolean) { if (!this.gate('yelp', 160)) return; const [v, p] = this.at(x, z, 12), f = (high ? 560 : 300) * (0.9 + Math.random() * 0.25); this.tone(0.09 * v, 0.26, 'triangle', f, f * 1.5, p); this.tone(0.05 * v, 0.24, 'sawtooth', f * 1.02, f * 1.4, p); }
+  /** The whole tune for a call, or just its opening notes for a message. */
+  ring(i: number, long: boolean) { const r = RINGTONES[i] || RINGTONES[0], v = r.wave === 'square' ? 0.05 : r.wave === 'sawtooth' ? 0.11 : 0.15; for (const [n, at, d] of long ? r.notes : r.notes.slice(0, 3)) { this.tone(v, d + 0.12, r.wave, hz(n), undefined, 0, at); if (r.wave === 'triangle' || r.wave === 'sine') this.tone(v * 0.25, d, 'sine', hz(n + 12), undefined, 0, at); } }
+  shutter() { this.burst(0.2, 0.035, 'highpass', 2600, 3400); this.burst(0.16, 0.05, 'bandpass', 1500, 900, 0, 1.2, 0.07); }
   door() { this.burst(0.2, 0.09, 'lowpass', 700, 160); }
   ui(k: 'move' | 'ok' | 'back' | 'buy' | 'bad' | 'pick' | 'star' | 'pass' | 'fail' | 'check') { const n: Record<string, [number, number, number][]> = { move: [[620, 0, 0.04]], ok: [[520, 0, 0.07], [780, 0.05, 0.1]], back: [[420, 0, 0.08]], buy: [[660, 0, 0.09], [880, 0.07, 0.09], [1320, 0.14, 0.2]], bad: [[200, 0, 0.12], [160, 0.1, 0.18]], pick: [[880, 0, 0.08], [1174, 0.06, 0.16]], star: [[300, 0, 0.12], [450, 0.1, 0.2]], check: [[784, 0, 0.09], [1046, 0.08, 0.18]], pass: [[392, 0, 0.5], [494, 0.14, 0.5], [587, 0.28, 0.5], [784, 0.42, 1.1], [988, 0.42, 1.1]], fail: [[294, 0, 0.5], [277, 0.22, 0.5], [220, 0.46, 1.1]] }; for (const [f, d, l] of n[k]) this.tone(k === 'move' ? 0.03 : 0.085, l, k === 'bad' || k === 'fail' ? 'sawtooth' : 'triangle', f, f, 0, d); }
   /** 16-step sequencer scheduled slightly ahead of time. */

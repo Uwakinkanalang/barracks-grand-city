@@ -18,5 +18,7 @@
   "houseCut": 0.5,
   "levelBonus": 0.35,
   "staffPerLevel": 2,
-  "shares": [0.5, 0.6, 0.7, 0.8]
+  "shares": [0.5, 0.6, 0.7, 0.8],
+  "wire": { "max": 50000, "hour": 200000 },
+  "texts": 40
 }

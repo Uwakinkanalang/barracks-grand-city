@@ -1,7 +1,7 @@
 import { clamp, dampAngle, rand, wrapAngle } from '../core/math';
 import { DODGE, MOVES, SETS, type Blow, type Move } from '../render/moves';
 import { WEAPONS } from './combat';
-import { punchPower } from './economy';
+import { focusSlow, punchPower } from './economy';
 import type { Game } from './game';
 import type { Npc } from './npc';
 
@@ -27,7 +27,7 @@ export class Fight {
     if (m > 0.2) { this.dx = mx / m; this.dz = mz / m; } else { this.dx = -Math.sin(p.heading); this.dz = -Math.cos(p.heading); } this.move = null; this.want = ''; this.hang = 0; this.chain = 0; this.lucky = false; this.slip = DODGE.dur; this.face = m > 0.2 ? Math.atan2(this.dx, this.dz) : p.heading; this.heat = Math.max(this.heat, 2); p.acts++; p.rig.play(DODGE); this.g.audio.swing(0.6); this.g.fx.dust(p.x, p.y + 0.1, p.z, 5, [0.62, 0.58, 0.5], 1.6, 0.5); return true;
   }
   /** An attack just missed because of a dodge: reward good timing with a moment of slow motion. */
-  slipped() { if (this.lucky) return; this.lucky = true; this.g.slow(0.3, 0.4); this.g.hud.strikes.shout('Dodged'); this.g.audio.ui('check'); }
+  slipped() { if (this.lucky) return; this.lucky = true; this.g.slow(0.3, 0.4 * focusSlow()); this.g.hud.strikes.shout('Dodged'); this.g.audio.ui('check'); }
   update(dt: number, can: boolean, mx: number, mz: number) {
     const g = this.g, p = g.player; this.calm -= dt; if ((this.comboT -= dt) < 0 && this.combo) { this.combo = 0; g.hud.strikes.combo(0, ''); } this.heat = Math.max(0, this.heat - dt); p.rig.guard = can && this.heat > 0 ? 1 : 0; if (!can) { if (this.busy) { this.stop(); p.rig.clip = null; } this.want = ''; this.hang = 0; return; }
     if ((this.wantT -= dt) < 0) this.want = ''; this.rest += dt; if (this.rest > 0.45 && !this.move) this.chain = 0; if (p.stance === 'ground' && !this.move) this.airs = 0;

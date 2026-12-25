@@ -29,6 +29,8 @@ export class Player implements CharView {
   hurt(n: number, fx?: number, fz?: number) {
     if (!this.alive || this.g.mode !== 'play' || this.g.god || (this.g.fight.safe && fx !== undefined)) return; n *= toughness(); this.g.tasks?.cancel(); const a = Math.min(this.armor, n * 0.7); this.armor -= a; this.hp -= n - a; this.lastHit = 0; this.rig.hit = 1; this.g.hud.hurt(n, fx, fz); this.g.cam.shake(clamp01(n / 45)); if (this.hp <= 0) { this.hp = 0; this.alive = false; this.g.downed(); }
   }
+  /** Hit within the last few seconds. */
+  get sore() { return this.lastHit < 6; }
   heal(n: number) { this.hp = Math.min(100, this.hp + n); }
   revive() { this.alive = true; this.hp = 100; this.stance = 'ground'; this.rig.stance = 'move'; this.rig.pitch = 0; this.stamina = 100; this.entering = null; this.reloadT = 0; this.pin = null; this.carry = false; }
   give(id: WeaponId, ammo: number) { const s = profile.getState(), w = s.weapons[id], d = WEAPONS[id]; profile.setState({ weapons: { ...s.weapons, [id]: w ? { mag: w.mag, ammo: w.ammo + ammo } : { mag: d.mag, ammo } } }); }
@@ -68,7 +70,7 @@ export class Player implements CharView {
     if (play) { if (i.hit('enter')) v ? this.exit() : this.tryEnter(); if (i.hit('next')) this.cycle(1); if (i.hit('prev')) this.cycle(-1); WEAPON_ORDER.forEach((w, k) => { if (i.hit(('w' + (k + 1)) as 'w1')) this.select(w); }); }
     if (this.entering) { const e = this.entering; e.t += dt; const u = clamp01(e.t / 0.42); this.x = damp(this.x, e.x, 12, dt); this.z = damp(this.z, e.z, 12, dt); this.pos.x = this.x; this.pos.z = this.z; this.heading = dampAngle(this.heading, e.v.heading, 12, dt); r.speed = 2 * (1 - u); if (u >= 1) this.seat(e.v); }
     if (v) { this.drive(v, dt, play); g.fight.update(dt, false, 0, 0); } else { if (play && i.hit('jump')) this.wantJump = 0.14; if (play && i.hit('crouch') && !this.interior && !(g.fight.heat > 0 && WEAPONS[this.weapon].mag === 0)) this.crouch = !this.crouch; this.arms(dt, play); }
-    r.carry = this.carry && !v; const pin = this.pin;
+    r.carry = this.carry && !v; const pin = this.pin; r.held = v || pin || this.stance !== 'ground' ? 0 : g.phone.hold; r.filming = !!g.phone.lens; if (r.held === 2 && Math.abs(this.speed) < 1) this.heading = dampAngle(this.heading, g.cam.yaw, 14, dt);
     r.stance = !this.alive ? 'dead' : pin && !v ? pin.stance : v ? (v.spec.kind === 'moto' ? 'ride' : 'sit') : this.stance === 'air' && this.vy < 6.9 && this.coyote < -0.05 ? 'air' : this.stance === 'swim' ? 'swim' : this.stance === 'down' ? 'down' : g.arresting ? 'arrest' : 'move'; if (this.stance === 'down') r.flail = 0.6; if (pin && !v) { r.speed = pin.speed || 0; r.effort = pin.effort || 0; r.crouch = false; this.heading = dampAngle(this.heading, pin.h, 14, dt); this.pos.y += pin.y || 0; } if (v) { this.heading = v.heading; this.visible = v.spec.kind === 'moto'; } else if (pin?.y) r.under = [0, 0]; else footing(r, this.pos.x, this.pos.y, this.pos.z, this.heading, (x, z, y) => { const t = g.phys.cast(x, y, z, 0, -1, 0, 0.8, G_STATIC | G_CAR), h = g.surface(x, z, y); return t > 0.02 ? Math.max(y - t, h) : h; }); r.update(dt); if (v) { r.pitch = 0; }
   }
   private arms(dt: number, play: boolean) {

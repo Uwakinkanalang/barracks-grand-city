@@ -94,7 +94,7 @@ const tops = new Map<Pose, Pose>(); /** Only the arms and torso of a pose, for g
 const upper = (p: Pose) => { let u = tops.get(p); if (!u) { const { h: _h, ll: _a, lk: _b, rl: _c, rk: _d, ...rest } = p; tops.set(p, (u = rest)); } return u; };
 export class Rig {
   a = new Float32Array(BONES * 3); t = new Float32Array(BONES * 3); y = 0; pitch = 0; tp = 0; roll = 0; phase = Math.random() * 6; time = Math.random() * 10;
-  stance: Stance = 'move'; speed = 0; crouch = false; aim = 0; aimPitch = 0; weapon: WeaponId = 'fists'; punch = 0; punchSide = 1; recoil = 0; reload = 0; hit = 0; lean = 0; flail = 0; /** How far through a lift: 0 resting, 1 at full effort. */ effort = 0; carry = false;
+  stance: Stance = 'move'; speed = 0; crouch = false; aim = 0; aimPitch = 0; weapon: WeaponId = 'fists'; punch = 0; punchSide = 1; recoil = 0; reload = 0; hit = 0; lean = 0; flail = 0; /** How far through a lift: 0 resting, 1 at full effort. */ effort = 0; carry = false; /** A phone in the right hand: 1 while reading it, 2 held out at arm's length. */ held: 0 | 1 | 2 = 0; /** Looking through that phone right now, so it cannot be in its own picture. */ filming = false;
   /** A hand-to-hand move playing over the usual pose, and how far a fighting stance has taken over. */ clip: Clip | null = null; ct = 0; guard = 0; turn = 0; tilt = 0; private pace = 1; private ready = 0; private left = 0;
   play(c: Clip, pace = 1) { this.left = wrapAngle(this.turn); this.clip = c; this.ct = 0; this.pace = pace; }
   snap = false; /** Height of the ground under the left and right foot, relative to where the body stands. */ under = [0, 0];
@@ -140,7 +140,8 @@ export class Rig {
       if (this.carry) { set(4, -0.72, -0.12, 0.1); set(7, -0.72, 0.12, -0.1); set(5, -0.95); set(8, -0.95); set(1, -0.05); }
       if (this.reload > 0) { set(7, -0.7, 0.2, -0.1); set(8, -1.1); set(4, -0.75 + Math.sin(T * 9) * 0.22, -0.4); set(5, -1.35); set(3, 0.35); rate = 18; }
       if (this.punch > 0) { const q = this.punch, ext = Math.sin(clamp01((1 - q) * 1.5) * Math.PI); rate = 34; if (this.weapon === 'bat') { set(7, -2.5 + (1 - q) * 2.4, 0.5 - ext * 0.9, -0.4); set(8, -1.1 + ext); set(4, -2 + (1 - q) * 1.7, -0.7); set(5, -1.1); set(2, 0.1 + ext * 0.2, 0.5 - ext * 1.1); } else { const sL = this.punchSide > 0; set(sL ? 4 : 7, -0.75 - ext * 0.8, sL ? -0.35 * ext : 0.35 * ext, 0); set(sL ? 5 : 8, -1.9 + ext * 1.8); set(sL ? 7 : 4, -0.75, 0, 0); set(sL ? 8 : 5, -2); set(2, 0.14, (sL ? -1 : 1) * ext * 0.5); } }
-      if (this.weapon === 'blade' && !this.carry) { set(7, -0.12, 0, -0.24); set(8, -1.95); set(9, 0.1); } // resting on the shoulder
+      if (this.held === 1) { set(7, -0.5, 0.32, -0.06); set(8, -1.72, 0.12); set(9, 0.12); set(3, 0.36, -0.1); set(2, 0.06); } else if (this.held === 2) { set(7, -1.42, 0.12, -0.12); set(8, -0.12); set(9, -1.25); set(3, -0.02, 0.05); set(4, 0.02, 0, 0.14); set(5, -0.3); }
+      if (this.weapon === 'blade' && !this.carry && !this.held) { set(7, -0.12, 0, -0.24); set(8, -1.95); set(9, 0.1); } // resting on the shoulder
       const on = this.guard && !this.clip && this.stance === 'move' ? 1 : 0; this.ready += (on - this.ready) * (1 - Math.exp(-9 * dt)); if (this.ready > 0.02) { const G = this.weapon === 'fists' ? FISTS_UP : GUARD, still = 1 - clamp01(v / 1.4); pose({ dur: 1, keys: [{ t: 0, p: upper(G) }] }, 0, t, this.ready * (0.45 + 0.55 * still)); if (still > 0) { pose({ dur: 1, keys: [{ t: 0, p: G }] }, 0, t, this.ready * still); t[33] += Math.sin(T * 5) * 0.05; t[42] += Math.sin(T * 5) * 0.05; } }
       if (this.hit > 0 && !this.clip) { t[3] -= this.hit * 0.3; t[6] -= this.hit * 0.25; t[10] += this.hit * 0.4; }
     }
@@ -174,26 +175,31 @@ export function skeleton(c: CharView, W: Float64Array, D: Float32Array, row: num
 }
 const GRIP = PARTS.indexOf('grip'), HANDS = PARTS.indexOf('hands'), JACKET = PARTS.indexOf('jacket');
 export class CharacterRenderer {
-  readonly group = new THREE.Group(); private data: Float32Array; private tex: THREE.DataTexture; private meshes: PeopleMeshes; private fix = limbFix(); private n = 0; private guns = new Map<WeaponId, THREE.InstancedMesh>(); private M = new THREE.Matrix4(); private eye = new THREE.Vector3(); private zoom = 1;
+  readonly group = new THREE.Group(); private data: Float32Array; private tex: THREE.DataTexture; private meshes: PeopleMeshes; private fix = limbFix(); private n = 0; private guns = new Map<WeaponId, THREE.InstancedMesh>(); private phones = new THREE.InstancedMesh(handset(), new THREE.MeshBasicMaterial({ vertexColors: true }), 24); private M = new THREE.Matrix4(); private eye = new THREE.Vector3(); private zoom = 1;
   constructor(private max = 96) {
     this.data = new Float32Array(TW * max * 4); this.tex = new THREE.DataTexture(this.data, TW, max, THREE.RGBAFormat, THREE.FloatType); this.meshes = new PeopleMeshes(this.tex, max); this.group.add(this.meshes.group);
     const gm = patch(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.4, metalness: 0.55 }), { key: 'gun' });
-    for (const id of ['bat', 'blade', 'pistol', 'smg', 'shotgun', 'rifle'] as WeaponId[]) { const im = new THREE.InstancedMesh(weaponGeometry(id), gm, 40); im.count = 0; im.frustumCulled = false; im.castShadow = true; this.guns.set(id, im); this.group.add(im); }
+    for (const id of ['bat', 'blade', 'pistol', 'smg', 'shotgun', 'rifle'] as WeaponId[]) { const im = new THREE.InstancedMesh(weaponGeometry(id), gm, 40); im.count = 0; im.frustumCulled = false; im.castShadow = true; this.guns.set(id, im); this.group.add(im); } this.phones.count = 0; this.phones.frustumCulled = false; this.group.add(this.phones);
   }
   /** Detail follows how large someone appears on screen, so zooming in sharpens them too. */
-  begin(cam?: THREE.PerspectiveCamera) { this.n = 0; this.meshes.begin(); if (cam) { this.eye.copy(cam.position); this.zoom = Math.tan((cam.fov * Math.PI) / 360) / 0.55; } for (const g of this.guns.values()) g.count = 0; }
+  begin(cam?: THREE.PerspectiveCamera) { this.n = 0; this.meshes.begin(); if (cam) { this.eye.copy(cam.position); this.zoom = Math.tan((cam.fov * Math.PI) / 360) / 0.55; } for (const g of this.guns.values()) g.count = 0; this.phones.count = 0; }
   add(c: CharView) {
     if (this.n >= this.max || c.visible === false) return;
     const slot = this.n++, row = slot * TW * 4, D = this.data, r = c.rig, W = tmpW; skeleton(c, W, D, row, this.fix);
     D.set(c.look.pal, row + 48 * 4); const L = c.look, e = row + 61 * 4; D[e] = L.gender; D[e + 1] = L.bulk; D[e + 2] = L.shape; D[e + 4] = L.hair + L.gender * 100; D[e + 5] = L.parts.includes(JACKET) ? 1 : 0; D[e + 7] = L.weave + L.print * 10;
     const far = Math.hypot(c.x - this.eye.x, c.y + 1 - this.eye.y, c.z - this.eye.z) * this.zoom, lod = far < 7.5 ? 0 : far < 24 ? 1 : 2; for (const p of L.parts) if (lod < 2 || PARTS[p] !== 'eyes') this.meshes.add(p, lod, slot);
-    this.meshes.add(r.weapon !== 'fists' || r.punch > 0 || r.clip || r.guard || r.carry || r.stance === 'bench' || r.stance === 'squat' || r.stance === 'work' || r.stance === 'sit' || r.stance === 'ride' || r.stance === 'phone' ? GRIP : HANDS, lod, slot);
-    const g = this.guns.get(r.weapon); if (g && g.count < 40 && !r.carry && r.stance !== 'bench' && r.stance !== 'squat' && r.stance !== 'work' && r.stance !== 'dead' && r.stance !== 'swim' && r.stance !== 'down') {
+    this.meshes.add(r.weapon !== 'fists' || r.punch > 0 || r.clip || r.guard || r.carry || r.held || r.stance === 'bench' || r.stance === 'squat' || r.stance === 'work' || r.stance === 'sit' || r.stance === 'ride' || r.stance === 'phone' ? GRIP : HANDS, lod, slot);
+    const phone = r.held && r.stance === 'move', g = phone ? this.phones : this.guns.get(r.weapon); if (g && g.count < (phone ? 24 : 40) && !r.carry && !(phone && r.filming) && r.stance !== 'bench' && r.stance !== 'squat' && r.stance !== 'work' && r.stance !== 'dead' && r.stance !== 'swim' && r.stance !== 'down') {
       const o = 9 * 12, u = W[o + 1], v = W[o + 5], w = W[o + 9]; // hand joint, gripped just below the wrist
       this.M.set(W[o], W[o + 2], -u, W[o + 3] - u * 0.06, W[o + 4], W[o + 6], -v, W[o + 7] - v * 0.06, W[o + 8], W[o + 10], -w, W[o + 11] - w * 0.06, 0, 0, 0, 1); g.setMatrixAt(g.count++, this.M);
     }
   }
-  end() { this.meshes.end(); this.tex.needsUpdate = true; for (const g of this.guns.values()) g.instanceMatrix.needsUpdate = true; }
+  end() { this.meshes.end(); this.tex.needsUpdate = true; for (const g of this.guns.values()) g.instanceMatrix.needsUpdate = true; this.phones.instanceMatrix.needsUpdate = true; }
+}
+/** The phone in someone's hand: a dark slab with a lit screen facing its owner. */
+function handset(): THREE.BufferGeometry {
+  const pos: number[] = [], rgb: number[] = [], C = new THREE.Color(), box = (w: number, t: number, l: number, y: number, z: number, side: string, face: string) => { const b = new THREE.BoxGeometry(w, t, l).toNonIndexed(), p = b.getAttribute('position'), n = b.getAttribute('normal'); for (let i = 0; i < p.count; i++) { pos.push(p.getX(i), p.getY(i) + y, p.getZ(i) + z); C.set(n.getY(i) > 0.5 ? face : side); rgb.push(C.r, C.g, C.b); } };
+  box(0.074, 0.011, 0.152, 0.024, 0.075, '#23231f', '#0d0d0c'); box(0.064, 0.001, 0.134, 0.0302, 0.075, '#8fd3ff', '#a9dcff'); box(0.012, 0.0125, 0.012, 0.0235, 0.132, '#ffb020', '#0d0d0c'); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(rgb, 3)); return g;
 }
 /** A slim, gently curved parade saber with a knuckle guard, gripped at the origin and pointing up. */
 function saber(): THREE.BufferGeometry {

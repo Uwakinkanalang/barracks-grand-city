@@ -1,9 +1,10 @@
 import * as THREE from 'three';
+import { weatherNow, type Weather } from '../core/forecast';
 import { clamp01, damp, lerp, smooth } from '../core/math';
 import { U } from '../render/shared';
 import { WATER_Y } from './citymap';
 
-export type Weather = 'clear' | 'cloudy' | 'rain' | 'storm' | 'fog';
+export type { Weather };
 const LOOK: Record<Weather, { cloud: number; rain: number; fog: number; dim: number }> = {
   clear: { cloud: 0.28, rain: 0, fog: 0.0011, dim: 1 }, cloudy: { cloud: 0.72, rain: 0, fog: 0.0018, dim: 0.72 }, rain: { cloud: 0.92, rain: 0.65, fog: 0.0034, dim: 0.46 },
   storm: { cloud: 1, rain: 1, fog: 0.0046, dim: 0.32 }, fog: { cloud: 0.6, rain: 0, fog: 0.011, dim: 0.62 },
@@ -24,7 +25,7 @@ export class Sky {
   readonly fog = new THREE.FogExp2('#aed3ee', 0.0012);
   readonly sunDir = new THREE.Vector3(0, 1, 0);
   weather: Weather = 'clear';
-  cloud = 0.3; rain = 0; dim = 1; flash = 0; private nextFlash = 5; private nextWeather = 150;
+  cloud = 0.3; rain = 0; dim = 1; flash = 0; private nextFlash = 5; private nextWeather = 0;
   private dome: THREE.Mesh<THREE.SphereGeometry, THREE.ShaderMaterial>;
   private rainMesh: THREE.LineSegments<THREE.InstancedBufferGeometry, THREE.ShaderMaterial>;
   private water: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshStandardMaterial>;
@@ -72,9 +73,10 @@ float shore=smoothstep(393.0,372.0,vW.z+sin(vW.x*.09+uT*.5)*2.2+sin(uT*.8)*2.5);
     const s = this.sun.shadow, c = s.camera; this.sun.castShadow = size > 0; if (size) { s.mapSize.set(size, size); s.map?.dispose(); s.map = null; }
     c.left = c.bottom = -radius; c.right = c.top = radius; c.near = 10; c.far = 520; c.updateProjectionMatrix(); this.shadowR = radius;
   }
+  /** Hold a kind of weather for a while. After that the sky goes back to the city's timetable. */
   setWeather(w: Weather, hold = 150) { this.weather = w; this.nextWeather = hold; }
   update(dt: number, hour: number, focus: THREE.Vector3, cam: THREE.Vector3) {
-    if ((this.nextWeather -= dt) < 0) { const r = Math.random(); this.setWeather(r < 0.5 ? 'clear' : r < 0.72 ? 'cloudy' : r < 0.88 ? 'rain' : r < 0.95 ? 'storm' : 'fog', 120 + Math.random() * 160); }
+    if ((this.nextWeather -= dt) < 0) this.setWeather(weatherNow(), 1);
     const L = LOOK[this.weather]; this.cloud = damp(this.cloud, L.cloud, 0.22, dt); this.rain = damp(this.rain, L.rain, 0.3, dt); this.dim = damp(this.dim, L.dim, 0.25, dt); this.fog.density = damp(this.fog.density, L.fog, 0.25, dt);
     U.wet.value = damp(U.wet.value, this.rain > 0.08 ? Math.min(1, this.rain * 1.6) : 0, this.rain > 0.08 ? 0.25 : 0.035, dt); U.time.value += dt;
     let i = 0; while (KEYS[i + 1][0] <= hour && i < KEYS.length - 2) i++; const a = KEYS[i], b = KEYS[i + 1], t = clamp01((hour - a[0]) / (b[0] - a[0])), T = new THREE.Color();

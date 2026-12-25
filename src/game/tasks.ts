@@ -1,4 +1,5 @@
 import { clamp01, rand } from '../core/math';
+import { focusBand } from './economy';
 import type { Game } from './game';
 import type { Pin } from './player';
 
@@ -6,6 +7,8 @@ import type { Pin } from './player';
 export interface Drill { label: string; secs?: number; taps?: number; pace?: number; pin: Pin; /** Which side the camera moves to, measured from the way the player faces. */ view?: number; lift?: boolean; beat?: (good: boolean) => void; tick?: (dt: number) => void; done: (form: number) => void; quit?: () => void }
 interface Live extends Drill { t: number; n: number; sum: number; zone: number; at: number; flash: number; good: boolean }
 export const ZONE = 0.12;
+/** Half the width of the timing band. Focus makes it wider. */
+export const band = () => ZONE * focusBand();
 
 export class Tasks {
   now: Live | null = null; private push = 0;
@@ -16,7 +19,7 @@ export class Tasks {
   /** One press of the action button. */
   tap() {
     const d = this.now, g = this.g; if (!d || d.t < 0.25) return; if (!d.taps) { if (!d.secs) { this.end(); d.done(1); } return; }
-    const off = Math.abs(d.at - d.zone) / ZONE, good = off <= 1; d.sum += good ? 1 - off * 0.35 : 0; d.n++; d.flash = 1; d.good = good; g.audio.ui(good ? 'check' : 'bad'); d.beat?.(good); if (d.n >= d.taps) { this.end(); d.done(d.sum / d.taps); } else d.zone = d.lift ? 0.86 : rand(0.3, 0.86);
+    const off = Math.abs(d.at - d.zone) / band(), good = off <= 1; d.sum += good ? 1 - off * 0.35 : 0; d.n++; d.flash = 1; d.good = good; g.audio.ui(good ? 'check' : 'bad'); d.beat?.(good); if (d.n >= d.taps) { this.end(); d.done(d.sum / d.taps); } else d.zone = d.lift ? 0.86 : rand(0.3, 0.86);
   }
   update(dt: number) {
     const d = this.now, g = this.g, i = g.input; if (!d) return; if (g.mode !== 'play' || !g.player.alive) { if (g.mode !== 'menu') this.cancel(); return; } d.t += dt; d.flash = Math.max(0, d.flash - dt * 4); if (d.taps) { d.at = 0.5 - 0.5 * Math.cos(d.t * (d.pace || 0.62) * 6.2832); if (d.lift) d.pin.effort = d.at; } d.tick?.(dt);
