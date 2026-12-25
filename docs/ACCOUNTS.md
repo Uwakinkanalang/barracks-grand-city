@@ -1,0 +1,122 @@
+# Discord login and Bcash
+
+Grand City can log players in with Discord, keep their profiles on the server, and use their Bcash as the money in the bank. All of it is switched off until the settings below are filled in. Without them the game works as before: no login, and progress is saved in each player's browser.
+
+## Switching it on
+
+Do the steps in this order. Secrets go straight from where you create them into Railway. Never put one in a chat, a message or a file.
+
+### 1. Give the bot its Grand City service
+
+1. Open https://github.com/Uwakinkanalang/Barracks-Bot/compare/main...grand-city-bcash, press **Create pull request**, look it over and merge it. The bot restarts with the new service, which stays off until it has a secret.
+2. Make a secret. This PowerShell line creates one and puts it on your clipboard without showing it:
+
+   ```powershell
+   $b = New-Object byte[] 32; [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($b); [BitConverter]::ToString($b).Replace('-','').ToLower() | Set-Clipboard
+   ```
+
+3. In Railway, open the **bot's** service, then **Variables**, and add `GRANDCITY_API_SECRET` with that secret. Keep it on your clipboard, or paste it into the game's `BCASH_API_SECRET` (step 3) right away.
+
+### 2. Create the Discord application
+
+1. Open https://discord.com/developers/applications and press **New Application**. Name it `Barracks Grand City`. Players see this name when they log in.
+2. Open **OAuth2**. Under **Redirects**, add exactly this address and save:
+
+   ```
+   https://barracks-grand-city-production.up.railway.app/auth/discord/back
+   ```
+
+3. On the same page, copy the **Client ID**, and press **Reset Secret** to get the **Client Secret**. You need both in the next step.
+
+The application needs no bot, and only asks players for their Discord name and ID.
+
+### 3. Fill in the game's settings
+
+In Railway, open the project `barracks-grand-city`, its service, then **Variables**. Add all five, then press **Deploy**:
+
+| Variable | Value |
+|---|---|
+| `DISCORD_CLIENT_ID` | The Client ID from step 2 |
+| `DISCORD_CLIENT_SECRET` | The Client Secret from step 2 |
+| `PUBLIC_URL` | `https://barracks-grand-city-production.up.railway.app` |
+| `BCASH_API_URL` | The bot's address: the same value as `BOT_API_BASE_URL` in B-Games |
+| `BCASH_API_SECRET` | The same secret as `GRANDCITY_API_SECRET` in the bot |
+
+`BCASH_API_URL` has to start with `https://`. If the one in B-Games ends in `.railway.internal`, it only works inside that project; use the bot's public address instead (bot service, **Settings**, **Networking**).
+
+### 4. Check it
+
+Open the game. The title screen should offer **Log in with Discord**. Log in, create a character, and compare the Bcash at the top left with your balance in Discord.
+
+| What you see | What to look at |
+|---|---|
+| No login on the title screen | `DISCORD_CLIENT_ID` or `DISCORD_CLIENT_SECRET` is missing |
+| Discord says "Invalid OAuth2 redirect_uri" | The address in step 2 or `PUBLIC_URL` has a typing mistake |
+| "Discord did not log you in" | `DISCORD_CLIENT_SECRET` is wrong |
+| "Bcash is not answering right now" | `BCASH_API_URL` is wrong, the two secrets differ, or the bot is offline |
+| "This is game money" for a member | That Discord account is not in the Barracks server |
+| The update fails on Railway | `BCASH_API_URL` does not start with `https://` |
+
+### 5. Put the game in the arcade
+
+Open https://github.com/Uwakinkanalang/B-Games/compare/main...grand-city-tile, create the pull request and merge it. Players who are logged in on B-Games go straight through the game's own Discord login.
+
+### Switching it off
+
+Remove `DISCORD_CLIENT_ID` and deploy. Profiles stay on the server and come back when it is switched on again.
+
+## How the money works
+
+- **Bcash** is the bank balance of Barracks members. The bot holds it, and the game asks the bot for every change. $1 is 1 Bcash.
+- **Cash** exists only in the game. It is what missions, jobs and businesses pay.
+- A purchase uses cash first, then Bcash.
+- Depositing cash at a machine turns it into Bcash. Withdrawing turns Bcash into cash.
+- **Everyone else** who logs in has game money instead, and is told so at the cash machine. If they join the Barracks server later, their game money becomes cash.
+- Everybody starts a new profile at their first login. Progress saved in a browser is not taken over, because it could have been edited.
+
+### Limits
+
+Missions and driving run in the player's browser, so the server cannot know for certain that a payday was real. These limits keep a cheater from doing much:
+
+| Limit | Amount |
+|---|---|
+| Bcash that playing can add | 10,000 an hour, 30,000 a day |
+| Cash that playing can earn | 20,000 an hour |
+| One payday | 12,000 |
+| One transfer to another player | 50,000 |
+
+An active member earns roughly 9,000 an hour in Discord (`/work` every 30 minutes, plus the daily reward), so playing pays about as well as that and no better. Cash that is only taken out and put back does not count towards the limit. The bot checks the Bcash limits itself too, so a mistake on the game's side cannot get past them.
+
+The numbers are in `src/game/life.json` under `bank`. The bot has its own copy in `src/services/grandCityWallet.js`; change both together.
+
+### When something goes wrong
+
+- Every change has a name of its own, and both the game server and the bot remember it. Asking twice never charges twice, whether the connection drops, the server restarts or the bot is offline.
+- If the bot does not answer, the game keeps going on cash and catches up by itself.
+- If Bcash was spent in Discord at the same moment, a small purchase can turn into a debt. Earned or withdrawn cash pays it back.
+- The bot's own commands save a member's whole account at once. If one runs at the very same moment as a purchase in the game, the later one can overwrite the earlier. B-Home and B-Games have the same limitation today.
+
+## What is stored
+
+In the data folder of the server (`DATA_DIR`):
+
+- `accounts/<Discord ID>.json`: cash, homes, businesses, progress and the last 300 changes.
+- `world.json`: names, looks, friends, messages and logins. A login lasts 30 days, and only a fingerprint of it is stored.
+
+The game never sees a player's Discord password, email or servers. It asks Discord for the name and ID and forgets the key right after.
+
+## For developers
+
+| File | What it does |
+|---|---|
+| `server/discord.mjs` | Logging in and out |
+| `server/accounts.mjs` | Profiles, and every change of money or property |
+| `server/bcash.mjs` | Talks to the bot |
+| `server/clean.mjs` | Checks everything a browser sends |
+| `src/net/account.ts` | Finds out who is logged in |
+| `src/game/teller.ts` | Shows a change at once and corrects it when the server disagrees |
+
+The bot answers two requests, both with `Authorization: Bearer <secret>`:
+
+- `GET /internal/grandcity/wallet/<Discord ID>` returns `{ wallet }`, or 403 for someone who is not a member.
+- `POST /internal/grandcity/wallet/transaction` with `{ discordId, requestId, delta, reason, note }` returns `{ wallet, duplicate }`, or 409 with `{ error, wallet, limit }` when it cannot be done.

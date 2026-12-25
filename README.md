@@ -32,7 +32,7 @@ npm run online -- --lan     people on the same Wi-Fi or network can join too
 
 With `--lan`, the window prints the address to give your friends. They open it in a browser, make a character, pick a name and press **Hit the streets**. Windows may ask once whether to let Node through the firewall. Only use `--lan` on a network you trust: there are no accounts or passwords, and anyone who can reach the address can join.
 
-Up to 32 players share one city: each other, their vehicles, homes, businesses, staff, chat and the time of day. Traffic, pedestrians, police and missions stay separate for each player, and players cannot hurt each other. Each player's money and progress are saved in their own browser, so the server trusts what a player says they own. Homes, jobs and unpaid wages are remembered in `server/data`.
+Up to 32 players share one city: each other, their vehicles, homes, businesses, staff, chat and the time of day. Traffic, pedestrians, police and missions stay separate for each player, and players cannot hurt each other. Each player's money and progress are saved in their own browser, so the server trusts what a player says they own. Homes, jobs and unpaid wages are remembered in `server/data`. With Discord login switched on, the server keeps and checks all of it instead.
 
 ### Host it on the internet
 
@@ -51,9 +51,13 @@ Any host that runs Node 22 or newer works. It needs these settings:
 
 Anyone with the link can join. Up to 40 connections are allowed from one internet address, enough for a full internet cafe. Names and chat are not filtered.
 
+### Discord login and Bcash
+
+A city can log players in with Discord, so their profile follows them to any device, and let members of the Barracks server play with their Bcash. It is off until five settings are filled in. [docs/ACCOUNTS.md](docs/ACCOUNTS.md) has the steps and explains the money, the limits and what is stored.
+
 ## City life
 
-- **Homes.** Five places to buy, from a $1,200 room to a $260,000 penthouse, shown as houses on the map. Sleep, change clothes, repaint, sit down, and choose who may visit. Several players can own a place at the same address, and each gets their own.
+- **Homes.** Five places to buy, from a $1,200 room to a $260,000 penthouse, shown as houses on the map. The two best ask for 3 and 6 finished missions first. Sleep, change clothes, repaint, sit down, and choose who may visit. Several players can own a place at the same address, and each gets their own.
 - **Iron Tide Gym.** Buy a pass at the desk, then press E inside the band to train. Power makes punches harder, stamina lets you sprint for longer and toughness makes hits hurt less. Six good sets a day.
 - **Jobs.** Press T at any business to work a shift: cook noodles, fix arcade machines, tend bar, wash cars or drive a cab. Foundry Freight pays by the crate. Working in your own business, you keep everything.
 - **Hiring.** Open a business you own to hire players, set their cut from 50 to 80 percent, and see what each has earned you. Your share is kept for you while you are away. Each level adds room for two people.
@@ -143,7 +147,7 @@ npx electron .
 | `src/render` | Materials, characters, vehicles, effects |
 | `src/game` | Player, vehicles, traffic, police, combat, missions, shops, economy, jobs, homes and gym |
 | `src/net` | Joining a city, showing other players |
-| `server` | The game server for online play |
+| `server` | The game server for online play, Discord login and saved profiles |
 | `src/ui` | HUD, map, menus, touch controls |
 | `src/core` | Input, sound, saving, math |
 
