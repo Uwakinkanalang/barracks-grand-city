@@ -22,7 +22,7 @@ describe('outfits', () => {
   it('starts everybody in a random outfit that is free', () => {
     const seen = new Map<string, number>(); for (let i = 0; i < 4000; i++) { const s = starter(base); seen.set(s.outfit, (seen.get(s.outfit) || 0) + 1); expect(s.accessory).toBe(find(s.outfit).with || 0); }
     const free = OUTFITS.filter((o) => !o.price).map((o) => o.id); expect([...seen.keys()].sort()).toEqual([...free].sort()); expect(free.length).toBeGreaterThanOrEqual(8); for (const n of seen.values()) expect(n).toBeGreaterThan((4000 / free.length) * 0.7);
-    expect(starter(base, () => 0).outfit).toBe(free[0]); expect(starter(base, () => 0.99999).outfit).toBe(free.at(-1)); expect(new Set(OUTFITS.map((o) => o.id)).size).toBe(OUTFITS.length);
+    expect(starter({ ...base, accessory: 4 }, () => 0).accessory).toBe(0); expect(starter(base, () => 0).outfit).toBe(free[0]); expect(starter(base, () => 0.99999).outfit).toBe(free.at(-1)); expect(new Set(OUTFITS.map((o) => o.id)).size).toBe(OUTFITS.length);
   });
   it('both are free for everyone, also for players who started long ago', () => { for (const id of ['dusk', 'velvet']) expect(owns({ outfits: ['fatigue', 'street'] }, find(id))).toBe(true); expect(owns({ outfits: ['fatigue'] }, find('suit'))).toBe(false); expect(owns({ outfits: ['suit'] }, find('suit'))).toBe(true); });
   it('takes its own accessories off again with the outfit, and keeps yours', () => { const mine = { ...base, accessory: 4 }, on = { ...mine, ...dress(mine, 'velvet') }, off = { ...on, ...dress(on, 'street') }; expect(wearing(on.accessory)).toEqual(['Backpack', 'White shades']); expect(wearing(off.accessory)).toEqual(['Backpack']); });

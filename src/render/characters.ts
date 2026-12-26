@@ -49,7 +49,7 @@ export const accessorize = (mask: number, i: number) => { const b = 1 << i; retu
 /** Change into an outfit: what came with the old one goes, what comes with the new one is put on. */
 export function dress(look: Appearance, id: string) { const was = OUTFITS.find((o) => o.id === look.outfit)?.with || 0, now = OUTFITS.find((o) => o.id === id)?.with || 0, rest = look.accessory & ~was; return { outfit: id, accessory: room(rest, now) | now }; }
 /** What somebody new has on: any of the free outfits, so that not everyone starts out looking the same. */
-export function starter(look: Appearance, roll = Math.random) { const free = OUTFITS.filter((o) => !o.price); return dress(look, free[Math.floor(roll() * free.length)].id); }
+export function starter(look: Appearance, roll = Math.random) { const free = OUTFITS.filter((o) => !o.price); return dress({ ...look, accessory: 0 }, free[Math.floor(roll() * free.length)].id); }
 export const HAIR_NAMES = ['Shaved', 'Short Crop', 'Buzz Cut', 'Long', 'Top Knot', 'Afro', 'Mohawk'];
 /** Everything the renderer needs to dress one person. */
 export interface Look { pal: Float32Array; parts: number[]; gender: number; scale: number; bulk: number; shape: number; hair: number; print: number; weave: number }
