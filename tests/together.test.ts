@@ -52,6 +52,7 @@ describe('hitting another player', () => {
 describe('a hug, a kiss or a hand', () => {
   it('happens only if the other one wants it, and puts them face to face', async () => {
     const [a, b] = await crowd('Asha', 'Bruno'); await a.at(0, 0); await b.at(0, 2); a.send({ t: 'greet', to: b.id, kind: 'hug' }); const q = await b.get('ask'); expect(q).toMatchObject({ kind: 'hug', name: 'Asha' }); await a.none('greet', 60); b.send({ t: 'answer', id: q.id, yes: true }); const [m, n] = [await a.get('greet'), await b.get('greet')]; expect([m.with, n.with, m.kind, n.kind]).toEqual([b.id, a.id, 'hug', 'hug']);
+    expect(m.wait).toBe(n.wait); expect(m.wait).toBeGreaterThan(0.4); expect(m.wait).toBeLessThan(2.3);
     const d = Math.hypot(m.x - n.x, m.z - n.z); expect(d).toBeGreaterThan(0.2); expect(d).toBeLessThan(0.7); expect(m.x + Math.sin(m.h) * d).toBeCloseTo(n.x, 2); expect(m.z + Math.cos(m.h) * d).toBeCloseTo(n.z, 2); expect(Math.abs(Math.abs(m.h - n.h) - Math.PI)).toBeLessThan(0.01);
     a.send({ t: 'greet', to: b.id, kind: 'kiss' }); const k = await b.get('ask'); b.send({ t: 'answer', id: k.id, yes: false }); expect((await a.get('note', (x) => /Bruno/.test(x.text) && x.kind === 'warn')).text).toBeTruthy(); await a.none('greet'); await bye(a, b);
   });

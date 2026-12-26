@@ -33,7 +33,7 @@ export class Interact {
       if (v?.spec.role === 'taxi' && !g.missions.active && p.speed < 6 && profile.getState().missions.includes('boots')) { const t = g.missions.available().find((q) => q.id === 'taxi'); if (t) add('job', 'Start a taxi shift', () => g.missions.start(t)); }
       if (!v) { const c = p.carry ? null : p.nearestCar(); if (c && !c.remote && !c.locked && Math.abs(c.speed) < 5) add('enter', c.driver === 'ai' ? `Take ${c.spec.name}` : `Drive ${c.spec.name}`, () => g.input.tap('enter')); for (const n of g.npcs) if (n.kind === 'ped' && ['walk', 'idle', 'talk', 'wander', 'phone'].includes(n.state) && near(n.x, n.z, 1.7) && (this.talked.get(n) || -99) < g.time - 12) { add('interact', 'Talk', () => { this.talked.set(n, g.time); n.state = 'talk'; n.t = 4; n.heading = Math.atan2(p.x - n.x, p.z - n.z); g.hud.say(n.female ? 'Local' : 'Passerby', pick(LINES)); }); break; } }
     }
-    g.life.seatPrompt(add, (k) => this.prompts.some((q) => q.key === k)); for (const q of this.prompts) if (q.key !== 'enter' && g.input.hit(q.key)) { q.act(); break; }
+    const taken = (k: Prompt['key']) => this.prompts.some((q) => q.key === k); if (!g.company.linked) g.life.seatPrompt(add, taken); g.company.prompts(add, taken); for (const q of this.prompts) if (q.key !== 'enter' && g.input.hit(q.key)) { q.act(); break; }
   }
   private poi(q: Poi, add: (k: Prompt['key'], t: string, a: () => void) => void) {
     const g = this.g, hot = g.wanted.stars > 0, room: Partial<Record<Poi['type'], RoomKind>> = { gun: 'gun', clothes: 'clothes', food: 'food', store: 'store', hq: 'hq' }; if (g.life.door(q, add)) return;

@@ -8,6 +8,7 @@ import { patch } from './shared';
 import { ACTS, HOOP, beatsAt, pushAt, type HoopAct } from './ballplay';
 import { settle, type Perch, type Place } from './boarding';
 import { cooking, plate, rummaging } from './chores';
+import { clasping, hugging, kissing } from './embrace';
 import { FISTS_UP, GUARD, pose, type Clip, type Pose } from './moves';
 import { PARTS, PeopleMeshes, bindPose, sculpt, treads, type PartName } from './people';
 
@@ -104,7 +105,7 @@ export const CAST: Record<string, Look> = {
 export function wearCap(l: Look) { l.parts = l.parts.filter((p) => !PARTS[p].startsWith('hair') && PARTS[p] !== 'cap' && PARTS[p] !== 'helmet'); l.parts.push(bit('cap'), bit('hair2')); l.hair = 2; }
 
 // ---------------------------------------------------------------- posing
-export type Stance = 'move' | 'air' | 'swim' | 'sit' | 'ride' | 'dead' | 'down' | 'handsup' | 'cower' | 'phone' | 'talk' | 'arrest' | 'bench' | 'squat' | 'work' | 'dance' | 'lounge' | 'recline' | 'abed' | 'asleep' | 'board' | 'haul' | 'reach' | 'cook';
+export type Stance = 'move' | 'air' | 'swim' | 'sit' | 'ride' | 'dead' | 'down' | 'handsup' | 'cower' | 'phone' | 'talk' | 'arrest' | 'bench' | 'squat' | 'work' | 'dance' | 'lounge' | 'recline' | 'abed' | 'asleep' | 'board' | 'haul' | 'reach' | 'cook' | 'hug' | 'kiss';
 /** Lying flat, with the body turned about the heels. */
 const FLAT = new Set<Stance>(['dead', 'down', 'bench']);
 let soles: number[][][] | null = null;
@@ -126,16 +127,16 @@ function lowest(a: Float32Array, foot: 0 | 1) {
 const tops = new Map<Pose, Pose>(); /** Only the arms and torso of a pose, for guarding while on the move. */
 const upper = (p: Pose) => { let u = tops.get(p); if (!u) { const { h: _h, ll: _a, lk: _b, rl: _c, rk: _d, ...rest } = p; tops.set(p, (u = rest)); } return u; };
 /** Poses with no room for a weapon in the hand. In a car or on a bike it would stick out through the roof. */
-const STOWED: ReadonlySet<Stance> = new Set<Stance>(['sit', 'ride', 'board', 'haul', 'lounge', 'recline', 'abed', 'asleep', 'bench', 'squat', 'work', 'swim', 'down', 'dead', 'reach', 'cook']);
+const STOWED: ReadonlySet<Stance> = new Set<Stance>(['sit', 'ride', 'board', 'haul', 'lounge', 'recline', 'abed', 'asleep', 'bench', 'squat', 'work', 'swim', 'down', 'dead', 'reach', 'cook', 'hug', 'kiss']);
 /** Sitting or lying down for a rest. */
 export const REPOSE: ReadonlySet<Stance> = new Set<Stance>(['lounge', 'recline', 'abed', 'asleep']);
-export const showsWeapon = (r: Rig) => r.weapon !== 'fists' && !r.carry && !r.held && !r.dish && !STOWED.has(r.stance);
+export const showsWeapon = (r: Rig) => r.weapon !== 'fists' && !r.clasp && !r.carry && !r.held && !r.dish && !STOWED.has(r.stance);
 
 /** Height at which to float a name so that it sits just above someone's head. */
 export const crown = (r: Rig, y: number, scale = 1) => y + (FLAT.has(r.stance) ? 0.6 : (0.95 + r.y) * scale + (r.stance === 'recline' ? 0.82 : r.stance === 'asleep' ? 0.42 : r.stance === 'cower' ? 0.78 : 1.02) * scale);
 export class Rig {
   a = new Float32Array(BONES * 3); t = new Float32Array(BONES * 3); y = 0; pitch = 0; tp = 0; roll = 0; phase = Math.random() * 6; time = Math.random() * 10;
-  stance: Stance = 'move'; speed = 0; crouch = false; aim = 0; aimPitch = 0; weapon: WeaponId = 'fists'; punch = 0; punchSide = 1; recoil = 0; reload = 0; hit = 0; lean = 0; flail = 0; /** How far through a lift: 0 resting, 1 at full effort. */ effort = 0; carry = false; /** A phone in the right hand: 1 while reading it, 2 held out at arm's length. */ held: 0 | 1 | 2 = 0; /** The plate of food in the left hand, or what is in the pan while cooking. */ dish = ''; /** Eating from that plate. */ eating = false; /** Looking through that phone right now, so it cannot be in its own picture. */ filming = false; /** Facing one way while walking another. */ strafe = false;
+  stance: Stance = 'move'; speed = 0; crouch = false; aim = 0; aimPitch = 0; weapon: WeaponId = 'fists'; punch = 0; punchSide = 1; recoil = 0; reload = 0; hit = 0; lean = 0; flail = 0; /** How far through a lift: 0 resting, 1 at full effort. */ effort = 0; carry = false; /** A phone in the right hand: 1 while reading it, 2 held out at arm's length. */ held: 0 | 1 | 2 = 0; /** The plate of food in the left hand, or what is in the pan while cooking. */ dish = ''; /** Eating from that plate. */ eating = false; /** Looking through that phone right now, so it cannot be in its own picture. */ filming = false; /** Facing one way while walking another. */ strafe = false; /** Holding someone's hand: 1 with the left, -1 with the right. */ clasp: 0 | 1 | -1 = 0; /** Up on the toes, from 0 to 1, for a kiss from someone taller. */ tiptoe = 0;
   /** A hand-to-hand move playing over the usual pose, and how far a fighting stance has taken over. */ clip: Clip | null = null; ct = 0; guard = 0; turn = 0; tilt = 0; private pace = 1; private ready = 0; private left = 0;
   /** How high the hips are above the floor while sitting, so the feet can reach it. */ seat = 0.56; private sat = false; private calm = 0; /** Height of the hips above the ground, as last drawn. */ private over = 0;
   /** The vehicle someone sits in, or is getting into or out of. It decides where the hands and feet go. */ perch: Perch | null = null; /** Where in that vehicle the body is. */ place: Place = { x: 0, y: 0, z: 0, yaw: 0, door: 0, level: 1, fit: 1 }; private held2 = 0;
@@ -181,7 +182,7 @@ export class Rig {
   }
   update(dt: number) {
     const t = this.t, set = (b: number, x: number, y = 0, z = 0) => { t[b * 3] = x; t[b * 3 + 1] = y; t[b * 3 + 2] = z; }; t.fill(0); this.time += dt; this.tp = 0; this.rest(dt);
-    const T = this.time, v = this.speed, armed = this.weapon !== 'fists' && this.weapon !== 'bat' && this.weapon !== 'blade', long = this.weapon === 'rifle' || this.weapon === 'shotgun' || this.weapon === 'smg'; let auto = true, y = 0, rate = 16;
+    const T = this.time, v = this.speed, armed = !this.clasp && this.weapon !== 'fists' && this.weapon !== 'bat' && this.weapon !== 'blade', long = this.weapon === 'rifle' || this.weapon === 'shotgun' || this.weapon === 'smg'; let auto = true, y = 0, rate = 16;
     this.punch = Math.max(0, this.punch - dt * 2.9); this.recoil = Math.max(0, this.recoil - dt * 7); this.hit = Math.max(0, this.hit - dt * 3.4);
     if (this.perch && (this.stance === 'sit' || this.stance === 'ride' || this.stance === 'board')) { // hands and feet decide, the joints follow
       this.place = settle(this.perch, t); this.held2 = this.snap ? 1 : Math.min(1, this.held2 + dt * 6); const a = this.a, k = this.held2 >= 1 ? 1 : 1 - Math.exp(-22 * dt); if (this.hit > 0) { t[3] += this.hit * 0.12; t[10] += this.hit * 0.3; } for (let i = 0; i < a.length; i++) a[i] += (t[i] - a[i]) * k; this.snap = false; this.y = -0.95; this.over = 0; this.pitch = this.turn = this.tilt = this.left = 0; this.clip = null; this.flow = 0; this.spot.on = this.last.on = false; return;
@@ -209,6 +210,8 @@ export class Rig {
       case 'bench': { const e = this.effort; this.tp = -1.5; set(4, -0.75 - e * 0.8, 0, 0.75 - e * 0.55); set(7, -0.75 - e * 0.8, 0, -0.75 + e * 0.55); set(5, -1.5 + e * 1.4); set(8, -1.5 + e * 1.4); set(10, 0.25, 0, 0.2); set(13, 0.25, 0, -0.2); set(11, 1.25); set(14, 1.25); set(12, 0.1); set(15, 0.1); set(3, 0.1); y = 0.56; auto = false; rate = 20; break; }
       case 'cook': cooking(t, set, T, this.y); break;
       case 'reach': rummaging(t, set, T); break;
+      case 'hug': hugging(t, set, T); rate = 7; break;
+      case 'kiss': kissing(t, set, T); rate = 7; break;
       case 'squat': { const e = this.effort; set(10, -0.12 - e * 1.35, 0, 0.12); set(13, -0.12 - e * 1.35, 0, -0.12); set(11, 0.14 + e * 1.85); set(14, 0.14 + e * 1.85); set(0, e * 0.35); set(1, 0.1 + e * 0.12); set(3, -e * 0.3); set(4, -0.3, 0.8, 0.8); set(7, -0.3, -0.8, -0.8); set(5, -2.7); set(8, -2.7); rate = 20; break; }
       case 'work': set(1, 0.22, Math.sin(T * 2.4) * 0.12); set(2, 0.12); set(3, 0.22); set(4, -1.0 + Math.sin(T * 6.4) * 0.26, -0.1, 0.12); set(5, -0.75 - Math.sin(T * 6.4) * 0.3); set(7, -1.0 - Math.sin(T * 6.4 + 0.7) * 0.26, 0.1, -0.12); set(8, -0.75 + Math.sin(T * 6.4 + 0.7) * 0.3); set(10, -0.12, 0, 0.05); set(13, 0.05, 0, -0.05); set(11, 0.14); set(14, 0.08); break;
       case 'dance': { const b = Math.sin(T * 3.8), q = Math.sin(T * 7.6); set(0, 0.04, b * 0.22, b * 0.07); set(1, 0.06, -b * 0.2, -b * 0.08); set(2, 0.02, -b * 0.12); set(3, q * 0.09, b * 0.12); set(4, -0.9 + q * 0.35, 0, 0.4); set(7, -0.9 - q * 0.35, 0, -0.4); set(5, -1.55 - q * 0.25); set(8, -1.55 + q * 0.25); set(10, -0.18 - Math.max(0, b) * 0.4, 0, 0.12); set(13, -0.18 + Math.min(0, b) * 0.4, 0, -0.12); set(11, 0.34 + Math.max(0, b) * 0.6); set(14, 0.34 - Math.min(0, b) * 0.6); break; }
@@ -225,12 +228,14 @@ export class Rig {
       if (this.held === 1) { set(7, -0.5, 0.32, -0.06); set(8, -1.72, 0.12); set(9, 0.12); set(3, 0.36, -0.1); set(2, 0.06); } else if (this.held === 2) { set(7, -1.42, 0.12, -0.12); set(8, -0.12); set(9, -1.25); set(3, -0.02, 0.05); set(4, 0.02, 0, 0.14); set(5, -0.3); }
       if (this.weapon === 'blade' && !this.carry && !this.held) { set(7, -0.12, 0, -0.24); set(8, -1.95); set(9, 0.1); } // resting on the shoulder
       if (this.dish && !this.carry) plate(t, set, T, this.eating, false);
+      if (this.clasp && this.stance === 'move') clasping(t, this.clasp, this.phase, clamp01(v / 1.5));
       const on = this.guard && !this.clip && this.stance === 'move' ? 1 : 0; this.ready += (on - this.ready) * (1 - Math.exp(-9 * dt)); if (this.ready > 0.02) { const G = this.weapon === 'fists' ? FISTS_UP : GUARD, still = 1 - clamp01(v / 1.4); pose({ dur: 1, keys: [{ t: 0, p: upper(G) }] }, 0, t, this.ready * (0.45 + 0.55 * still)); if (still > 0) { pose({ dur: 1, keys: [{ t: 0, p: G }] }, 0, t, this.ready * still); t[33] += Math.sin(T * 5) * 0.05; t[42] += Math.sin(T * 5) * 0.05; } }
       if (this.hoop !== this.hooped) { this.hooped = this.hoop; this.ht = this.beat = 0; } if (this.hoop === HOOP.dribble) { const on = this.beat + dt * beatsAt(v); this.beat = this.stance === 'air' && (Math.floor(on) > Math.floor(this.beat) || this.beat % 1 < 0.03) ? Math.round(this.beat) : on; const e = pushAt(this.beat % 1); set(7, -0.3 - e * 0.06, 0.02, -0.16); set(8, -1.38 + e * 0.6, 0, 0.02); set(9, 0, 1.2, -0.3 + e * 0.55); t[3] += 0.08; t[6] += 0.04; t[9] -= 0.06; t[7] += e * 0.05; rate = Math.max(rate, 32); } else if (this.hoop) { this.ht += dt; const q = ACTS[this.hoop]; if (this.ht >= q.dur && this.hoop !== HOOP.shoot) this.hoop = 0; else { pose(q, Math.min(this.ht, q.dur), t, Math.min(1, this.ht / 0.05)); rate = 40; } }
       if (this.hit > 0 && !this.clip) { t[3] -= this.hit * 0.3; t[6] -= this.hit * 0.25; t[10] += this.hit * 0.4; }
     }
     this.left *= Math.exp(-16 * dt); this.turn = this.left; this.tilt = 0; const C = this.clip; if (C) { this.ct += dt * this.pace; if (this.ct >= C.dur || (this.stance !== 'move' && this.stance !== 'air')) this.clip = null; else { const q = pose(C, this.ct, t, Math.min(1, this.ct / 0.05, (C.dur - this.ct) / 0.12)); this.turn += q.turn; this.tilt = q.tilt; rate = 46; } }
     const own = this.stance === 'move' && !this.clip && this.ready < 0.05 && this.hoop < HOOP.shoot; if (auto && !own) for (const o of [30, 39]) t[o + 6] = Math.max(-0.95, Math.min(0.5, -(t[0] + t[o] + t[o + 3]))); // ankles keep the soles flat
+    if (this.stance === 'kiss' && this.tiptoe) { t[36] += this.tiptoe * 0.5; t[45] += this.tiptoe * 0.5; }
     if (this.stance === 'move' && !this.clip && Math.abs(this.twist) > 0.01) { t[1] += this.twist; t[4] -= this.twist * 0.5; t[7] -= this.twist * 0.5; } // legs point the way they walk while the chest keeps facing the target
     this.flow = own ? Math.min(1, this.flow + dt * 4) : 0;
     const down = REPOSE.has(this.stance), abed = this.stance === 'abed' || this.stance === 'asleep'; if (down !== this.sat) { this.sat = down; this.calm = 0.8; } this.calm = Math.max(0, this.calm - dt); if (this.calm > 0) rate = Math.min(rate, 6.5); // nobody drops into a chair

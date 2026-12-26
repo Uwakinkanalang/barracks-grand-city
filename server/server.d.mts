@@ -1,1 +1,1 @@
-export function startServer(o?: { port?: number; host?: string; dist?: string; data?: string; quiet?: boolean; proxied?: boolean }): Promise<{ port: number; world: { d: any }; stop(): Promise<void> }>;
+export function startServer(o?: { port?: number; host?: string; dist?: string; data?: string; quiet?: boolean; proxied?: boolean; /** Milliseconds nobody can hit someone who just arrived or got back up. */ truce?: number }): Promise<{ port: number; world: { d: any }; stop(): Promise<void> }>;

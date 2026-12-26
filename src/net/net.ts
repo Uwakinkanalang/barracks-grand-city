@@ -20,7 +20,7 @@ import { VEHICLES } from '../render/vehicles';
 export interface Biz { level: number; hiring: boolean; share: number; staff: number }
 export interface Person { id: string; name: string; look: Appearance; homes: Record<string, HomeState>; biz: Record<string, Biz>; on: boolean; /** Keeps out of fights with other players. */ calm?: boolean }
 export interface Contract { owner: string; biz: string; worker: string; share: number; jobs: number; earned: number; made: number; ownerName: string; workerName: string }
-export interface Ask { id: string; kind: 'visit' | 'job' | 'apply' | 'meet'; from: string; name: string; home?: string; biz?: string; share?: number; left: number }
+export interface Ask { id: string; kind: 'visit' | 'job' | 'apply' | 'meet' | 'hug' | 'kiss' | 'hands'; from: string; name: string; home?: string; biz?: string; share?: number; left: number }
 /** One private message. */
 export interface Text { from: string; text: string; at: number }
 /** What the city remembers for this player's phone. */
@@ -29,9 +29,9 @@ export interface Book { friends: string[]; asked: string[]; sent: string[]; bloc
 const UNSENT = 'barracks-grand-city/unsent';
 const blank = (): Book => ({ friends: [], asked: [], sent: [], blocked: [], unread: {}, last: {} });
 type CarState = [string, string, number, number, number, number, number, number, number, number, number, number, number?];
-type State = [number, number, number, number, number, string, string, number, number, string, number, number, number, (CarState | null)?, number?];
+type State = [number, number, number, number, number, string, string, number, number, string, number, number, number, (CarState | null)?, (number | null)?, string?];
 
-/** Everything another player can be seen doing. */ export const STANCES = new Set(['move', 'air', 'swim', 'sit', 'ride', 'dead', 'down', 'handsup', 'arrest', 'bench', 'squat', 'work', 'dance', 'lounge', 'recline', 'abed', 'asleep', 'reach', 'cook']); export const DELAY = 0.16; const qa = new THREE.Quaternion(), qb = new THREE.Quaternion(), clock = () => performance.now() / 1000;
+/** Everything another player can be seen doing. */ export const STANCES = new Set(['move', 'air', 'swim', 'sit', 'ride', 'dead', 'down', 'handsup', 'arrest', 'bench', 'squat', 'work', 'dance', 'lounge', 'recline', 'abed', 'asleep', 'reach', 'cook', 'hug', 'kiss']); export const DELAY = 0.16; const qa = new THREE.Quaternion(), qb = new THREE.Quaternion(), clock = () => performance.now() / 1000;
 /** The hand-to-hand move another player is making, if their pose names one we know. */
 const moveOf = (s: string) => (s === 'm:dodge' ? DODGE : s.startsWith('m:') && Object.hasOwn(MOVES, s.slice(2)) ? MOVES[s.slice(2)] : null);
 const mix = (a: number, b: number, k: number) => a + (b - a) * k;
@@ -44,20 +44,24 @@ export function address(s: string): string {
 
 /** Another player in the city, shown slightly in the past so their movement stays smooth between updates. */
 export class Remote {
-  rig = new Rig(); look: Look; car: Vehicle | null = null; x = 0; y = 0; z = 0; heading = 0; inst = ''; out = { x: 0, z: 0 }; quiet = 0; /** Health from 0 to 100, or -1 while their page does not say. */ hp = -1; private buf: { t: number; s: State }[] = []; private acts = -1; private move: Move | null = null; private arc = 0; private hot = 0; private act = 0;
+  rig = new Rig(); look: Look; car: Vehicle | null = null; x = 0; y = 0; z = 0; heading = 0; inst = ''; out = { x: 0, z: 0 }; quiet = 0; /** Health from 0 to 100, or -1 while their page does not say. */ hp = -1; /** Who leads them by the hand, or whose car they sit in, as in Company. */ tie = ''; private buf: { t: number; s: State }[] = []; private acts = -1; private move: Move | null = null; private arc = 0; private hot = 0; private act = 0;
   constructor(private g: Game, readonly id: string, public name: string, look: Appearance) { this.look = lookFrom(look); this.rig.snap = true; }
   push(s: State) { const t = clock(), last = this.buf.at(-1); this.buf.push({ t: last ? Math.max(t, last.t + 0.001) : t, s }); if (this.buf.length > 24) this.buf.shift(); }
   wear(l: Appearance) { this.look = lookFrom(l); if (this.car) this.g.setCrew(this.car, this.look); }
   update(dt: number) {
     const B = this.buf, g = this.g; if (!B.length) return; const t = clock() - DELAY; while (B.length > 2 && B[1].t <= t) B.shift(); const a = B[0], b = B[1] || a, far = !a.s[13] !== !b.s[13] || Math.hypot(b.s[0] - a.s[0], b.s[2] - a.s[2]) > 25, /* on foot it is where the player is, in a car where the car is: nothing lies in between */ k = b === a || far ? (t >= b.t ? 1 : 0) : Math.min(1, Math.max(0, (t - a.t) / (b.t - a.t))), S = k > 0.5 ? b.s : a.s, over = Math.min(0.3, Math.max(0, t - b.t)); this.quiet = clock() - B.at(-1)!.t;
-    this.x = mix(a.s[0], b.s[0], k); this.y = mix(a.s[1], b.s[1], k); this.z = mix(a.s[2], b.s[2], k); this.heading = a.s[3] + wrapAngle(b.s[3] - a.s[3]) * k; this.inst = S[9]; this.hp = S[14] ?? -1; this.out = { x: S[11], z: S[12] }; const C = S[13];
+    this.x = mix(a.s[0], b.s[0], k); this.y = mix(a.s[1], b.s[1], k); this.z = mix(a.s[2], b.s[2], k); this.heading = a.s[3] + wrapAngle(b.s[3] - a.s[3]) * k; this.inst = S[9]; this.hp = S[14] ?? -1; this.tie = S[15] || ''; this.out = { x: S[11], z: S[12] }; const C = S[13];
     if (C) {
       const spec = VEHICLES.find((v) => v.id === C[0]) || VEHICLES[0]; if (!this.car || this.car.spec !== spec || !g.vehicles.includes(this.car)) { this.dropCar(); const L = this.left; if (L && L.spec === spec && L.color === C[1] && g.vehicles.includes(L) && Math.hypot(L.x - this.x, L.z - this.z) < 9) { this.car = L; this.left = null; L.driver = 'ai'; } else { this.clearLeft(); this.car = g.spawnVehicle(spec.id, C[1], this.x, this.z, this.heading); this.car.puppet(this.id); } g.setCrew(this.car, this.look); } const v = this.car, ca = a.s[13] || C, cb = b.s[13] || C, sp = mix(ca[6], cb[6], k); if (v.color !== C[1]) { v.color = C[1]; v.paint.set(C[1]); }
       qa.set(ca[2], ca[3], ca[4], ca[5]).normalize(); qb.set(cb[2], cb[3], cb[4], cb[5]).normalize(); qa.slerp(qb, far ? Math.round(k) : k); this.x += Math.sin(this.heading) * sp * over; this.z += Math.cos(this.heading) * sp * over; v.follow(this.x, this.y, this.z, qa, sp, mix(ca[7], cb[7], k), dt); v.brake = C[9]; v.siren = C[10]; v.damage = C[11]; const ba = unpackAct(ca[12]), bb = unpackAct(cb[12]), now = k > 0.5 ? bb : ba; v.berth = now ? { ...now, t: ba && bb && ba.act === bb.act ? mix(ba.t, bb.t, k) : now.t, off: { x: 0, z: 0, yaw: 0 } } : null; return;
     }
     if (this.car) this.leave(); if (this.left && Math.hypot(this.left.x - this.x, this.left.z - this.z) > 140) this.clearLeft(); const r = this.rig, st = S[5] === 'crouch' || S[5] === 'eat' ? 'move' : S[5] === 'dine' ? 'lounge' : S[5]; r.dish = served(S[6]); r.eating = S[5] === 'eat' || S[5] === 'dine'; r.speed = mix(a.s[4], b.s[4], k); r.crouch = S[5] === 'crouch'; r.strafe = st === 'face'; r.held = st === 'phone' ? 1 : st === 'selfie' ? 2 : 0; const fm = moveOf(st), ho = hoopOf(st); if (ho !== this.act) { this.act = ho; r.hoop = ho; } r.stance = (fm || ho ? (this.x < 1500 && this.y > g.surface(this.x, this.z, this.y + 0.5) + 0.35 ? 'air' : 'move') : STANCES.has(st) ? st : 'move') as Stance; r.guard = (this.hot -= dt) > 0 ? 1 : 0; r.weapon = (S[6] in WEAPONS ? S[6] : 'fists') as WeaponId; r.aim = S[7]; r.aimPitch = S[8]; r.carry = false; if (r.stance === 'bench' || r.stance === 'squat') r.effort = 0.5 - 0.5 * Math.cos(clock() * 3);
     if (this.acts >= 0 && S[10] !== this.acts) { const w = WEAPONS[r.weapon]; if (fm) { r.play(fm); this.move = fm === DODGE ? null : (fm as Move); this.arc = 0; this.hot = 4; } else if (w.mag) { r.recoil = 1; if (this.near(60)) { const s = Math.sin(this.heading), c = Math.cos(this.heading); g.fx.muzzle(this.x + s * 0.75 - c * 0.15, this.y + 1.42, this.z + c * 0.75 + s * 0.15); g.audio.shot(w.id, this.x, this.z); } } else { r.punch = 1; r.punchSide = -r.punchSide; } } this.acts = S[10];
-    const floor = this.x > 1500 ? 0 : g.surface(this.x, this.z, this.y + 0.3); r.seat = this.y - floor; if ((this.x > 1500 && this.y > 0.1) || REPOSE.has(r.stance)) r.under = [floor - this.y, floor - this.y]; else if (this.near(30)) footing(r, this.x, this.y, this.z, this.heading, g.surface); r.update(dt);
+    if (!this.tie.startsWith('hand:')) this.settle(dt);
+  }
+  /** Feet on the ground, wherever they ended up. */
+  settle(dt: number) {
+    const g = this.g, r = this.rig, floor = this.x > 1500 ? 0 : g.surface(this.x, this.z, this.y + 0.3); r.seat = this.y - floor; if ((this.x > 1500 && this.y > 0.1) || REPOSE.has(r.stance)) r.under = [floor - this.y, floor - this.y]; else if (this.near(30)) footing(r, this.x, this.y, this.z, this.heading, g.surface); r.update(dt);
     const m = this.move; if (m) { while (this.arc < m.blows.length && r.ct >= m.blows[this.arc].t - 0.05) { if (this.near(60)) g.slashes.swing(this.x, this.y, this.z, this.heading, m, this.arc); this.arc++; } if (r.clip !== m || this.arc >= m.blows.length) this.move = null; }
   }
   /** Take a blow, before their own game says how it went. */
@@ -113,7 +117,7 @@ export class Net {
     if (m.kind === 'gift') { H.toast(`${m.why} sent you ${n}`, 'cash'); g.phone.received(`${n} from ${m.why}`, 'You have it now.'); } else if (m.kind === 'wage') { profile.setState((s) => ({ stats: { ...s.stats, wages: s.stats.wages + m.amount } })); H.toast(`${m.why} paid you ${n}`, 'cash'); g.jobs.paid(m.amount); } else H.toast(m.n > 1 ? `Your staff finished ${m.n} jobs at ${biz} and brought you ${n}` : `${m.why} earned you ${n} at ${biz}`, 'cash');
   }
   leave() { this.flush(); const ws = this.ws; this.ws = null; this.tries = 0; this.retry = 0; this.status = ''; ws?.close(); this.clear(); teller.close(); account.keep = null; }
-  private clear() { this.on = false; for (const r of this.remotes.values()) r.gone(); this.remotes.clear(); this.people.clear(); this.staff = []; this.asks = []; this.book = blank(); this.threads.clear(); this.lastSent = ''; }
+  private clear() { this.on = false; for (const r of this.remotes.values()) r.gone(); this.remotes.clear(); this.people.clear(); this.staff = []; this.asks = []; this.book = blank(); this.threads.clear(); this.lastSent = ''; this.g.company?.reset(); }
   /** When the player last heard that pay has to wait. */
   private waits = -999;
   private bets = new Map<string, (a: Settled | null) => void>();
@@ -127,7 +131,7 @@ export class Net {
     const g = this.g, H = g.hud; switch (m.t) {
       case 'welcome': this.me = m.you; for (const p of m.people) this.who(p); for (const [id, s] of m.states) this.saw(id, s); g.tv.again(); g.syncClock(m.hour, true); this.tell(m.now); if (settings.getState().calm) this.send({ t: 'calm', on: true }); if (!teller.live) for (const w of pendingWires(this.city)) this.send({ t: 'wire', id: w.id, to: w.to, amount: w.amount }); break;
       case 'person': { const old = this.people.get(m.p.id); this.who(m.p); if (m.p.id !== this.me && !!old?.on !== m.p.on) H.toast(m.p.on ? `${m.p.name} joined the city` : `${m.p.name} left the city`); break; }
-      case 'hit': g.company.hear(m); break;
+      case 'hit': g.company.hear(m); break; case 'greet': g.company.greet(m); break; case 'tie': g.company.tied(m); break;
       case 's': for (const [id, s] of m.s) this.saw(id, s); break;
       case 'hoop': g.hoops.hear(m); break;
       case 'clock': g.syncClock(m.hour); this.tell(m.now); break;

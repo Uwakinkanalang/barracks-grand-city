@@ -52,7 +52,7 @@ body.touch .map{right:calc(114px + var(--sr));top:calc(8px + var(--st));width:11
 @media (prefers-reduced-motion:reduce){*{animation-duration:.01s!important}}
 
 /* hand-to-hand fighting */
-.strikes{position:absolute;inset:0;overflow:hidden;pointer-events:none}.strikes div{position:absolute;left:0;top:0;font:700 25px/1 var(--ui);color:#fff;text-shadow:0 2px 5px #000,0 0 2px #000;text-align:center;will-change:transform}.strikes .big{font-size:36px;color:#ffd23a}.strikes small{display:block;font:700 15px/1 var(--ui);color:#fff}
+.strikes{position:absolute;inset:0;overflow:hidden;pointer-events:none}.strikes div{position:absolute;left:0;top:0;font:700 25px/1 var(--ui);color:#fff;text-shadow:0 2px 5px #000,0 0 2px #000;text-align:center;will-change:transform}.strikes .big{font-size:36px;color:#ffd23a}.strikes .heart{font-size:30px;color:#ff5c8a}.strikes small{display:block;font:700 15px/1 var(--ui);color:#fff}
 .combo{position:absolute;right:calc(26px + var(--sr));top:44%;text-align:right;opacity:0;transform:translateX(24px);transition:opacity .16s,transform .16s;pointer-events:none;text-shadow:0 2px 8px rgba(0,0,0,.75)}.combo.on{opacity:1;transform:none}.combo b{display:block;font:800 58px/.95 var(--stencil);color:var(--amber);transform-origin:100% 50%}.combo b.hit{animation:pop .16s}.combo span{font:600 23px/1.1 var(--ui);color:var(--bone)}@keyframes pop{from{transform:scale(1.4)}}body.touch .combo{top:24%}@media(prefers-reduced-motion:reduce){.combo b.hit{animation:none}.combo{transition:none}}
 
 /* the phone */
