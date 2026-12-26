@@ -69,11 +69,12 @@ Remove `DISCORD_CLIENT_ID` and deploy. Profiles stay on the server and come back
 
 ## How the money works
 
-- **Bcash** is the bank balance of Barracks members. The bot holds it, and the game asks the bot for every change. $1 is 1 Bcash.
-- **Cash** exists only in the game. It is what missions, jobs and businesses pay.
-- A purchase uses cash first, then Bcash.
-- Depositing cash at a machine turns it into Bcash. Withdrawing turns Bcash into cash.
-- **Everyone else** who logs in has game money instead, and is told so at the cash machine. If they join the Barracks server later, their game money becomes cash.
+- **Bcash** is the money Barracks members carry: their wallet in Discord. Their bank is their Bcash bank, with the size it has in Discord. The bot holds both, and the game asks the bot for every change. Amounts show ₱ like in Discord.
+- **Pay** from missions, jobs and businesses becomes Bcash by itself, a moment after it is earned. What is above the limits below waits and is paid later. Shops already take waiting pay.
+- A purchase uses waiting pay first, then the Bcash that is carried, then the bank.
+- Cash machines move Bcash between the wallet and the bank, like `/deposit` and `/withdraw`.
+- Hospital bills, bail, bets and money for other players only ever use what is carried, never the bank.
+- **Everyone else** who logs in has game money instead, and is told so at the cash machine. If they join the Barracks server later, their game money becomes pay, within the limits.
 - Everybody starts a new profile at their first login. Progress saved in a browser is not taken over, because it could have been edited.
 
 ### Limits
@@ -83,11 +84,11 @@ Missions and driving run in the player's browser, so the server cannot know for 
 | Limit | Amount |
 |---|---|
 | Bcash that playing can add | 10,000 an hour, 30,000 a day |
-| Cash that playing can earn | 20,000 an hour |
+| Pay that playing can earn | 20,000 an hour |
 | One payday | 12,000 |
 | One transfer to another player | 50,000 |
 
-An active member earns roughly 9,000 an hour in Discord (`/work` every 30 minutes, plus the daily reward), so playing pays about as well as that and no better. Cash that is only taken out and put back does not count towards the limit. The bot checks the Bcash limits itself too, so a mistake on the game's side cannot get past them.
+An active member earns roughly 9,000 an hour in Discord (`/work` every 30 minutes, plus the daily reward), so playing pays about as well as that and no better. Moving Bcash in and out of the bank does not count towards the limit. The bot checks the Bcash limits itself too, so a mistake on the game's side cannot get past them.
 
 The numbers are in `src/game/life.json` under `bank`. The bot has its own copy in `src/services/grandCityWallet.js`; change both together.
 
@@ -95,7 +96,7 @@ The numbers are in `src/game/life.json` under `bank`. The bot has its own copy i
 
 Bets on the machines in the arcade go straight to the bot, which rolls, pays and remembers every bet by its number, so asking twice never bets twice. What the machines pay does not count towards the limits above, just as on B-Games: the bot decides the result, so there is nothing to fake. A mine round that nobody finishes within 2 minutes pays what it was worth, or gives the bet back.
 
-The bot needs its arcade update for this. Without it the machines say they are out of order and take nothing. Players who are not in the Barracks server bet game money, which the city's server rolls by the same rules in `server/wagers.mjs`.
+Every machine has all five games. Players who are not in the Barracks server bet game money, which the city's server rolls by the same rules in `server/wagers.mjs`.
 
 ### When something goes wrong
 
@@ -126,6 +127,7 @@ The game never sees a player's Discord password, email or servers. It asks Disco
 
 The bot answers two requests, both with `Authorization: Bearer <secret>`:
 
-- `GET /internal/grandcity/wallet/<Discord ID>` returns `{ wallet }`, or 403 for someone who is not a member.
+- `GET /internal/grandcity/wallet/<Discord ID>` returns `{ wallet, bank, bankMax }`, or 403 for someone who is not a member.
 - `POST /internal/grandcity/wager` with `{ discordId, requestId, game, action, ... }` settles a bet on an arcade machine and returns the result and the new `wallet`. The bot uses the same code for B-Games. The fields are in `server/wagers.d.mts`.
-- `POST /internal/grandcity/wallet/transaction` with `{ discordId, requestId, delta, reason, note }` returns `{ wallet, duplicate }`, or 409 with `{ error, wallet, limit }` when it cannot be done.
+- `POST /internal/grandcity/bank` with `{ discordId, requestId, amount }` moves Bcash into the bank, or out of it when `amount` is negative. It returns `{ wallet, bank, bankMax, duplicate }`, or 409 with `full` when it does not fit.
+- `POST /internal/grandcity/wallet/transaction` with `{ discordId, requestId, delta, reason, note, card }` returns `{ wallet, duplicate }`, or 409 with `{ error, wallet, limit }` when it cannot be done.

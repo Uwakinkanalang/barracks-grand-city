@@ -53,7 +53,7 @@ Anyone with the link can join. Up to 40 connections are allowed from one interne
 
 ### Discord login and Bcash
 
-A city can log players in with Discord, so their profile follows them to any device, and let members of the Barracks server play with their Bcash. It is off until five settings are filled in. [docs/ACCOUNTS.md](docs/ACCOUNTS.md) has the steps and explains the money, the limits and what is stored.
+A city can log players in with Discord, so their profile follows them to any device, and let members of the Barracks server carry their Bcash and use their Bcash bank. It is off until five settings are filled in. [docs/ACCOUNTS.md](docs/ACCOUNTS.md) has the steps and explains the money, the limits and what is stored.
 
 ## City life
 
@@ -62,7 +62,7 @@ A city can log players in with Discord, so their profile follows them to any dev
 - **Names.** Everyone's name and health float above their head. Your own can be turned off under Settings.
 - **Iron Tide Gym.** Buy a pass at the desk, then press E inside the band to train. Power makes punches harder, stamina lets you sprint for longer and toughness makes hits hurt less. Six good sets a day.
 - **Jobs.** Press T at any business to work a shift: cook noodles, fix arcade machines, tend bar, wash cars or drive a cab. Foundry Freight pays by the crate. Working in your own business, you keep everything.
-- **Arcade machines.** Go inside Pixel Harbor Arcade and press E at a cabinet to play B-Slot, B-Roulette, B-Mine, B-Talpak or B-Coinflip, with the limits and odds of B-Games. Barracks members bet Bcash, and the bot rolls and pays. Everyone else bets game money from the bank. A cash machine stands by the wall.
+- **Arcade machines.** Go inside Pixel Harbor Arcade and press E at any cabinet: each one has B-Slot, B-Roulette, B-Mine, B-Talpak and B-Coinflip, with the limits and odds of B-Games. Barracks members bet Bcash, and the bot rolls and pays. Everyone else bets game money. A cash machine stands by the wall.
 - **Hiring.** Open a business you own to hire players, set their cut from 50 to 80 percent, and see what each has earned you. Your share is kept for you while you are away. Each level adds room for two people.
 
 ## Phone
@@ -78,7 +78,7 @@ Press B to take out your phone. You can keep walking while you read it; click th
 | Maps | The nearest of every kind of place, your homes and businesses, and friends |
 | Rides | A cab straight to any of those places. The fare depends on the distance |
 | Garage | Have your own car brought to you, find it, or repair the one you are in |
-| Bcash | Your account, a statement, and money for other players, up to $50,000 at a time. Cash goes in and out at cash machines |
+| Bcash | What you carry, what is in your bank, a statement, and money for other players, up to 50,000 at a time. Cash machines are the way into the bank |
 | Fitness | Health, stamina, training, distance walked, and a breathing exercise that builds focus. Focus widens the timing band at work and in the gym, and slows time for longer after a dodge |
 | Weather | The forecast. Everyone in a city has the same weather |
 | Settings | Wallpapers, ringtones, and plugins such as the flashlight, home screen widgets and large text |

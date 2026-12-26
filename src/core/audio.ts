@@ -1,3 +1,4 @@
+import { ArcadeSound } from './arcade-sound';
 import { clamp, clamp01 } from './math';
 import { settings } from './store';
 
@@ -17,7 +18,7 @@ export const RINGTONES: { name: string; wave: OscillatorType; notes: [number, nu
 const hz = (n: number) => 440 * 2 ** ((n - 69) / 12);
 
 export class GameAudio {
-  ctx: AudioContext | null = null; station = -1; lx = 0; lz = 0; lh = 0;
+  ctx: AudioContext | null = null; /** The arcade machines. */ readonly arcade = new ArcadeSound(() => (this.ctx ? { c: this.ctx, out: this.sfx, noise: this.noise } : null)); station = -1; lx = 0; lz = 0; lh = 0;
   private master!: GainNode; private sfx!: GainNode; private music!: GainNode; private noise!: AudioBuffer; private loops: Record<string, { g: GainNode; f?: BiquadFilterNode; o?: OscillatorNode[] }> = {}; private tick16 = 0; private nextT = 0; private lead: number[] = []; private last: Record<string, number> = {};
   start() {
     if (this.ctx) { if (this.ctx.state === 'suspended') void this.ctx.resume(); return; } const AC = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext; if (!AC) return;

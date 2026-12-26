@@ -26,7 +26,7 @@ export class Menus {
   pad(dt: number) { if (!this.open || (this.padT -= dt) > 0) return; const p = [...(navigator.getGamepads?.() || [])].find((q) => q?.connected); if (!p) return; const y = p.axes[1], d = p.buttons[13]?.pressed || y > 0.6 ? 1 : p.buttons[12]?.pressed || y < -0.6 ? -1 : 0; if (d) { this.focus(d); this.padT = 0.17; } else if (p.buttons[0]?.pressed) { (document.activeElement as HTMLElement)?.click?.(); this.padT = 0.3; } else if (p.buttons[1]?.pressed) { this.back?.(); this.padT = 0.3; } }
   private show(name: string, e: HTMLElement, back: (() => void) | null) { this.g.phone?.close(true); this.redraw = null; this.root.replaceChildren(e); this.open = name; this.back = back; this.g.input.unlock(); this.g.input.enabled = false; (e.querySelector('[data-focus]') as HTMLElement | null)?.focus({ preventScroll: true }); }
   /** Step up to an arcade machine. */
-  machine(id: GameId) { this.g.hold(); const m = machine(this.g, id); this.show('machine', m.el, m.close); this.redraw = m.redraw; }
+  machine(id: GameId, again = false) { this.g.hold(); const m = machine(this.g, id, (q) => this.machine(q, true)); m.el.classList.toggle('again', again); this.show('machine', m.el, m.close); this.redraw = m.redraw; }
   close() { this.redraw = null; this.root.replaceChildren(); this.open = ''; this.back = null; this.g.resume(); }
   private nav(items: [string, () => void, boolean?][]) { const n = h('<div class="nav"></div>'); items.forEach(([t, f, off], i) => { const b = h(`<button${off ? ' disabled' : ''}${i === 0 || (i === 1 && items[0][2]) ? ' data-focus' : ''}></button>`); b.textContent = t; b.onclick = () => { this.g.audio.start(); this.g.audio.ui('ok'); f(); }; n.append(b); }); return n; }
   title() {
