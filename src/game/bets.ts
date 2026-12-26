@@ -16,7 +16,7 @@ export class Bets {
   constructor(private city: { ask(q: Bet): Promise<Settled | null> }) {}
   /** Place a bet, or make a move in a mine round. `slow` is called when the answer takes a while. */
   async place(o: Partial<Bet> & { game: GameId; action: Bet['action'] }, slow = () => {}): Promise<Settled> {
-    const q = cleanBet({ ...o, id: opId('b') })!, bank = profile.getState().bank, why = refuse(q, bank); if (why) return { id: q.id, ok: false, why, game: q.game, action: q.action, bet: q.bet, payout: 0 };
+    const q = cleanBet({ ...o, id: opId('b') })!, bank = profile.getState().cash, why = refuse(q, bank); if (why) return { id: q.id, ok: false, why, game: q.game, action: q.action, bet: q.bet, payout: 0 };
     let a: Settled; if (teller.live) { a = await this.ask(q, slow); if (a.ok) wagered(GAMES[q.game].name, a.payout - (q.action === 'play' || (q.action === 'start' && !a.resumed) ? a.bet : 0)); } else { this.purse.have = bank; a = play(this.purse, q, rnd, Date.now()); wagered(GAMES[q.game].name, this.purse.have - bank); saveGame(); }
     const r = a.round; if (r) { const until = r.left === undefined ? this.round?.until || Date.now() + ROUND_MS : Date.now() + r.left; this.round = r.status === 'active' ? { ...r, until } : null; if (q.action === 'start' && this.round && !teller.live) setTimeout(() => { if (this.purse.round?.id === r.id) void this.place({ game: 'bmine', action: 'cashout', roundId: r.id }); }, r.left! + 500); } else if (a.why === 'That round is over.') this.round = null;
     return a;

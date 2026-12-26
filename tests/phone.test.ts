@@ -21,21 +21,21 @@ describe('weather', () => {
 });
 
 describe('Bcash', () => {
-  it('keeps a statement of everything that moves the bank balance', () => {
+  it('keeps a statement of purchases and bank visits', () => {
     deposit(300); withdraw(50); spend(100, 'Food'); expect(wallet()).toEqual([50, 1250]); spend(200, 'Gridline Cabs'); expect(wallet()).toEqual([0, 1100]);
-    expect(lines()).toEqual([['Gridline Cabs', -150], ['Cash withdrawal', -50], ['Cash deposit', 300]]); // paid in cash, so the meal is not on it
-    deposit(0); withdraw(-4); expect(S().ledger).toHaveLength(3); for (let i = 0; i < 90; i++) { deposit(0); withdraw(1); } expect(S().ledger.length).toBeLessThanOrEqual(40);
+    expect(lines()).toEqual([['Gridline Cabs', -200], ['Food', -100], ['Taken from the bank', 50], ['Put in the bank', -300]]);
+    deposit(0); withdraw(-4); expect(S().ledger).toHaveLength(4); for (let i = 0; i < 90; i++) { deposit(0); withdraw(1); } expect(S().ledger.length).toBeLessThanOrEqual(40);
   });
-  it('sends only money that is in the bank', () => {
-    for (const bad of [0, -5, 1001, 1.5, NaN, Infinity, WIRE_MAX + 1]) expect(wire('p2', 'Kai', bad, 'home')).toBeNull(); expect(wallet()).toEqual([400, 1000]);
-    const w = wire('p2', 'Kai', 600, 'home')!; expect(wallet()).toEqual([400, 400]); expect(lines()[0]).toEqual(['To Kai', -600]); expect(pendingWires('home')).toEqual([w]); expect(wire('p2', 'Kai', 600, 'home')).toBeNull();
+  it('sends only money that is carried', () => {
+    for (const bad of [0, -5, 401, 1.5, NaN, Infinity, WIRE_MAX + 1]) expect(wire('p2', 'Kai', bad, 'home')).toBeNull(); expect(wallet()).toEqual([400, 1000]);
+    const w = wire('p2', 'Kai', 250, 'home')!; expect(wallet()).toEqual([150, 1000]); expect(lines()[0]).toEqual(['To Kai', -250]); expect(pendingWires('home')).toEqual([w]); expect(wire('p2', 'Kai', 250, 'home')).toBeNull();
   });
   it('never loses or doubles a transfer, however often the answer arrives', () => {
-    const a = wire('p2', 'Kai', 600, 'home')!, b = wire('p3', 'Nova', 100, 'home')!; expect(a.id).not.toBe(b.id); expect(wired(a.id, true)).toBe(true); expect(wired(a.id, true)).toBe(false); expect(wired(a.id, false)).toBe(false); expect(S().bank).toBe(300);
-    expect(wired(b.id, false)).toBe(true); expect(wired(b.id, false)).toBe(false); expect(S().bank).toBe(400); expect(lines()[0]).toEqual(['Returned from Nova', 100]); expect(pendingWires('home')).toEqual([]);
+    const a = wire('p2', 'Kai', 200, 'home')!, b = wire('p3', 'Nova', 100, 'home')!; expect(a.id).not.toBe(b.id); expect(wired(a.id, true)).toBe(true); expect(wired(a.id, true)).toBe(false); expect(wired(a.id, false)).toBe(false); expect(S().cash).toBe(100);
+    expect(wired(b.id, false)).toBe(true); expect(wired(b.id, false)).toBe(false); expect(S().cash).toBe(200); expect(lines()[0]).toEqual(['Returned from Nova', 100]); expect(pendingWires('home')).toEqual([]);
   });
   it('keeps a transfer for the city it was made in', () => { const w = wire('p2', 'Kai', 100, 'home')!; expect(pendingWires('elsewhere')).toEqual([]); const later = mergeProfile(JSON.parse(JSON.stringify(S()))); expect(later.wires).toEqual([w]); });
-  it('lists money received by who sent it', () => { expect(receive('m1', 250, true, 'From Kai')).toBe(true); expect(receive('m1', 250, true, 'From Kai')).toBe(false); expect(S().bank).toBe(1250); expect(lines()).toEqual([['From Kai', 250]]); });
+  it('lists money received by who sent it', () => { expect(receive('m1', 250, true, 'From Kai')).toBe(true); expect(receive('m1', 250, true, 'From Kai')).toBe(false); expect(S().cash).toBe(650); expect(lines()).toEqual([['From Kai', 250]]); });
 });
 
 describe('fitness tracking', () => {

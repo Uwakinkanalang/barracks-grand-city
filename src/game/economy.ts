@@ -15,28 +15,29 @@ export const bankClock = { hour: () => profile.getState().hour };
 /** One line on the bank statement. */
 const entry = (what: string, n: number) => { const s = profile.getState(); return n ? [{ what, n, day: s.day, hour: bankClock.hour() }, ...s.ledger].slice(0, 40) : s.ledger; };
 export function earn(n: number) { const v = Math.round(n); if (v <= 0) return; profile.setState((s) => ({ cash: s.cash + v })); teller.post('earn', v); }
-/** Cash is used first, then the bank card covers the rest. */
+/** Pay that is still waiting is used first, then what is carried, then the bank card covers the rest. */
 export function spend(n: number, what = 'Card payment', k: Kind = 'spend', x = ''): boolean {
   const s = profile.getState();
-  if (n < 0 || s.cash + s.bank < n) return false;
-  const fromCash = split(n, s.cash);
-  profile.setState({ cash: s.cash - fromCash, bank: s.bank - (n - fromCash), ledger: entry(what, fromCash - n) });
+  if (n < 0 || teller.held + Math.max(0, s.cash) + s.bank < n) return false;
+  const held = split(n, teller.held), cash = split(n - held, s.cash);
+  teller.held -= held;
+  profile.setState({ cash: s.cash - cash, bank: s.bank - (n - held - cash), ledger: entry(what, -n) });
   teller.post(k, n, what, x);
   return true;
 }
 /** What a bet did to the account. The city keeps the money of players with an account, so for them it is only written down. */
-export function wagered(what: string, n: number) { if (n) profile.setState((s) => ({ ...(teller.live ? {} : { bank: s.bank + n }), ledger: entry(what, n) })); }
+export function wagered(what: string, n: number) { if (n) profile.setState((s) => ({ ...(teller.live ? {} : { cash: s.cash + n }), ledger: entry(what, n) })); }
 export function deposit(n: number) {
-  const s = profile.getState(), v = Math.floor(Math.max(0, Math.min(n, s.cash, teller.room)));
-  if (teller.live) teller.room -= v;
-  profile.setState({ cash: s.cash - v, bank: s.bank + v, ledger: entry('Cash deposit', v) });
-  teller.post('in', v, 'Cash deposit');
+  const s = profile.getState(), v = Math.floor(Math.max(0, Math.min(n, s.cash, teller.space)));
+  if (teller.live) teller.space -= v;
+  profile.setState({ cash: s.cash - v, bank: s.bank + v, ledger: entry('Put in the bank', -v) });
+  teller.post('in', v, 'Put in the bank');
   return v;
 }
 export function withdraw(n: number) {
   const s = profile.getState(), v = Math.floor(Math.max(0, Math.min(n, s.bank, teller.live ? 1e6 : Infinity)));
-  profile.setState({ cash: s.cash + v, bank: s.bank - v, ledger: entry('Cash withdrawal', -v) });
-  teller.post('out', v, 'Cash withdrawal');
+  profile.setState({ cash: s.cash + v, bank: s.bank - v, ledger: entry('Taken from the bank', v) });
+  teller.post('out', v, 'Taken from the bank');
   return v;
 }
 export function buyProperty(id: string): boolean {
@@ -80,7 +81,7 @@ export const resale = (h: HomeDef) => Math.round(h.price * LIFE.resale);
 /** Why a home is not for sale to this player yet, or nothing if it is. */
 export const homeLock = (id: string) => { const n = homeOf(id)?.needs || 0, done = profile.getState().missions.length; return done < n ? `Finish ${n} different missions first. You have done ${done}.` : ''; };
 export function buyHome(id: string): boolean { const h = homeOf(id); if (!h || homeLock(id) || profile.getState().homes[id] || !spend(h.price, h.name, 'home', id)) return false; profile.setState((s) => ({ homes: { ...s.homes, [id]: { wall: h.wall, accent: h.accent, open: 'ask' } } })); return true; }
-export function sellHome(id: string): number { const h = homeOf(id), s = profile.getState(); if (!h || !s.homes[id]) return 0; const { [id]: _, ...rest } = s.homes, n = resale(h); profile.setState({ homes: rest, ...(teller.live ? {} : { bank: s.bank + n }), ledger: entry('Sold ' + h.name, n) }); teller.post('sell', n, 'Sold ' + h.name, id); return n; }
+export function sellHome(id: string): number { const h = homeOf(id), s = profile.getState(); if (!h || !s.homes[id]) return 0; const { [id]: _, ...rest } = s.homes, n = resale(h); profile.setState({ homes: rest, ...(teller.live ? {} : { cash: s.cash + n }), ledger: entry('Sold ' + h.name, n) }); teller.post('sell', n, 'Sold ' + h.name, id); return n; }
 export function setHome(id: string, k: Partial<HomeState>) { const h = profile.getState().homes[id]; if (h) profile.setState((s) => ({ homes: { ...s.homes, [id]: { ...h, ...k } } })); }
 
 // ---------------------------------------------------------------- work
@@ -94,25 +95,27 @@ export const wageAt = (id: WorkId, level: number, mine: boolean) => Math.round(j
 export const hiringOf = (id: string) => profile.getState().hiring[id] || { on: false, share: 0.6 };
 export function setHiring(id: string, k: { on?: boolean; share?: number }) { const h = { ...hiringOf(id), ...k }; if (!SHARES.includes(h.share)) h.share = 0.6; profile.setState((s) => ({ hiring: { ...s.hiring, [id]: h } })); }
 /** Credit a payment from online play once, however many times it is delivered. */
-export function receive(id: string, n: number, toBank: boolean, what = 'Staff earnings'): boolean {
+export function receive(id: string, n: number, listed: boolean, what = 'Staff earnings'): boolean {
   const s = profile.getState(); if (!id || s.paid.includes(id) || !Number.isFinite(n) || n <= 0 || n > 1e7) return false; const v = Math.round(n);
-  profile.setState({ paid: [...s.paid.slice(-59), id], ...(toBank ? { bank: s.bank + v, ledger: entry(what, v) } : { cash: s.cash + v }) }); return true;
+  profile.setState({ paid: [...s.paid.slice(-59), id], cash: s.cash + v, ...(listed ? { ledger: entry(what, v) } : {}) }); return true;
 }
 
 // ---------------------------------------------------------------- Bcash
 export const WIRE_MAX = LIFE.wire.max;
-/** Take money out of the bank for another player. It stays listed until the city says it arrived, so a lost connection can neither lose nor repeat it. */
+/** Hand money to another player, out of what is carried. It stays listed until the city says it arrived, so a lost connection can neither lose nor repeat it. */
 export function wire(to: string, name: string, amount: number, city: string): Wire | null {
-  const s = profile.getState(); if (!Number.isInteger(amount) || amount < 1 || amount > WIRE_MAX || amount > s.bank) return null;
-  const w: Wire = { id: opId('w'), to, name, amount, city }; profile.setState({ bank: s.bank - amount, wires: [...s.wires, w], ledger: entry('To ' + name, -amount) }); teller.post('wire', amount, 'To ' + name, to, w.id); return w;
+  const s = profile.getState(); if (!Number.isInteger(amount) || amount < 1 || amount > WIRE_MAX || amount > s.cash) return null;
+  const w: Wire = { id: opId('w'), to, name, amount, city }; profile.setState({ cash: s.cash - amount, wires: [...s.wires, w], ledger: entry('To ' + name, -amount) }); teller.post('wire', amount, 'To ' + name, to, w.id); return w;
 }
-/** What the account is called: a member's Bcash, or the city's own bank. */
-export const bankName = () => (teller.real ? 'Bcash' : 'Bank');
+/** What the money in the pocket is called: Bcash for Barracks members, cash for everyone who plays with game money. */
+export const cashName = () => (teller.real ? 'Bcash' : 'Cash');
+/** Everything a player has. */
+export const wealth = () => { const s = profile.getState(); return s.cash + s.bank + teller.held - teller.owed; };
 /** What a player should know about their account, if anything is unusual. */
-export function bankNote(): string { const owed = -profile.getState().cash; return !teller.live ? '' : owed > 0 ? `You owe ${money(owed)} because a payment did not go through. Cash you earn or withdraw pays it back.` : !account.bcash ? '' : teller.away ? 'Bcash is not answering right now. It will catch up by itself, and cash still works.' : !teller.real ? 'This is game money. Members of the Barracks Discord play with their Bcash.' : ''; }
+export function bankNote(): string { const { owed, held } = teller, L = LIFE.bank; return !teller.live ? '' : owed > 0 ? `You owe ${money(owed)} because a payment did not go through. Your next pay settles it.` : !account.bcash ? '' : teller.away ? 'Bcash is not answering right now. It will catch up by itself.' : held > 0 ? `${money(held)} of your pay is waiting. Playing adds up to ${money(L.hour)} an hour and ${money(L.day)} a day. Shops already take it.` : !teller.real ? 'This is game money. Members of the Barracks Discord play with their Bcash.' : ''; }
 export const pendingWires = (city: string) => profile.getState().wires.filter((w) => w.city === city);
 /** The city answered: forget the transfer, or give the money back. False when it was already settled. */
-export function wired(id: string, ok: boolean): boolean { const s = profile.getState(), w = s.wires.find((q) => q.id === id); if (!w) return false; profile.setState({ wires: s.wires.filter((q) => q !== w), ...(ok ? {} : { ...(teller.live ? {} : { bank: s.bank + w.amount }), ledger: entry('Returned from ' + w.name, w.amount) }) }); return true; }
+export function wired(id: string, ok: boolean): boolean { const s = profile.getState(), w = s.wires.find((q) => q.id === id); if (!w) return false; profile.setState({ wires: s.wires.filter((q) => q !== w), ...(ok ? {} : { ...(teller.live ? {} : { cash: s.cash + w.amount }), ledger: entry('Returned from ' + w.name, w.amount) }) }); return true; }
 
 // ---------------------------------------------------------------- fitness
 export type FitKey = 'power' | 'stamina' | 'grit';

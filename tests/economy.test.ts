@@ -20,13 +20,13 @@ describe('economy', () => {
   it('never charges a fee beyond carried cash', () => { expect(fee(500)).toBe(100); expect(wallet()).toEqual([0, 500]); });
 });
 describe('homes', () => {
-  it('can be bought once, painted and sold for less than they cost', () => { expect(buyHome('lodge')).toBe(false); earn(5000); expect(buyHome('lodge')).toBe(true); expect(buyHome('lodge')).toBe(false); expect(buyHome('castle')).toBe(false); setHome('lodge', { wall: 3, open: 'all' }); expect(profile.getState().homes.lodge).toEqual({ wall: 3, accent: 0, open: 'all' }); const b = profile.getState().bank; expect(sellHome('lodge')).toBe(840); expect(profile.getState().bank).toBe(b + 840); expect(profile.getState().homes).toEqual({}); expect(sellHome('lodge')).toBe(0); });
+  it('can be bought once, painted and sold for less than they cost', () => { expect(buyHome('lodge')).toBe(false); earn(5000); expect(buyHome('lodge')).toBe(true); expect(buyHome('lodge')).toBe(false); expect(buyHome('castle')).toBe(false); setHome('lodge', { wall: 3, open: 'all' }); expect(profile.getState().homes.lodge).toEqual({ wall: 3, accent: 0, open: 'all' }); const b = profile.getState().cash; expect(sellHome('lodge')).toBe(840); expect(profile.getState().cash).toBe(b + 840); expect(profile.getState().homes).toEqual({}); expect(sellHome('lodge')).toBe(0); });
   it('start at a price a new player can pay', () => { const p = newProfile(); expect(Math.min(...HOMES.map((h) => h.price))).toBeLessThanOrEqual(p.cash + p.bank); });
 });
 describe('work', () => {
   it('pays more at bigger businesses, and everything to the owner', () => { expect(jobValue('noodle', 3)).toBeGreaterThan(jobValue('noodle', 1)); expect(wageAt('noodle', 1, true)).toBe(WORK.noodle.pay); expect(wageAt('noodle', 1, false)).toBe(Math.round(WORK.noodle.pay * 0.5)); });
   it('never makes a job for another player worse than the same job for the house', () => { for (const id of Object.keys(WORK) as (keyof typeof WORK)[]) if (id !== 'freight') for (const share of SHARES) for (const level of [1, 2, 3]) expect(jobValue(id, level) * share).toBeGreaterThanOrEqual(wageAt(id, 1, false) - 0.5); });
-  it('never counts an online payment twice, or accepts a silly one', () => { expect(receive('m1', 50, false)).toBe(true); expect(receive('m1', 50, false)).toBe(false); for (const n of [-5, 0, NaN, Infinity, 1e12]) expect(receive('x' + n, n, true)).toBe(false); expect(receive('m2', 30, true)).toBe(true); expect(wallet()).toEqual([150, 530]); });
+  it('never counts an online payment twice, or accepts a silly one', () => { expect(receive('m1', 50, false)).toBe(true); expect(receive('m1', 50, false)).toBe(false); for (const n of [-5, 0, NaN, Infinity, 1e12]) expect(receive('x' + n, n, true)).toBe(false); expect(receive('m2', 30, true)).toBe(true); expect(wallet()).toEqual([180, 500]); });
   it('only offers cuts the server understands', () => { setHiring('club', { on: true, share: 0.99 }); expect(profile.getState().hiring.club).toEqual({ on: true, share: 0.6 }); });
 });
 describe('fitness', () => {

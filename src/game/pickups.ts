@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { money } from '../core/math';
 import { profile, type WeaponId } from '../core/store';
 import { MeshBuilder, patch } from '../render/shared';
 import { groundHeight } from '../world/citymap';
@@ -27,7 +28,7 @@ export class Pickups {
   }
   private take(k: Pickup): boolean {
     const g = this.g, p = g.player; if (k.take) { this.remove(k); g.audio.ui('check'); k.take(); return true; } if (k.type === 'medkit') { if (p.hp >= 100) return false; p.heal(k.n); g.hud.toast('Patched up', 'good'); } else if (k.type === 'armor') { if (p.armor >= 100) return false; p.armor = Math.min(100, p.armor + k.n); g.hud.toast('Body armor +' + k.n, 'good'); } else if (k.type === 'cash') { earn(k.n); g.hud.toast('+$' + k.n, 'cash'); }
-    else if (k.type === 'ammo' && k.w) { if (profile.getState().weapons[k.w]) p.give(k.w, k.n); else { p.give(k.w, k.n); g.hud.toast('Picked up ' + WEAPONS[k.w].name, 'good'); } } else if (k.type === 'tag') { const tags = [...profile.getState().tags, k.id!], total = g.city.tags.length; profile.setState({ tags }); const all = tags.length === total, cash = all ? 10000 : 150 + tags.length * 25; earn(cash); g.hud.banner(all ? 'Every dog tag found' : `Dog tag ${tags.length} of ${total}`, `+$${cash.toLocaleString('en-US')}`); g.audio.ui('pass'); this.remove(k); return true; }
+    else if (k.type === 'ammo' && k.w) { if (profile.getState().weapons[k.w]) p.give(k.w, k.n); else { p.give(k.w, k.n); g.hud.toast('Picked up ' + WEAPONS[k.w].name, 'good'); } } else if (k.type === 'tag') { const tags = [...profile.getState().tags, k.id!], total = g.city.tags.length; profile.setState({ tags }); const all = tags.length === total, cash = all ? 10000 : 150 + tags.length * 25; earn(cash); g.hud.banner(all ? 'Every dog tag found' : `Dog tag ${tags.length} of ${total}`, '+' + money(cash)); g.audio.ui('pass'); this.remove(k); return true; }
     g.audio.ui('pick'); if (k.fixed) k.cool = 60; else this.remove(k); return true;
   }
 }

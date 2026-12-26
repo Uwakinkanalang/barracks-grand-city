@@ -106,10 +106,12 @@ export class Net {
   /** Money another player's game earned or sent. The city has already added it. */
   private credited(m: any) {
     const g = this.g, H = g.hud, n = money(m.amount), biz = PROPERTIES.find((p) => p.id === m.biz)?.name || 'your business'; g.audio.ui('buy');
-    if (m.kind === 'gift') { H.toast(`${m.why} sent you ${n}`, 'cash'); g.phone.received(`${n} from ${m.why}`, 'It is in your account.'); } else if (m.kind === 'wage') { profile.setState((s) => ({ stats: { ...s.stats, wages: s.stats.wages + m.amount } })); H.toast(`${m.why} paid you ${n}`, 'cash'); g.jobs.paid(m.amount); } else H.toast(m.n > 1 ? `Your staff finished ${m.n} jobs at ${biz} and brought you ${n}` : `${m.why} earned you ${n} at ${biz}`, 'cash');
+    if (m.kind === 'gift') { H.toast(`${m.why} sent you ${n}`, 'cash'); g.phone.received(`${n} from ${m.why}`, 'You have it now.'); } else if (m.kind === 'wage') { profile.setState((s) => ({ stats: { ...s.stats, wages: s.stats.wages + m.amount } })); H.toast(`${m.why} paid you ${n}`, 'cash'); g.jobs.paid(m.amount); } else H.toast(m.n > 1 ? `Your staff finished ${m.n} jobs at ${biz} and brought you ${n}` : `${m.why} earned you ${n} at ${biz}`, 'cash');
   }
   leave() { this.flush(); const ws = this.ws; this.ws = null; this.tries = 0; this.retry = 0; this.status = ''; ws?.close(); this.clear(); teller.close(); account.keep = null; }
   private clear() { this.on = false; for (const r of this.remotes.values()) r.gone(); this.remotes.clear(); this.people.clear(); this.staff = []; this.asks = []; this.book = blank(); this.threads.clear(); this.lastSent = ''; }
+  /** When the player last heard that pay has to wait. */
+  private waits = -999;
   private bets = new Map<string, (a: Settled | null) => void>();
   /** Ask the city to settle a bet. Nothing comes back when it stays silent, and then the same bet can be asked for again. */
   wager(q: Bet, ms = 9000): Promise<Settled | null> { return new Promise((r) => { const done = (a: Settled | null) => { clearTimeout(t); this.bets.delete(q.id); r(a); }, t = setTimeout(() => done(null), ms); this.bets.set(q.id, done); this.send({ t: 'wager', q }); }); }
@@ -136,8 +138,8 @@ export class Net {
       case 'visit': { const o = this.people.get(m.owner); if (o?.homes[m.home]) g.life.enterHome(m.home, m.owner, o.homes[m.home]); break; }
       case 'out': if (g.life.guest) { g.leaveRoom(); H.toast(m.text, 'warn'); } break;
       case 'wager': this.bets.get(m.a?.id)?.(m.a); break;
-      case 'money': teller.settle(m); g.menus.redraw?.(); g.phone.ui.draw(); break;
-      case 'pay': if (m.kept) { this.credited(m); this.send({ t: 'got', id: m.id }); break; } if (m.kind === 'gift') { if (receive(m.id, m.amount, true, 'From ' + m.why)) { H.toast(`${m.why} sent you ${money(m.amount)}`, 'cash'); g.phone.received(`${money(m.amount)} from ${m.why}`, 'It is in your account.'); g.audio.ui('buy'); saveGame(); } this.send({ t: 'got', id: m.id }); break; } else { const biz = PROPERTIES.find((p) => p.id === m.biz)?.name || 'your business'; if (receive(m.id, m.amount, m.kind === 'staff', biz)) { if (m.kind === 'wage') { profile.setState((s) => ({ stats: { ...s.stats, wages: s.stats.wages + m.amount } })); H.toast(`${m.why} paid you ${money(m.amount)}`, 'cash'); g.jobs.paid(m.amount); } else H.toast(m.n > 1 ? `Your staff finished ${m.n} jobs at ${biz}: ${money(m.amount)} banked` : `${m.why} earned you ${money(m.amount)} at ${biz}`, 'cash'); g.audio.ui('buy'); saveGame(); } this.send({ t: 'got', id: m.id }); break; }
+      case 'money': { const had = teller.held; teller.settle(m); if (teller.held > 0 && !had && clock() - this.waits > 300) { this.waits = clock(); H.toast('You earned all the Bcash an hour allows. The rest is paid later, and shops already take it.', 'warn'); } } g.menus.redraw?.(); g.phone.ui.draw(); break;
+      case 'pay': if (m.kept) { this.credited(m); this.send({ t: 'got', id: m.id }); break; } if (m.kind === 'gift') { if (receive(m.id, m.amount, true, 'From ' + m.why)) { H.toast(`${m.why} sent you ${money(m.amount)}`, 'cash'); g.phone.received(`${money(m.amount)} from ${m.why}`, 'You have it now.'); g.audio.ui('buy'); saveGame(); } this.send({ t: 'got', id: m.id }); break; } else { const biz = PROPERTIES.find((p) => p.id === m.biz)?.name || 'your business'; if (receive(m.id, m.amount, m.kind === 'staff', biz)) { if (m.kind === 'wage') { profile.setState((s) => ({ stats: { ...s.stats, wages: s.stats.wages + m.amount } })); H.toast(`${m.why} paid you ${money(m.amount)}`, 'cash'); g.jobs.paid(m.amount); } else H.toast(m.n > 1 ? `Your staff finished ${m.n} jobs at ${biz}: ${money(m.amount)} banked` : `${m.why} earned you ${money(m.amount)} at ${biz}`, 'cash'); g.audio.ui('buy'); saveGame(); } this.send({ t: 'got', id: m.id }); break; }
     }
   }
   /** Weather and message times follow the city's clock, whatever this computer's says. */

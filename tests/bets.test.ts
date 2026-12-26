@@ -6,12 +6,12 @@ import { gameAt } from '../src/game/machines';
 import { teller } from '../src/game/teller';
 
 const won = (q: Bet, o: Partial<Settled> = {}): Settled => ({ id: q.id, ok: true, why: '', game: q.game, action: q.action, bet: q.bet, payout: 2 * q.bet, result: { won: true, multiplier: 2, outcome: 'heads' }, ...o });
-const bank = () => profile.getState().bank, flip = { game: 'bcoinflip', action: 'play', bet: 100, choice: 'heads' } as const;
-beforeEach(() => { vi.useFakeTimers(); teller.live = false; profile.setState({ ...newProfile(), bank: 5000 }, true); });
+const bank = () => profile.getState().cash, flip = { game: 'bcoinflip', action: 'play', bet: 100, choice: 'heads' } as const;
+beforeEach(() => { vi.useFakeTimers(); teller.live = false; profile.setState({ ...newProfile(), cash: 5000 }, true); });
 
 describe('betting without an account', () => {
-  it('takes the bet from the bank and pays into it', async () => { const b = new Bets({ ask: async () => null }); for (let i = 0; i < 12; i++) { const had = bank(), a = await b.place(flip); expect(a.ok).toBe(true); expect(bank()).toBe(had - 100 + a.payout); } expect(profile.getState().ledger[0].what).toBe('B-Coinflip'); });
-  it('never takes more than there is', async () => { const b = new Bets({ ask: async () => null }); profile.setState({ bank: 60, cash: 900 }); expect((await b.place(flip)).ok).toBe(false); expect(bank()).toBe(60); });
+  it('takes the bet out of the pocket and pays into it', async () => { const b = new Bets({ ask: async () => null }); for (let i = 0; i < 12; i++) { const had = bank(), a = await b.place(flip); expect(a.ok).toBe(true); expect(bank()).toBe(had - 100 + a.payout); } expect(profile.getState().ledger[0].what).toBe('B-Coinflip'); });
+  it('never takes more than there is', async () => { const b = new Bets({ ask: async () => null }); profile.setState({ bank: 900, cash: 60 }); expect((await b.place(flip)).ok).toBe(false); expect(bank()).toBe(60); });
   it('finishes a mine round the player walked away from', async () => { const b = new Bets({ ask: async () => null }), a = await b.place({ game: 'bmine', action: 'start', bet: 400 }); expect(a.round!.status).toBe('active'); expect(bank()).toBe(4600); expect(b.round!.id).toBe(a.round!.id); await vi.advanceTimersByTimeAsync(125000); expect(bank()).toBe(5000); expect(b.round).toBeNull(); });
 });
 

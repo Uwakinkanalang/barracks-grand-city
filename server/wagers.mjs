@@ -21,7 +21,7 @@ export function refuse(q, have) {
   const G = GAMES[q.game]; if (q.action !== 'play' && q.action !== 'start') return ''; if (!Number.isSafeInteger(q.bet) || q.bet < G.min || q.bet > MAX_BET) return `Bet from ${usd(G.min)} up to ${usd(MAX_BET)}.`;
   if (q.game === 'bcoinflip' && !['heads', 'tails'].includes(q.choice)) return 'Choose heads or tails.'; if (q.game === 'btalpak' && !['Meron', 'Wala'].includes(q.choice)) return 'Choose Meron or Wala.';
   if (q.game === 'broulette' && q.betType !== 'number' && !EVEN.includes(q.betType)) return 'Choose what to bet on.'; if (q.game === 'broulette' && q.betType === 'number' && !(Number.isInteger(q.number) && q.number >= 0 && q.number <= 36)) return 'Choose a number from 0 to 36.';
-  return q.bet > have ? 'There is not enough money in your account.' : '';
+  return q.bet > have ? 'You do not carry that much.' : '';
 }
 
 const spin = (rnd) => { let roll = rnd(10000); for (const s of SLOTS) { if (roll < s.chance) return { symbols: [s.mark, s.mark, s.mark], multiplier: s.pays, name: s.name, won: true }; roll -= s.chance; } let symbols; do symbols = [0, 0, 0].map(() => SLOTS[rnd(SLOTS.length)].mark); while (symbols[0] === symbols[1] && symbols[1] === symbols[2]); return { symbols, multiplier: 0, name: '', won: false }; };
@@ -47,7 +47,7 @@ export function play(purse, q, rnd, now) {
 /** The bot's answer, in the same words as the ones above. Its clock says when a mine round ends, so it is turned into the time that is left. */
 export function fromBot(q, r, now) {
   const base = { id: q.id, ok: true, why: '', game: q.game, action: q.action, bet: q.bet, payout: 0 };
-  if (r.status !== 200) return { ...base, ok: false, why: r.status === 403 ? 'Only members of the Barracks Discord can bet Bcash.' : r.status === 409 && Number.isSafeInteger(r.wallet) ? 'There is not enough Bcash in your account.' : r.status === 404 || /already ended/.test(r.error) ? 'That round is over.' : str(r.error) || 'The machine did not take that bet.' };
+  if (r.status !== 200) return { ...base, ok: false, why: r.status === 403 ? 'Only members of the Barracks Discord can bet Bcash.' : r.status === 409 && Number.isSafeInteger(r.wallet) ? 'You do not carry that much Bcash.' : r.status === 404 || /already ended/.test(r.error) ? 'That round is over.' : str(r.error) || 'The machine did not take that bet.' };
   if (!r.round) { const s = r.result || {}; return { ...base, bet: r.bet, payout: r.payout, result: { ...s, won: r.payout > 0, multiplier: r.payout / r.bet } }; }
   const o = r.round, until = Date.parse(o.expiresAt); return { ...base, bet: o.bet, payout: o.payout || 0, ...(r.requiresPick ? { resumed: true } : {}), round: { id: o.id, bet: o.bet, revealed: o.revealed, status: o.status, outcome: o.outcome || '', payout: o.payout || 0, multiplier: multiplier(o.revealed.length), ...(o.status !== 'active' ? { mines: o.mines || [] } : until ? { left: Math.max(0, until - now) } : {}) } };
 }

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { GameAudio, STATIONS } from '../core/audio';
 import { Input } from '../core/input';
-import { clamp, clamp01, damp, lerp } from '../core/math';
+import { clamp, clamp01, damp, lerp, money } from '../core/math';
 import { profile, saveGame, settings, type HomeState, type Quality } from '../core/store';
 import { CharacterRenderer, Rig, roleLook, wearCap, type CharView, type Look } from '../render/characters';
 import { Fx } from '../render/fx';
@@ -124,8 +124,8 @@ export class Game {
   onEvaded() { this.stat('evaded'); this.hud.toast('You lost them', 'good'); this.audio.ui('check'); }
 
   // ------------------------------------------------------------ setbacks
-  downed() { const lost = fee(Math.min(500, Math.round(profile.getState().cash * 0.12))); this.stat('downed'); this.setback('KNOCKED OUT', lost ? `St. Brannock billed you $${lost.toLocaleString('en-US')}` : 'St. Brannock patched you up for free', false, 'hospital', 'You were knocked out.'); }
-  detained() { if (this.mode !== 'play') return; const lost = fee(Math.min(800, Math.round(profile.getState().cash * 0.18))); this.stat('busted'); this.arresting = true; this.setback('DETAINED', lost ? `Bail cost you $${lost.toLocaleString('en-US')}` : 'Released with a warning', true, 'police', 'You were detained.'); }
+  downed() { const lost = fee(Math.min(500, Math.round(profile.getState().cash * 0.12))); this.stat('downed'); this.setback('KNOCKED OUT', lost ? `St. Brannock billed you ${money(lost)}` : 'St. Brannock patched you up for free', false, 'hospital', 'You were knocked out.'); }
+  detained() { if (this.mode !== 'play') return; const lost = fee(Math.min(800, Math.round(profile.getState().cash * 0.18))); this.stat('busted'); this.arresting = true; this.setback('DETAINED', lost ? `Bail cost you ${money(lost)}` : 'Released with a warning', true, 'police', 'You were detained.'); }
   private setback(t: string, l: string, law: boolean, at: 'hospital' | 'police', why: string) { if (this.menus.open) this.menus.close(); this.jobs.stop(true); this.tasks.cancel(); this.mode = 'over'; this.audio.ui('fail'); this.hud.gameOver(t, l, law); const p = this.player, mission = !!this.missions.active; this.after(2.6, () => this.fade(0, 1)); this.after(3.5, () => { if (p.ride) p.exit(true); p.interior = null; p.inst = ''; this.arresting = false; this.wanted.clear(); this.police.reset(true); this.events.stop(); const q = this.city.pois.find((k) => k.id === at)!; p.revive(); p.place(q.x, q.z + 3, 0); this.cam.yaw = Math.PI * 0.85; this.cam.snap(); this.hour = (this.hour + 3) % 24; this.hud.clearOver(); this.fade(1, 0); this.mode = 'play'; if (mission) this.missions.fail(why); this.persist(); saveGame(); }); }
 
   // ------------------------------------------------------------ interiors
