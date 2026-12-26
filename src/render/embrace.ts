@@ -23,5 +23,10 @@ export function nestling(t: Float32Array, set: Set, time: number, side: 1 | -1) 
   const b = Math.sin(time * 1.15 + 0.7), i = side > 0 ? 1 : 0; set(0, 0, side * 1.05); set(10, -0.3); set(13, -0.3); set(i ? 13 : 10, -0.42); set(i ? 14 : 11, 0.62); set(i ? 11 : 14, 0.5); set(12, 0.4); set(15, 0.4); set(1, 0.05); set(2, 0.06 + b * 0.014); set(3, 0.1, 0, side * 0.06);
   grasp(t, i, [side * 0.36, 0.33, 0.07 + b * 0.004], [0, -0.6, 1]); lay(t, i, [side, 0.25, -0.05], [0, 0, -1]); grasp(t, (1 - i) as 0 | 1, [side * 0.2, 0.4, -0.02], [side * 0.7, -0.5, 1]);
 }
+/** Lying on one side, face to face with someone, for a kiss that lasts. One of them has a hand on the other's shoulder; the other's arm goes below it, to their upper arm. The lower arms are under the pillow. */
+export function smooching(t: Float32Array, set: Set, time: number, side: 1 | -1) {
+  const b = Math.sin(time * 1.2), n = Math.sin(time * 1.7), i = side > 0 ? 1 : 0, u = (1 - i) as 0 | 1; set(0, 0, side * 1.36); set(10, -0.14); set(13, -0.14); set(i ? 13 : 10, -0.26); set(i ? 14 : 11, 0.5); set(i ? 11 : 14, 0.34); set(12, 0.4); set(15, 0.4); set(1, 0.06); set(2, 0.1 + b * 0.01); set(3, -0.04 + n * 0.012, 0.03, 0.2 + n * 0.02);
+  if (side > 0) { grasp(t, i, [0.31, 0.43 + b * 0.004, 0.325], [-0.1, -0.8, 0.6]); lay(t, i, [1, 0.3, -0.2], [-0.2, 0, -1]); } else { grasp(t, i, [-0.3, 0.27 + b * 0.004, 0.24], [0.5, -0.9, -0.05]); lay(t, i, [-1, 0.15, -0.2], [0.2, 0, -1]); } grasp(t, u, [side * 0.1, 0.77, -0.135], [side, 0, 0.05]); lay(t, u, [side * 0.2, 1, 0], [0, 0, -1]);
+}
 /** One arm reaches out sideways to meet the other one's hand. `side` 1 is the left hand, -1 the right one. Both swing along with the same step. */
 export function clasping(t: Float32Array, side: 1 | -1, phase: number, moving: number) { grasp(t, side > 0 ? 0 : 1, [side * 0.262, 0.0, 0.03 + Math.sin(phase) * 0.07 * moving], [side * 0.5, -0.3, -1], [-0.05, 0, side * 0.32]); }

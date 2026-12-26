@@ -21,7 +21,7 @@ import { KEPT, spoken, type Said } from './chat';
 export interface Biz { level: number; hiring: boolean; share: number; staff: number }
 export interface Person { id: string; name: string; look: Appearance; homes: Record<string, HomeState>; biz: Record<string, Biz>; on: boolean; /** Keeps out of fights with other players. */ calm?: boolean }
 export interface Contract { owner: string; biz: string; worker: string; share: number; jobs: number; earned: number; made: number; ownerName: string; workerName: string }
-export interface Ask { id: string; kind: 'visit' | 'job' | 'apply' | 'meet' | 'hug' | 'kiss' | 'hands' | 'cuddle' | 'bed' | 'treat'; from: string; name: string; home?: string; biz?: string; /** The food that is offered. */ k?: string; share?: number; left: number }
+export interface Ask { id: string; kind: 'visit' | 'job' | 'apply' | 'meet' | 'hug' | 'kiss' | 'hands' | 'cuddle' | 'smooch' | 'bed' | 'treat'; from: string; name: string; home?: string; biz?: string; /** The food that is offered. */ k?: string; share?: number; left: number }
 /** One private message. */
 export interface Text { from: string; text: string; at: number }
 /** What the city remembers for this player's phone. */

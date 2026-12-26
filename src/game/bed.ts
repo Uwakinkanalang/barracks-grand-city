@@ -10,12 +10,18 @@ export const ASLEEP = SIT + SWING + REST;
 export const SNUG = 0.19;
 /** How much lower in the bed someone lies who rests their head on the other one's shoulder. Lying on one side also puts their hips a little higher. */
 export const NESTLE = 0.16;
+/** The same for a kiss, face to face. */
+export const KISS = 0.172;
+/** On their side they lie this much higher than on their back. */
+export const RAISED = 0.06;
+/** How much lower in the bed someone lies so that everyone's lips end up at the same height, whatever their own. */
+export const level = (scale: number) => (scale - 1) * 0.62;
 /** Where across the bed someone lies. Half 0 is the side people get in from. With nobody else there, a narrow bed is theirs altogether. */
-export const lane = (b: Bed, half: 0 | 1, two: boolean, snug: boolean) => b.x + b.side * (half ? -1 : 1) * (two && snug ? SNUG : two || b.w > 1.3 ? b.w * 0.25 : 0);
+export const lane = (b: Bed, half: 0 | 1, two: boolean, snug: boolean | 'kiss') => b.x + b.side * (half ? -1 : 1) * (two && snug ? (snug === 'kiss' ? KISS : SNUG) : two || b.w > 1.3 ? b.w * 0.25 : 0);
 /** Where and how someone is `t` seconds after sitting down on the edge: sit, swing the legs in, lie back. */
-export function abed(b: Bed, t: number, mid = lane(b, 0, false, false), low = 0): Pin {
+export function abed(b: Bed, t: number, mid = lane(b, 0, false, false), low = 0, up = low * 0.4): Pin {
   const u = ease((t - SIT) / SWING), flat = ease((t - SIT - SWING) / REST), edge = b.x + b.side * (b.w / 2 - 0.13);
-  return { x: lerp(edge, mid, u), z: b.z + HIPS + low, h: (b.side * Math.PI * (1 - u)) / 2, y: b.top + lerp(0.13, 0.12, flat) + low * 0.4, stance: t < SIT + 0.12 ? 'lounge' : t < SIT + SWING ? 'abed' : 'asleep' };
+  return { x: lerp(edge, mid, u), z: b.z + HIPS + low, h: (b.side * Math.PI * (1 - u)) / 2, y: b.top + lerp(0.13, 0.12, flat) + up, stance: t < SIT + 0.12 ? 'lounge' : t < SIT + SWING ? 'abed' : 'asleep' };
 }
 /** Whether a moment lies between two points in time, whichever way it runs. */
 export const crossed = (a: number, b: number, at: number) => (a < at) !== (b < at);
