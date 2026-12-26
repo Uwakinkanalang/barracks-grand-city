@@ -12,6 +12,6 @@ describe('model files', () => {
     expect(small.length).toBeLessThan(plain.length * 0.7); expect(head.arm).toBe(0.7); expect([...new Int16Array(body, l.p, n * 4)]).toEqual([...p]); expect([...new Int8Array(body, l.q, n * 4)]).toEqual([...q]); expect([...new Float32Array(body, l.f, n * 3)]).toEqual([...f]);
     const out = new Uint16Array(body, l.idx, l.i), tri = (a: ArrayLike<number>, i: number) => { const t = [a[i], a[i + 1], a[i + 2]], k = t.indexOf(Math.min(...t)); return [...t.slice(k), ...t.slice(0, k)].join(); }; expect(l.i).toBe(idx.length); for (let i = 0; i < idx.length; i += 3) if (tri(out, i) !== tri(idx, i)) throw new Error('triangle ' + i / 3 + ' differs');
   });
-  it('are small enough for a phone: all people, cars and props together', () => { const size = ['people', 'cars', 'props'].map((n) => fs.statSync(new URL(`../src/assets/${n}.bin`, import.meta.url)).size); expect(size.reduce((a, b) => a + b)).toBeLessThan(13 * 1048576); });
+  it('are small enough for a phone: all people, cars, props and the kitchen together', () => { const size = ['people', 'cars', 'props', 'kitchen'].map((n) => fs.statSync(new URL(`../src/assets/${n}.bin`, import.meta.url)).size); expect(size.reduce((a, b) => a + b)).toBeLessThan(13.75 * 1048576); });
   it('still opens a file that was never squeezed', async () => { const { head } = await unsqueeze<{ items: object }>(exact(pack({ a: [{ count: 3, idx: new Uint32Array([0, 1, 2]), attrs: { p: new Int16Array(12) } }] }))); expect(Object.keys(head.items)).toEqual(['a']); });
 });

@@ -25,7 +25,7 @@ export class GameAudio {
     const c = (this.ctx = new AC()), comp = c.createDynamicsCompressor(); comp.threshold.value = -16; comp.ratio.value = 5; this.master = c.createGain(); this.sfx = c.createGain(); this.music = c.createGain(); this.sfx.connect(this.master); this.music.connect(this.master); this.master.connect(comp); comp.connect(c.destination);
     this.noise = c.createBuffer(1, c.sampleRate * 2, c.sampleRate); const d = this.noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     const loopN = (id: string, type: BiquadFilterType, f: number, q = 0.7) => { const s = c.createBufferSource(), fl = c.createBiquadFilter(), g = c.createGain(); s.buffer = this.noise; s.loop = true; fl.type = type; fl.frequency.value = f; fl.Q.value = q; g.gain.value = 0; s.connect(fl).connect(g).connect(this.sfx); s.start(); this.loops[id] = { g, f: fl }; };
-    loopN('rain', 'highpass', 2200); loopN('city', 'lowpass', 260); loopN('wind', 'bandpass', 700, 0.5); loopN('skid', 'bandpass', 1500, 3.5); loopN('sea', 'lowpass', 520); loopN('rotor', 'lowpass', 180, 2);
+    loopN('rain', 'highpass', 2200); loopN('city', 'lowpass', 260); loopN('wind', 'bandpass', 700, 0.5); loopN('skid', 'bandpass', 1500, 3.5); loopN('sea', 'lowpass', 520); loopN('rotor', 'lowpass', 180, 2); loopN('fry', 'bandpass', 5200, 0.6);
     const osc = (id: string, types: OscillatorType[], f: number) => { const fl = c.createBiquadFilter(), g = c.createGain(); fl.type = 'lowpass'; fl.frequency.value = f; g.gain.value = 0; fl.connect(g).connect(this.sfx); const o = types.map((t) => { const x = c.createOscillator(); x.type = t; x.connect(fl); x.start(); return x; }); this.loops[id] = { g, f: fl, o }; };
     osc('engine', ['sawtooth', 'square', 'sawtooth'], 700); osc('siren', ['square', 'triangle'], 1900); osc('horn', ['sawtooth', 'sawtooth'], 1500); this.volumes();
   }
@@ -69,6 +69,16 @@ export class GameAudio {
   shutter() { this.burst(0.2, 0.035, 'highpass', 2600, 3400); this.burst(0.16, 0.05, 'bandpass', 1500, 900, 0, 1.2, 0.07); }
   /** Sheets and blankets being moved. */
   rustle(k = 1) { for (let i = 0; i < 3; i++) this.burst(0.07 * k * (1 - i * 0.2), 0.16 + i * 0.07, 'bandpass', 900 + Math.random() * 500, 1900 + Math.random() * 900, (Math.random() - 0.5) * 0.3, 0.7, i * 0.13); }
+  /** A fridge door: the seal lets go and the bottles rattle, or it thumps shut. */
+  fridge(open: boolean) { if (open) { this.burst(0.1, 0.12, 'lowpass', 420, 180); this.burst(0.035, 0.2, 'bandpass', 900, 500); } else this.burst(0.22, 0.13, 'lowpass', 300, 90); for (let i = 0; i < 4; i++) this.tone(0.008 + Math.random() * 0.008, 0.1, 'sine', 2300 + Math.random() * 1500, 2200 + Math.random() * 1400, 0); }
+  /** Something frying, from 0 to 1. */
+  fry(v: number) { if (this.ctx) this.lv('fry', v * 0.05, 0.12); }
+  spit() { this.burst(0.012 + Math.random() * 0.03, 0.025, 'highpass', 5200, 3200, (Math.random() - 0.5) * 0.3); }
+  /** Wood on metal. */
+  clack() { this.burst(0.07, 0.035, 'bandpass', 1900, 1300, 0, 2.5); this.tone(0.02, 0.09, 'triangle', 640, 560, 0); }
+  toss() { this.burst(0.08, 0.16, 'bandpass', 2600, 4200, 0, 0.8); this.tone(0.02, 0.2, 'triangle', 720, 700, 0); this.burst(0.09, 0.2, 'highpass', 3800, 5200, 0, 0.7, 0.3); }
+  munch() { for (let i = 0; i < 4; i++) this.burst(0.05 - i * 0.008, 0.07, 'bandpass', 700 + Math.random() * 500, 420, 0, 1.1, i * 0.17); }
+  gulp() { for (let i = 0; i < 3; i++) this.tone(0.045, 0.1, 'sine', 190 + i * 25, 420 + i * 30, 0); this.burst(0.05, 0.12, 'highpass', 5200, 7600); }
   door() { this.burst(0.2, 0.09, 'lowpass', 700, 160); }
   /** A car door: the click of the catch, or the thump of it falling shut. */
   carDoor(shut: boolean, x: number, z: number) { const d = Math.hypot(x - this.lx, z - this.lz), k = Math.max(0, 1 - d / 38); if (k < 0.03) return; if (shut) { this.burst(0.26 * k, 0.11, 'lowpass', 420, 90); this.burst(0.08 * k, 0.05, 'bandpass', 1500, 500); } else { this.burst(0.09 * k, 0.035, 'bandpass', 2300, 900); this.burst(0.05 * k, 0.16, 'lowpass', 500, 260); } }

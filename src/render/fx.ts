@@ -16,6 +16,8 @@ export class Fx {
   }
   private add(x: number, y: number, z: number, o: Partial<P>) { if (this.ps.length >= Fx.MAX) this.ps.shift(); this.ps.push({ x, y, z, vx: 0, vy: 0, vz: 0, t: 0, life: 1, s0: 0.3, s1: 1, r: 1, g: 1, b: 1, a: 1, add: 0, grav: 0, drag: 1, rot: 0, len: 0, ...o }); }
   smoke(x: number, y: number, z: number, s = 1, c = 0.5, life = 1.1, a = 0.35) { this.add(x, y, z, { vx: rand(-0.6, 0.6), vy: rand(0.5, 1.5), vz: rand(-0.6, 0.6), life: life * rand(0.7, 1.3), s0: 0.4 * s, s1: 2.2 * s, r: c, g: c, b: c, a }); }
+  /** A thin wisp off hot food. */
+  steam(x: number, y: number, z: number, k = 1) { this.add(x + rand(-0.05, 0.05), y, z + rand(-0.05, 0.05), { vx: rand(-0.05, 0.05), vy: rand(0.22, 0.42), vz: rand(-0.05, 0.05), life: rand(0.8, 1.5), s0: 0.05, s1: rand(0.2, 0.36), r: 0.85, g: 0.86, b: 0.88, a: 0.1 * k, drag: 0.4 }); }
   fire(x: number, y: number, z: number, s = 1) { this.add(x + rand(-0.3, 0.3) * s, y, z + rand(-0.3, 0.3) * s, { vy: rand(1.5, 3.2), life: rand(0.3, 0.65), s0: 1.1 * s, s1: 0.2, r: 5, g: rand(1.4, 2.4), b: 0.25, a: 0.9, add: 1 }); }
   sparks(x: number, y: number, z: number, n = 8, sp = 5) { for (let i = 0; i < n; i++) this.add(x, y, z, { vx: rand(-sp, sp), vy: rand(0, sp), vz: rand(-sp, sp), life: rand(0.15, 0.45), s0: 0.05, s1: 0.03, r: 6, g: 3.4, b: 1.1, add: 1, grav: 14, len: 0.035 }); }
   /** The flash and coloured streaks of a hand-to-hand hit. */

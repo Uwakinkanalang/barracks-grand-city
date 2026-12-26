@@ -44,6 +44,11 @@ export function solve(q: Aim, t: Float32Array) {
     const [arm, elbow] = reach(c, add(chestAt, apply(c, [B.shoulder[0] * m, B.shoulder[1], 0])), q.hands[i], B.arm, B.fore, q.elbows[i], -1); angles(arm, A * 3, t); t[A * 3 + 3] = elbow; put(A + 2, ...q.wrists[i]);
   }
 }
+/** Move just one arm, left (0) or right (1), so that its wrist gets to `to`, whatever the back is doing in this pose. */
+export function grasp(t: Float32Array, i: 0 | 1, to: Vec, pole: Vec, wrist: Vec = [0, 0, 0]) {
+  const B = BUILD, R = (b: number) => euler(t[b * 3], t[b * 3 + 1], t[b * 3 + 2]), h = R(0), s = mul(h, R(1)), c = mul(s, R(2)), chest = add(apply(h, [0, B.spine, 0]), apply(s, [0, B.chest, 0])), A = 4 + i * 3, [arm, elbow] = reach(c, add(chest, apply(c, [B.shoulder[0] * (i ? -1 : 1), B.shoulder[1], 0])), to, B.arm, B.fore, pole, -1);
+  angles(arm, A * 3, t); t[A * 3 + 3] = elbow; t[A * 3 + 4] = t[A * 3 + 5] = 0; t[A * 3 + 6] = wrist[0]; t[A * 3 + 7] = wrist[1]; t[A * 3 + 8] = wrist[2];
+}
 /** Where a shoulder is, and how high the crown of the head reaches, for a back bent like this. Measured from the hips. */
 export function shoulder(bend: number, twist: number, roll: number, i: 0 | 1): Vec { const B = BUILD, s = euler(bend * 0.55, twist * 0.5, roll * 0.5), c = mul(s, euler(bend * 0.45, twist * 0.5, roll * 0.5)); return add(add([0, B.spine, 0], apply(s, [0, B.chest, 0])), apply(c, [B.shoulder[0] * (i ? -1 : 1), B.shoulder[1], 0])); }
 export const headHeight = (bend: number, nod: number) => BUILD.spine + BUILD.chest * Math.cos(bend * 0.55) + BUILD.neck * Math.cos(bend) + 0.275 * Math.cos(nod);

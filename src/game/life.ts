@@ -51,7 +51,7 @@ export class Life {
   }
   /** Get into bed, sleep, and get up again. Pressing the button before falling asleep gets them up sooner. */
   sleep(R: Room) {
-    const g = this.g, p = g.player, b = R.bed!, pin = abed(b, 0), out = beside(b), away = () => p.getUp(out.x, out.z); let t = 0, night = 0; const move = (to: number) => { if (crossed(t, to, 1.2) || crossed(t, to, 2.75)) g.audio.rustle(crossed(t, to, 2.75) ? 1 : 0.6); t = to; Object.assign(pin, abed(b, t)); };
+    this.g.kitchen.packUp(); const g = this.g, p = g.player, b = R.bed!, pin = abed(b, 0), out = beside(b), away = () => p.getUp(out.x, out.z); let t = 0, night = 0; const move = (to: number) => { if (crossed(t, to, 1.2) || crossed(t, to, 2.75)) g.audio.rustle(crossed(t, to, 2.75) ? 1 : 0.6); t = to; Object.assign(pin, abed(b, t)); };
     const rise = () => { if (t < 1.2) return away(); t = Math.min(t, ASLEEP); g.audio.rustle(1); g.tasks.start({ label: 'Getting up', pin, tick: (dt) => { move(t - dt); if (t <= 0.6) g.tasks.cancel(); }, done: away, quit: away }); };
     g.tasks.start({ label: 'Get up', pin, view: Math.atan2(-b.side * 0.62, -0.78) - pin.h, done: rise, quit: away, tick: (dt) => {
       move(t + dt); if (t < ASLEEP + 0.9) return; if (!night) { night = 1; g.fade(0, 1); g.after(0.8, () => { const from = g.hour; g.rest(); g.hud.night(from, g.hour); }); g.after(2.3, () => g.fade(1, 0)); } else if (t > ASLEEP + 4.2) g.tasks.tap();
@@ -59,16 +59,16 @@ export class Life {
   }
   sit(s: Seat) {
     const g = this.g, p = g.player, up = () => { const q = g.seats.exit(s) || { x: s.x + Math.sin(s.h) * 0.75, z: s.z + Math.cos(s.h) * 0.75 }; p.getUp(q.x, q.z); };
-    g.tasks.start({ label: 'Get up', view: g.tv.faces(s) ? 0.28 : 2.6, pin: { x: s.x, z: s.z, h: s.h, y: s.base + s.top + CUSHION - 0.02 - (s.x > 1500 ? 0 : groundHeight(s.x, s.z)), stance: s.lie ? 'recline' : 'lounge' }, done: up, quit: up, also: () => (g.tv.offer ? { text: g.tv.offer, act: () => g.tv.watch() } : null) });
+    g.tasks.start({ label: 'Get up', view: g.tv.faces(s) ? 0.28 : 2.6, pin: { x: s.x, z: s.z, h: s.h, y: s.base + s.top + CUSHION - 0.02 - (s.x > 1500 ? 0 : groundHeight(s.x, s.z)), stance: s.lie ? 'recline' : 'lounge' }, done: up, quit: up, also: () => g.kitchen.bite() || (g.tv.offer ? { text: g.tv.offer, act: () => g.tv.watch() } : null) });
   }
 
   // ------------------------------------------------------------ indoors
   inside(R: Room, add: Add, near: (x: number, z: number, r: number) => boolean): boolean {
     const g = this.g, p = g.player, S = R.spots || {}, i = p.inst, seat = g.seats.near(p.x, p.z, 0, R), at = Object.entries(S).filter(([, s]) => near(s.x, s.z, Math.min(1.15, seat?.d ?? 9))).sort((a, b) => Math.hypot(a[1].x - p.x, a[1].z - p.z) - Math.hypot(b[1].x - p.x, b[1].z - p.z))[0]?.[0] || ''; if (R.kind === 'gym') { this.gymFloor(R, at, add, near); return true; }
     if (i.startsWith('biz:')) { if (!g.jobs.now && near(R.x, 1.5, 3)) { const biz = i.slice(4) as WorkId, own = !!profile.getState().properties[biz], boss = g.net.bosses(biz)[0]; add('job', own ? 'Start working' : boss ? `Work for ${boss.ownerName}` : 'Start a shift', () => g.jobs.start(biz, own ? 'me' : boss?.owner || '')); } const game = gameAt(at); if (!g.jobs.now && R.kind === 'arcade') { if (game) add('interact', `Play ${GAMES[game].name} and ${MACHINES.length - 1} more games`, () => g.menus.machine(game)); else if (at === 'atm') add('interact', 'Use cash machine', () => g.menus.panel(g.interact.atm())); } return true; }
-    const tour = i.startsWith('tour:'), id = i.split(':')[1]; if (!tour && !i.startsWith('home:')) return false; const mine = i.endsWith(':me');
+    const tour = i.startsWith('tour:'), id = i.split(':')[1]; if (!tour && !i.startsWith('home:')) return false; const mine = i.endsWith(':me'), bite = g.kitchen.bite(); if (bite) add('job', bite.text, bite.act);
     if (!tour && at === 'tv') { if (g.tv.offer) add('interact', g.tv.offer, () => g.tv.watch()); } else if (tour && at) add('interact', `Buy it for ${money(homeOf(id)!.price)}`, () => { if (!buyHome(id)) { g.audio.ui('bad'); g.hud.toast(homeLock(id) || 'Not enough money', 'warn'); return; } p.inst = `home:${id}:me`; g.audio.ui('pass'); g.hud.banner(homeOf(id)!.name, 'Welcome home'); saveGame(); });
-    else if (mine && at === 'bed') add('interact', 'Sleep and save', () => this.sleep(R)); else if (mine && at === 'closet') add('interact', 'Open wardrobe', () => g.menus.panel(g.interact.wardrobe())); else if (mine && at === 'desk') add('interact', 'Decorate and set visitors', () => g.menus.panel(this.decorate(id, R))); return true;
+    else if (mine && at === 'bed') add('interact', 'Sleep and save', () => this.sleep(R)); else if (mine && at === 'closet') add('interact', 'Open wardrobe', () => g.menus.panel(g.interact.wardrobe())); else if (mine && at === 'desk') add('interact', 'Decorate and set visitors', () => g.menus.panel(this.decorate(id, R))); else if (mine && at === 'fridge') add('interact', 'Open the fridge', () => g.kitchen.look(id, S.fridge)); else if (mine && at === 'stove' && !p.rig.dish) add('interact', 'Cook', () => g.menus.panel(g.kitchen.recipes(id, S.stove))); return true;
   }
   decorate(id: string, R: Room): Panel {
     const g = this.g, h = homeOf(id)!, now = () => profile.getState().homes[id], set = (k: Partial<HomeState>) => { setHome(id, k); const n = now(); if (n) R.dress?.(WALLS[n.wall], FABRICS[n.accent]); g.audio.ui('move'); saveGame(); };

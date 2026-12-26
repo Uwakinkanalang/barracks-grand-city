@@ -3,7 +3,7 @@ import fs from 'node:fs'; import path from 'node:path';
 import { pack, save, simplify, squeeze } from './sdf.mjs';
 const dir = process.argv[2], head = JSON.parse(fs.readFileSync(path.join(dir, 'kitchen.json'), 'utf8')), raw = (n, k, T) => { const b = fs.readFileSync(path.join(dir, n + '.' + k)); return new T(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)); };
 /** Triangles each thing may use. Food is small on screen, so it gets by with fewer than Blender gave it. */
-const MOST = { hob: 2200, fridgedoor: 2600, pancit: 5200, tapsilog: 4600, sinangag: 3400, adobo: 3600, bangus: 3400, eggtoast: 2400, eggs: 2400, noodlepack: 2200, beef: 1500, greens: 2600, ricebag: 1500 };
+const MOST = { hob: 2200, fridgedoor: 2600, pancit: 5200, tapsilog: 4600, sinangag: 3400, adobo: 3600, bangus: 3400, eggtoast: 2400, eggs: 2400, noodlepack: 2200, beef: 1500, greens: 2600, ricebag: 1500, panrice: 2200, pannoodles: 3000, panbeef: 2200, panchicken: 1800 };
 const items = {}, scale = {}; let tris = 0;
 for (const name of Object.keys(head)) {
   const P = raw(name, 'p', Float32Array), Q = raw(name, 'q', Int8Array), C = raw(name, 'c', Uint8Array), n = P.length / 3, nor = new Float32Array(n * 3), rest = new Float32Array(n * 5); for (let i = 0; i < n; i++) { for (let k = 0; k < 3; k++) nor[i * 3 + k] = Q[i * 4 + k] / 127; rest[i * 5] = Q[i * 4 + 3]; for (let k = 0; k < 4; k++) rest[i * 5 + 1 + k] = C[i * 4 + k]; }

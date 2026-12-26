@@ -255,6 +255,25 @@ def pancit():
 @item
 def bangus():
     plate(.142); FLOOR[0] = .0085; fry = lambda p, n, c: mixc(mixc(hexc('#d18f34'), hexc('#6b3710'), .8 * (nz(p, 42) + .35)), hexc('#3c1b08'), .85 if abs((p[0] * .9 + p[2] * .45 + .5) % .034 - .017) < .0022 and n[1] > .4 and abs(p[0]) < .08 else 0); o = fish_body(-.004, .0275, .026, .232, fry, .4, 1.05); rice(.012, .013, -.058, .05, .032, .036, 90, seed=9); [add(lathe([(0, 0), (.0125, 0), (.0135, .006), (.008, .011), (0, .012)], 18, x, .012, z), '#6fa33a', .3, 0, lambda p, n, c: hexc('#f0b23c') if n[1] < -.5 else c, 40) for x, z in ((-.074, -.05), (-.05, -.068))]; garnish(.01, .052, .026, 8, 5, spread=.05)
+# The same food while it is still in the pan, on a floor of 5.5 mm.
+@item
+def panegg(): FLOOR[0] = .0055; egg_fried(-.042, .0062, .012, .044, 1); egg_fried(.046, .0062, -.024, .04, 3)
+@item
+def panrice(): FLOOR[0] = .0055; rice(0, .006, 0, .088, .03, .085, 170, '#efdfae', 3, '#b9883c', [(46, '#b9742a', .0026), (34, '#4c8f3c', .0028)])
+@item
+def panchicken():
+    FLOOR[0] = .0055; add(lathe([(0, .0105), (.092, .0105), (.098, .008), (.096, .0055)], 36), '#4a1f0b', .08)
+    for x, z, r, s in ((.045, .035, -20, 1), (.04, -.045, 35, .92), (-.03, .052, 150, .86), (-.05, -.025, 80, 1)): adobo_piece(x, .022, z, r, s)
+@item
+def panbeef():
+    FLOOR[0] = .0055; R = random.Random(8)
+    for k in range(13): a = k * 2.4; d = .018 + .058 * math.sqrt(k / 13); add(blob(0, 0, 0, .029, .0052, .0115, 3, lambda d, k=k: (1, 1.2 / max(.4, abs(d[1])) ** .5, 1 + .3 * noise.noise(Vector((d[0] * 3, k, 0))))), '#5b2413', .3, 0, lambda p, n, c: mixc(mixc(c, hexc('#2c100a'), .7 * (nz(p, 70) + .35)), hexc('#8f4524'), .5 * sm(.1, .5, nz(p, 90, 3))), 80, (R.random() * 16 - 8, R.random() * 180, R.random() * 16 - 8), (cos(a) * d, .012 + .005 * (k % 3), sin(a) * d))
+@item
+def pannoodles():
+    FLOOR[0] = .0055; add(blob(0, .008, 0, .086, .022, .084, 3, lambda d: 1 + .08 * noise.noise(Vector(d) * 3)), '#c98f3c', .5, 0, lambda p, n, c: mixc(c, hexc('#9a6420'), .8 * (nz(p, 60) + .3)), 80); noodles(0, .009, 0, .09, .03, 13, '#e0a850', 4, .0027, 24); R = random.Random(2)
+    for k in range(18): a = R.random() * 6.3; d = .072 * math.sqrt(R.random()); add(rbox(0, 0, 0, .0125, .0018, .0028, .0012, 1), ['#ee7d1f', '#4c8f3c', '#6fae4c'][k % 3], .4, rot=(R.random() * 50 - 25, R.random() * 360, R.random() * 40 - 20), at=(cos(a) * d, .014 + .028 * (1 - (d / .09) ** 2), sin(a) * d))
+@item
+def panfish(): FLOOR[0] = .0055; fry = lambda p, n, c: mixc(mixc(hexc('#d18f34'), hexc('#6b3710'), .8 * (nz(p, 42) + .35)), hexc('#3c1b08'), .85 if abs((p[0] * .9 + p[2] * .45 + .5) % .034 - .017) < .0022 and n[1] > .4 and abs(p[0]) < .08 else 0); fish_body(-.008, .022, 0, .19, fry, .4, 1.05)
 
 # ------------------------------------------------------------------ finishing
 def clear():

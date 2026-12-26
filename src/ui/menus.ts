@@ -12,12 +12,13 @@ import { usual } from '../net/net';
 import { ACC_NAMES, HAIR_COLORS, HAIR_NAMES, OUTFITS, SKINS, accessorize, dress, owns } from '../render/characters';
 import { machine } from './arcade';
 import { remote } from './remote';
+import { larder } from './larder';
 import { LEGEND, freeSpot, markSvg, spread } from './marks';
 import { MapArt, arrow, blip } from './minimap';
 
 const h = (html: string) => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstElementChild as HTMLElement; };
 interface Result { ok: boolean; name: string; kind: string; why: string; pay: number; note: string; bonus: string; next: string; retry: () => void }
-const KEYS: [string, string][] = [['Move or drive', 'W A S D'], ['Look', 'Mouse'], ['Sprint', 'Hold Shift'], ['Walk, or jog again', 'R or Z'], ['Jump or handbrake', 'Space'], ['Crouch', 'C'], ['Enter or leave vehicle', 'F'], ['Interact', 'E'], ['Fire or attack', 'Left mouse'], ['Aim, or launch up close', 'Right mouse'], ['Reload, or dodge up close', 'R'], ['Change weapon', 'Wheel or 1 to 7'], ['Basketball: pick up or steal', 'E'], ['Basketball: shoot or dunk', 'Hold left mouse, let go at the top'], ['Basketball: pass', 'Right mouse'], ['Horn or siren', 'H'], ['Headlights', 'L'], ['Radio', 'N'], ['Change view, also first person', 'V'], ['Work or finish a shift', 'T'], ['Phone', 'B'], ['Players in the city', 'O'], ['Chat with players', 'Enter'], ['Watch TV from a sofa', 'T'], ['Accept or refuse a request', 'Y or X'], ['Map', 'M'], ['Menu', 'Esc or P']];
+const KEYS: [string, string][] = [['Move or drive', 'W A S D'], ['Look', 'Mouse'], ['Sprint', 'Hold Shift'], ['Walk, or jog again', 'R or Z'], ['Jump or handbrake', 'Space'], ['Crouch', 'C'], ['Enter or leave vehicle', 'F'], ['Interact', 'E'], ['Fire or attack', 'Left mouse'], ['Aim, or launch up close', 'Right mouse'], ['Reload, or dodge up close', 'R'], ['Change weapon', 'Wheel or 1 to 7'], ['Basketball: pick up or steal', 'E'], ['Basketball: shoot or dunk', 'Hold left mouse, let go at the top'], ['Basketball: pass', 'Right mouse'], ['Horn or siren', 'H'], ['Headlights', 'L'], ['Radio', 'N'], ['Change view, also first person', 'V'], ['Work or finish a shift', 'T'], ['Phone', 'B'], ['Players in the city', 'O'], ['Chat with players', 'Enter'], ['Watch TV from a sofa', 'T'], ['Cook: stir in time', 'E'], ['Eat the plate you carry', 'T'], ['Accept or refuse a request', 'Y or X'], ['Map', 'M'], ['Menu', 'Esc or P']];
 
 export class Menus {
   private root = document.getElementById('ui')!; private back: (() => void) | null = null; open = ''; /** Draws the open panel again after the money changed. */ redraw: (() => void) | null = null; private padT = 0;
@@ -30,6 +31,8 @@ export class Menus {
   machine(id: GameId, again = false) { this.g.hold(); const m = machine(this.g, id, (q) => this.machine(q, true)); m.el.classList.toggle('again', again); this.show('machine', m.el, m.close); this.redraw = m.redraw; }
   /** Watch the television in this room, with the remote below the picture. */
   tv() { const g = this.g; g.hold(); const r = remote(g, () => this.close()); this.show('tv', r.el, () => this.close()); g.tv.draw = r.draw; }
+  /** Look into the fridge, with a list of what is in it. */
+  fridge(home: string) { const g = this.g; g.hold(); const r = larder(g, home, () => this.close()); this.show('fridge', r.el, () => this.close()); g.kitchen.draw = r.draw; }
   close() { this.redraw = null; this.root.replaceChildren(); this.open = ''; this.back = null; this.g.resume(); }
   private nav(items: [string, () => void, boolean?][]) { const n = h('<div class="nav"></div>'); items.forEach(([t, f, off], i) => { const b = h(`<button${off ? ' disabled' : ''}${i === 0 || (i === 1 && items[0][2]) ? ' data-focus' : ''}></button>`); b.textContent = t; b.onclick = () => { this.g.audio.start(); this.g.audio.ui('ok'); f(); }; n.append(b); }); return n; }
   title() {

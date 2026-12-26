@@ -1,5 +1,6 @@
 // Everything a client says about itself is rebuilt field by field, so nothing unexpected is stored or passed on.
 import fs from 'node:fs';
+import { stock } from './pantry.mjs';
 
 export const LIFE = JSON.parse(fs.readFileSync(new URL('../src/game/life.json', import.meta.url), 'utf8'));
 export const HOMES = new Map(LIFE.homes.map((h) => [h.id, h])), SHOPS = new Map(LIFE.biz.map((b) => [b.id, b])), BIZ = new Set(Object.keys(LIFE.work).filter((b) => b !== 'freight'));
@@ -13,7 +14,7 @@ const near = (v) => LIFE.shares.reduce((a, b) => (Math.abs(b - v) < Math.abs(a -
 const words = (l, max) => [...new Set((Array.isArray(l) ? l : []).map((w) => word(w)).filter(Boolean))].slice(0, max);
 
 export const cleanLook = (l) => ({ gender: l?.gender === 1 ? 1 : 0, skin: HEX.test(l?.skin) ? l.skin : '#a9744f', hair: int(l?.hair, 0, 6, 1), hairColor: HEX.test(l?.hairColor) ? l.hairColor : '#1b1512', outfit: word(l?.outfit) || 'fatigue', accessory: int(l?.accessory, 0, 31) });
-export const cleanHomes = (o) => { const r = {}; for (const [id, h] of entries(o)) if (HOMES.has(id)) r[id] = { wall: int(h?.wall, 0, 11), accent: int(h?.accent, 0, 11), open: ['all', 'ask', 'none'].includes(h?.open) ? h.open : 'ask' }; return r; };
+export const cleanHomes = (o) => { const r = {}; for (const [id, h] of entries(o)) if (HOMES.has(id)) { const fridge = stock(h?.fridge); r[id] = { wall: int(h?.wall, 0, 11), accent: int(h?.accent, 0, 11), open: ['all', 'ask', 'none'].includes(h?.open) ? h.open : 'ask', ...(Object.keys(fridge).length ? { fridge } : {}) }; } return r; };
 export const cleanBiz = (o) => { const r = {}; for (const [id, b] of entries(o)) if (BIZ.has(id)) r[id] = { level: int(b?.level, 1, 3, 1), hiring: b?.hiring === true, share: near(num(b?.share, 0, 1, 0.5)) }; return r; };
 export function cleanState(s) {
   if (!Array.isArray(s) || s.length < 13) return null; const v = s[13];
@@ -29,7 +30,7 @@ export function cleanSave(s) {
   for (const [k, v] of entries(s.best, 12)) if (word(k)) best[word(k)] = num(v, 0, 1e5); for (const [k, v] of entries(s.stats, 24)) if (word(k)) stats[word(k)] = num(v, 0, 1e12);
   for (const [k, v] of entries(s.hiring)) if (BIZ.has(k)) hiring[k] = { on: v?.on === true, share: near(num(v?.share, 0, 1, 0.6)) };
   return {
-    started: true, health: num(s.health, 1, 100, 100), armor: num(s.armor, 0, 100), weapons, weapon: own(weapons, s.weapon) ? s.weapon : 'fists', look: cleanLook(s.look), outfits: words(s.outfits, 40), hiring, homes: cleanHomes(s.homes),
+    started: true, health: num(s.health, 1, 100, 100), armor: num(s.armor, 0, 100), weapons, weapon: own(weapons, s.weapon) ? s.weapon : 'fists', look: cleanLook(s.look), outfits: words(s.outfits, 40), hiring, homes: cleanHomes(s.homes), bag: stock(s.bag),
     fit: { power: num(f.power, 0, 100), stamina: num(f.stamina, 0, 100), grit: num(f.grit, 0, 100), focus: num(f.focus, 0, 100), sits: int(f.sits, 0, 99), sitDay: int(f.sitDay, 0, 1e6), walked: num(f.walked, 0, 1e9), walkDay: int(f.walkDay, 0, 1e6), sets: int(f.sets, 0, 99), day: int(f.day, 0, 1e6), member: f.member === true, pass: int(f.pass, 0, 1e6) },
     ledger: (Array.isArray(s.ledger) ? s.ledger : []).slice(0, 40).map((l) => ({ what: text(l?.what, 40), n: int(l?.n, -1e9, 1e9), day: int(l?.day, 0, 1e6), hour: num(l?.hour, 0, 24) })),
     garage: (Array.isArray(s.garage) ? s.garage : []).slice(0, 8).map((c) => ({ model: word(c?.model) || 'marlowe', color: HEX.test(c?.color) ? c.color : '#888888', engine: int(c?.engine, 0, 3), brakes: int(c?.brakes, 0, 3), armor: int(c?.armor, 0, 3) })), garageSlots: int(s.garageSlots, 2, 8, 2),
