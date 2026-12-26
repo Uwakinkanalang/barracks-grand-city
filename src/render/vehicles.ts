@@ -2,6 +2,7 @@ import { unsqueeze } from './squeeze';
 import * as THREE from 'three';
 import { clamp01 } from '../core/math';
 import { patch } from './shared';
+import type { Sight } from './sight';
 import { VEHICLES, type VehicleSpec } from './vehicleSpecs';
 export * from './vehicleSpecs';
 
@@ -56,12 +57,14 @@ export class VehicleRenderer {
   }
   private each(f: (p: Pool[]) => void) { for (const p of this.pools.values()) f(p); for (const w of this.wheels) f(w); for (const m of this.moving.values()) { f(m.doors); if (m.helm) f([m.helm]); if (m.needle) f([m.needle]); } }
   /** Detail follows size on screen, so zooming in sharpens a car too. */
-  begin(cam?: THREE.PerspectiveCamera) { this.each((p) => { for (const l of p) l.n = l.shade = 0; }); if (cam) { this.eye.copy(cam.position); this.zoom = Math.tan((cam.fov * Math.PI) / 360) / 0.55; } }
+  begin(cam?: THREE.PerspectiveCamera, sight: Sight | null = null) { this.sight = sight; this.each((p) => { for (const l of p) l.n = l.shade = 0; }); if (cam) { this.eye.copy(cam.position); this.zoom = Math.tan((cam.fov * Math.PI) / 360) / 0.55; } }
   /** Open doors only exist in the close-up sculpt, so a car keeps it from further away while someone gets in or out. */
   private level(v: VehicleView) { const far = tmp.setFromMatrixPosition(v.matrix).distanceTo(this.eye) * this.zoom; return far < (v.doors[0] > 0.001 || v.doors[1] > 0.001 ? 44 : 14) ? 0 : far < 46 ? 1 : 2; }
   /** True when a car is drawn with see-through glass, so whoever is inside should be drawn too. */
   close(v: VehicleView) { return !this.level(v); }
+  private sight: Sight | null = null; /** How far shadows are drawn. */ shadowR = 60;
   add(v: VehicleView) {
+    if (this.sight) { const e = v.matrix.elements; if (!this.sight.sees(e[12], e[13] - 0.3, e[14], v.spec.len * 0.56, v.spec.ht + 1)) { if (Math.hypot(e[12] - this.eye.x, e[14] - this.eye.z) < this.shadowR) { this.late.push([this.pools.get(v.spec.id)![1], v.matrix]); for (const m of v.wheels) this.late.push([this.wheels[RIMS[v.spec.id] ?? 0][1], m]); } return; } }
     const lod = this.level(v), P = this.pools.get(v.spec.id)!, b = 1 - clamp01(v.burnt) * 0.92, R = this.wheels[RIMS[v.spec.id] ?? 0];
     for (const l of lod ? [lod] : [0, 1]) { const p = P[l], i = p.n + p.shade; if (i >= this.max) return; }
     const put = (p: Pool, i: number, m: THREE.Matrix4) => { p.mesh.setMatrixAt(i, m); p.paint.setXYZ(i, v.paint.r * b, v.paint.g * b, v.paint.b * b); p.state.setXYZW(i, v.head || (v.on ? 0.004 : 0), v.brake, v.siren, Math.max(v.damage, v.burnt)); };

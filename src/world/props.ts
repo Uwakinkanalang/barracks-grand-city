@@ -5,6 +5,7 @@ import { MeshBuilder, U, patch } from '../render/shared';
 import { leafTexture } from '../render/textures';
 import { Rng } from '../core/math';
 import type { Nav } from './nav';
+import type { Sight } from '../render/sight';
 
 type Kind = PropType | 'signal';
 const RANGE: Partial<Record<Kind, number>> = { palm: 330, tree: 300, lamp: 260, signal: 230, container: 330, tank: 400, watertower: 600, antenna: 900, hedge: 200, fence: 170, umbrella: 220 };
@@ -74,16 +75,16 @@ function geometry(kind: Kind, far = false): { solid?: MeshBuilder; leaf?: MeshBu
 
 /** Metres within which a prop uses its full-detail version. */
 const NEAR: Partial<Record<Kind, number>> = { tree: 38, palm: 38, signal: 34, lamp: 30, bin: 16, hydrant: 16, newsbox: 18 };
-interface Batch { kind: Kind; items: Prop[]; mats: Float32Array; cols: Float32Array | null; meshes: THREE.InstancedMesh[]; far: THREE.InstancedMesh[]; dirty: boolean; live: Int32Array }
+interface Batch { kind: Kind; items: Prop[]; mats: Float32Array; cols: Float32Array | null; meshes: THREE.InstancedMesh[]; far: THREE.InstancedMesh[]; /** Drawn only into the shadows, so a tree beside or behind the camera still shades the street. */ shade: THREE.InstancedMesh[]; /** How wide and how tall one is. */ r: number; h: number; dirty: boolean; live: Int32Array }
 interface Flying { b: Batch; i: number; p: THREE.Vector3; v: THREE.Vector3; r: THREE.Euler; w: THREE.Vector3; t: number }
 
-/** Instanced props. Only instances near the camera are uploaded, one draw call per kind. */
+/** Instanced props. Only what the camera can see is uploaded, one draw call per kind. */
 export class Props {
   readonly group = new THREE.Group();
   readonly batches = new Map<Kind, Batch>();
   readonly signals: { x: number; y: number; z: number; node: number; alongZ: boolean; dx: number; dz: number }[] = [];
   private flying: Flying[] = [];
-  private last = new THREE.Vector3(1e9, 0, 0);
+  private stale = true; private castR = 100;
   private grid = new Map<number, { b: Batch; i: number }[]>();
   onBreak: (kind: string, x: number, y: number, z: number) => void = () => {};
   constructor(city: CityData, private rangeScale = 1) {
@@ -107,27 +108,32 @@ float sw=sin(uTimeV*1.3+instanceMatrix[3].x*.4+position.y*.6)*.02*max(0.0,positi
     for (const [kind, items] of by) {
       const mats = new Float32Array(items.length * 16), tint = items.some((p) => p.c), cols = tint ? new Float32Array(items.length * 3) : null;
       items.forEach((p, i) => { M.compose(new THREE.Vector3(p.x, p.y, p.z), Q.setFromAxisAngle(up, p.rot), new THREE.Vector3(p.s, p.s, p.len ?? p.s)); M.toArray(mats, i * 16); if (cols) { C.set(p.c || '#fff'); C.toArray(cols, i * 3); } });
-      const batch: Batch = { kind, items, mats, cols, meshes: [], far: [], dirty: true, live: new Int32Array(items.length) };
+      const batch: Batch = { kind, items, mats, cols, meshes: [], far: [], shade: [], r: 0.5, h: 1, dirty: true, live: new Int32Array(items.length) };
       for (const far of [false, true]) { const art = sculpted(kind, far ? 1 : 0), thin = !!art || kind === 'tree' || kind === 'palm'; if (far && !thin) break; const g = geometry(kind, far); for (const [mb, mat] of [[art || g.solid?.geometry(), solidMat], [art ? undefined : g.leaf?.geometry(), leafMat]] as const) if (mb) {
-        const im = new THREE.InstancedMesh(mb, mat, items.length); im.frustumCulled = false; im.castShadow = kind !== 'cone'; im.receiveShadow = true; im.count = 0;
+        const im = new THREE.InstancedMesh(mb, mat, items.length); im.frustumCulled = false; im.receiveShadow = true; im.count = 0; if (!far) { mb.computeBoundingBox(); const q = mb.boundingBox!; batch.r = Math.max(batch.r, Math.hypot(Math.max(-q.min.x, q.max.x), Math.max(-q.min.z, q.max.z))); batch.h = Math.max(batch.h, q.max.y); }
         if (cols) im.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(items.length * 3), 3);
         (far ? batch.far : batch.meshes).push(im); this.group.add(im);
       } }
+      if (kind !== 'cone') for (const m of batch.far.length ? batch.far : batch.meshes) { const s = new THREE.InstancedMesh(m.geometry, m.material, items.length); s.frustumCulled = false; s.castShadow = true; s.count = 0; s.name = 'shade-' + kind; s.onBeforeShadow = () => { s.count = s.userData.n; }; s.onAfterShadow = () => { s.count = 0; }; batch.shade.push(s); this.group.add(s); }
       this.batches.set(kind, batch);
       if (BREAKABLE.has(kind)) items.forEach((p, i) => { const k = Math.floor(p.x / 10) * 8192 + Math.floor(p.z / 10), a = this.grid.get(k); if (a) a.push({ b: batch, i }); else this.grid.set(k, [{ b: batch, i }]); });
     }
   }
-  setRange(s: number) { this.rangeScale = s; this.last.set(1e9, 0, 0); }
-  private refresh(b: Batch, cam: THREE.Vector3) {
-    const r = (RANGE[b.kind] ?? 130) * this.rangeScale, r2 = r * r, near = NEAR[b.kind] ?? 26, n2 = b.far.length ? near * near : Infinity; let n = 0, f = 0;
+  /** `shadow` is how far shadows are drawn. */
+  setRange(s: number, shadow = 60) { this.rangeScale = s; this.castR = shadow * 1.7; this.stale = true; }
+  private refresh(b: Batch, cam: THREE.Vector3, sight: Sight, vx: number, vz: number) {
+    const r = (RANGE[b.kind] ?? 130) * this.rangeScale, r2 = r * r, near = NEAR[b.kind] ?? 26, n2 = b.far.length ? near * near : Infinity, c2 = this.castR * this.castR, cast = b.shade.length > 0 && this.castR > 0; let n = 0, f = 0, c = 0;
     for (let i = 0; i < b.items.length; i++) {
       const dx = b.mats[i * 16 + 12] - cam.x, dz = b.mats[i * 16 + 14] - cam.z, d2 = dx * dx + dz * dz; if (d2 > r2) continue;
-      const close = d2 < n2, at = close ? n++ : f++;
+      const p = b.items[i], y = b.mats[i * 16 + 13]; if (cast && d2 < c2 && (d2 < 2000 || dx * vx + dz * vz > -12)) { for (const m of b.shade) (m.instanceMatrix.array as Float32Array).set(b.mats.subarray(i * 16, i * 16 + 16), c * 16); c++; }
+      if (!sight.sees(cam.x + dx, y, cam.z + dz, Math.max(b.r * p.s, (p.len ?? 0) / 2), b.h * p.s)) continue; const close = d2 < n2, at = close ? n++ : f++;
       for (const m of close ? b.meshes : b.far) { (m.instanceMatrix.array as Float32Array).set(b.mats.subarray(i * 16, i * 16 + 16), at * 16); if (b.cols) (m.instanceColor!.array as Float32Array).set(b.cols.subarray(i * 3, i * 3 + 3), at * 3); }
     }
     for (const [list, count] of [[b.meshes, n], [b.far, f]] as const) for (const m of list) { m.count = count; m.visible = count > 0; m.instanceMatrix.clearUpdateRanges(); m.instanceMatrix.addUpdateRange(0, count * 16); m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
-    b.dirty = false;
+    for (const m of b.shade) { m.userData.n = c; m.visible = c > 0; m.instanceMatrix.clearUpdateRanges(); m.instanceMatrix.addUpdateRange(0, c * 16); m.instanceMatrix.needsUpdate = true; } b.dirty = false;
   }
+  /** Choose what to draw. `again` when the view has changed since the last time. */
+  cull(cam: THREE.PerspectiveCamera, sight: Sight, again: boolean) { const e = cam.matrixWorld.elements, h = Math.hypot(e[8], e[10]) || 1; for (const b of this.batches.values()) if (again || this.stale || b.dirty) this.refresh(b, cam.position, sight, -e[8] / h, -e[10] / h); this.stale = false; }
   /** Knock over street furniture touched by a moving vehicle. */
   smash(x: number, z: number, r: number, vx: number, vz: number) {
     for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const o of this.grid.get((Math.floor(x / 10) + i) * 8192 + Math.floor(z / 10) + j) || []) {
@@ -151,7 +157,5 @@ float sw=sin(uTimeV*1.3+instanceMatrix[3].x*.4+position.y*.6)*.02*max(0.0,positi
       } else continue;
       M.toArray(f.b.mats, f.i * 16); f.b.dirty = true;
     }
-    const moved = this.last.distanceToSquared(cam) > 144; if (moved) this.last.copy(cam);
-    for (const b of this.batches.values()) if (moved || b.dirty) this.refresh(b, cam);
   }
 }

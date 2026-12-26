@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { patch } from '../render/shared';
+import type { Sight } from '../render/sight';
 import type { CityData } from './citymap';
 import { MODULES, assemble, type Placed } from './modules';
 
@@ -8,7 +9,7 @@ interface Kind { mesh: THREE.InstancedMesh; tint: THREE.InstancedBufferAttribute
 const CELL = 24, key = (x: number, z: number) => Math.floor(x / CELL) * 4096 + Math.floor(z / CELL);
 /** Draws the parts of the buildings around the camera. Each kind of part is one draw call, however many buildings use it. */
 export class Modules {
-  readonly group = new THREE.Group(); readonly list: Placed[]; private kinds = new Map<string, Kind>(); private cells = new Map<number, Placed[]>(); private at = new THREE.Vector3(1e9, 0, 0); private range = 120;
+  readonly group = new THREE.Group(); readonly list: Placed[]; private kinds = new Map<string, Kind>(); private cells = new Map<number, Placed[]>(); private range = 120;
   constructor(city: CityData) {
     this.list = assemble(city); const most = new Map<string, number>(); for (const p of this.list) { most.set(p.kind, (most.get(p.kind) || 0) + 1); const k = key(p.x, p.z), a = this.cells.get(k); if (a) a.push(p); else this.cells.set(k, [p]); }
     const mat = patch(new THREE.MeshStandardMaterial({ vertexColors: true }), {
@@ -23,16 +24,16 @@ export class Modules {
     }
   }
   /** `s` is the detail setting for street furniture, which these follow. */
-  setRange(s: number) { this.range = 45 + 65 * s; this.at.set(1e9, 0, 0); }
-  /** Choose what to draw: parts within range, on walls that face the camera, and roughly in view. Redone only after a few steps or a turn. */
-  update(cam: THREE.Vector3, view: THREE.Vector3) {
-    const h = Math.hypot(view.x, view.z) || 1, vx = view.x / h, vz = view.z / h, up = Math.abs(view.y) > 0.75; if (Math.hypot(cam.x - this.at.x, cam.z - this.at.z) < 6 && vx * this.look.x + vz * this.look.z > 0.94 && up === this.steep) return; this.at.copy(cam); this.look.set(vx, 0, vz); this.steep = up; const R = this.range, far = R * 2.2, N = Math.ceil(far / CELL), cx = Math.floor(cam.x / CELL), cz = Math.floor(cam.z / CELL); for (const k of this.kinds.values()) k.n = k.close = 0; this.rest.length = 0;
+  setRange(s: number) { this.range = 45 + 65 * s; this.stale = true; }
+  /** Choose what to draw: parts within range, on walls that face the camera, and in sight. `again` when the view has changed since the last time. */
+  cull(cam: THREE.Vector3, sight: Sight, again: boolean) {
+    if (!again && !this.stale) return; this.stale = false; const R = this.range, far = R * 2.2, N = Math.ceil(far / CELL), cx = Math.floor(cam.x / CELL), cz = Math.floor(cam.z / CELL); for (const k of this.kinds.values()) k.n = k.close = 0; this.rest.length = 0;
     for (let i = -N; i <= N; i++) for (let j = -N; j <= N; j++) for (const p of this.cells.get((cx + i) * 4096 + cz + j) || []) {
-      const dx = p.x - cam.x, dz = p.z - cam.z, d = Math.hypot(dx, dz), lit = p.kind === 'tube' || p.kind === 'crown'; if (d > (lit ? far : R)) continue; if (d > 14 && !up && dx * vx + dz * vz < d * 0.28) continue; if (!p.roof && d > 9 && dx * Math.sin(p.rot) + dz * Math.cos(p.rot) > 7) continue; if (d < 34) { const k = this.put(p); if (k) k.close = k.n; } else this.rest.push(p); // near ones first: only those cast shadows
+      const dx = p.x - cam.x, dz = p.z - cam.z, d = Math.hypot(dx, dz), lit = p.kind === 'tube' || p.kind === 'crown'; if (d > (lit ? far : R)) continue; if (!p.roof && d > 9 && dx * Math.sin(p.rot) + dz * Math.cos(p.rot) > 7) continue; if (d < 34) { const k = this.put(p); if (k) k.close = k.n; } else { const m = MODULES[p.kind]; if (sight.sees(p.x, p.y + m.lo[1] * p.sy, p.z, Math.max(-m.lo[0], m.hi[0]) * p.sx + m.hi[2], (m.hi[1] - m.lo[1]) * p.sy)) this.rest.push(p); } // near ones first: only those cast shadows
     }
     for (const p of this.rest) this.put(p); for (const { mesh, tint, n } of this.kinds.values()) { mesh.count = n; mesh.visible = n > 0; if (!n) continue; mesh.instanceMatrix.clearUpdateRanges(); mesh.instanceMatrix.addUpdateRange(0, n * 16); mesh.instanceMatrix.needsUpdate = true; tint.clearUpdateRanges(); tint.addUpdateRange(0, n * 4); tint.needsUpdate = true; }
   }
   private put(p: Placed) { const k = this.kinds.get(p.kind)!, i = k.n; if (i >= k.tint.count) return null; k.n++; const c = Math.cos(p.rot), s = Math.sin(p.rot), m = k.mesh.instanceMatrix.array as Float32Array, o = i * 16, C = this.colour(p.tint), t = k.tint.array as Float32Array, q = i * 4; m[o] = c * p.sx; m[o + 1] = 0; m[o + 2] = -s * p.sx; m[o + 3] = 0; m[o + 4] = 0; m[o + 5] = p.sy; m[o + 6] = 0; m[o + 7] = 0; m[o + 8] = s; m[o + 9] = 0; m[o + 10] = c; m[o + 11] = 0; m[o + 12] = p.x; m[o + 13] = p.y; m[o + 14] = p.z; m[o + 15] = 1; t[q] = C.r; t[q + 1] = C.g; t[q + 2] = C.b; t[q + 3] = p.seed; return k; }
   private colours = new Map<string, THREE.Color>(); private colour(c: string) { let q = this.colours.get(c); if (!q) this.colours.set(c, (q = new THREE.Color(c))); return q; }
-  private look = new THREE.Vector3(); private steep = false; private rest: Placed[] = [];
+  private stale = true; private rest: Placed[] = [];
 }

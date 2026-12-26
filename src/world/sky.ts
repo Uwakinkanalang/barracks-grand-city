@@ -45,7 +45,7 @@ c*=mix(.35,1.0,dim); c+=vec3(.6,.7,1.0)*flash; gl_FragColor=vec4(c,1.0);
 #include <tonemapping_fragment>
 #include <colorspace_fragment>
 }` });
-    this.dome = new THREE.Mesh(new THREE.SphereGeometry(10, 32, 20), mat); this.dome.frustumCulled = false; this.dome.renderOrder = -10;
+    this.dome = new THREE.Mesh(new THREE.SphereGeometry(10, 32, 20), mat); this.dome.frustumCulled = false; this.dome.renderOrder = 3; // last of the solid things, so only the sky that shows is worked out
     this.sun.castShadow = true; this.sun.shadow.bias = -0.0004; this.sun.shadow.normalBias = 0.06; this.setShadow(2048, 85);
     scene.fog = this.fog;
     // Reflections: a tiny copy of the sky with a ring of dark blocks standing in for the skyline.

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { BRIDGE, CITY_X, CITY_Z, F, ISLAND, bridgeY, groundHeight, type CityData } from './citymap';
+import { BRIDGE, CITY_X, CITY_Z, F, ISLAND, bridgeY, groundHeight, type Building, type CityData } from './citymap';
 import { LM, MeshBuilder, U, patch } from '../render/shared';
 import { bounceTexture } from './bounce';
 import { facadeArray, glowArray, groundTextures, makeCanvas, noiseTexture, type GroundTex } from '../render/textures';
@@ -13,9 +13,9 @@ export interface CityMeshes { group: THREE.Group; trimeshes: TriMesh[]; noise: T
 const FLOOR = 3.4;
 
 export function buildingChunks(city: CityData, mat: THREE.Material): THREE.Mesh[] {
-  const chunks = new Map<number, MeshBuilder>(), rng = new Rng(99);
+  const chunks = new Map<number, MeshBuilder>(), parts = new Map<number, Building[]>(), rng = new Rng(99);
   for (const b of city.buildings) {
-    const key = b.block < 0 ? 2000 : b.block; let m = chunks.get(key); if (!m) chunks.set(key, (m = new MeshBuilder(true)));
+    const key = b.block < 0 ? 2000 : b.block; let m = chunks.get(key); if (!m) { chunks.set(key, (m = new MeshBuilder(true))); parts.set(key, []); } parts.get(key)!.push(b);
     const bays = (w: number) => Math.max(1, Math.round(w / FLOOR)), split = b.ground !== b.layer && b.h > 5.4 && b.y < 2;
     const gh = split ? 4.2 : 0, flat = b.roof !== 'gable', shopOnly = !split && (b.ground === F.shop || b.ground === F.garage) && b.ground !== b.layer;
     if (split) {
@@ -57,7 +57,7 @@ export function buildingChunks(city: CityData, mat: THREE.Material): THREE.Mesh[
   }
   // The dark case behind a shop's name, from the wall out to just behind the letters.
   for (const s of city.signs) if (s.style === 'neon') { if (s.blade) { const o = city.buildings.reduce((p, q) => (Math.hypot(q.x - s.x, q.z - s.z) < Math.hypot(p.x - s.x, p.z - s.z) ? q : p)); chunks.get(o.block < 0 ? 2000 : o.block)!.box(s.x, s.y - s.h / 2 - 0.03, s.z, 0.07, s.h + 0.06, s.w + 0.06, '#1a1b1e', { layer: F.plain, bottom: true }); continue; } const b = city.buildings.find((q) => { const gap = Math.abs(s.z - q.z) - q.d / 2; return Math.abs(s.x - q.x) < q.w / 2 && gap > 0.05 && gap < 0.7 && s.y > q.y && s.y < q.y + q.h; }); if (!b) continue; const e = Math.sign(s.z - b.z), wall = b.z + (e * b.d) / 2, deep = Math.abs(s.z - wall) - 0.02; chunks.get(b.block < 0 ? 2000 : b.block)!.box(s.x, s.y - s.h / 2 - 0.05, wall + (e * deep) / 2, s.w + 0.1, s.h + 0.1, deep, '#1a1b1e', { layer: F.plain, bottom: true }); }
-  return [...chunks.values()].map((m) => { const g = new THREE.Mesh(m.geometry(), mat); g.castShadow = g.receiveShadow = true; g.name = 'buildings'; return g; });
+  return [...chunks].map(([k, m]) => { const g = new THREE.Mesh(m.geometry(), mat); g.userData.parts = parts.get(k); g.castShadow = g.receiveShadow = true; g.name = 'buildings'; return g; });
 }
 
 function markings(city: CityData): MeshBuilder {
@@ -126,10 +126,10 @@ export function buildCity(city: CityData, anisotropy: number): CityMeshes {
       fragColor: `vec3 nz=vec3(texture2D(uNoise,vWPos.xz*.011).r,texture2D(uNoise,vWPos.xz*.047+.3).r,0.); diffuseColor.rgb*=.72+.36*nz.x+.2*nz.y; { float gd=length(vViewPosition),dk=smoothstep(26.,4.,gd); if(dk>0.){ float d1=dot(texture2D(map,vMapUv*${(scale[k] / 1.7).toFixed(2)}).rgb,vec3(.333)); diffuseColor.rgb*=mix(1.,clamp(d1/${lum[k]},.55,1.6),dk*.8); } } diffuseColor.rgb*=texture2D(uShade,(vWPos.xz-vec2(${LM.x}.,${LM.z}.))/${LM.size}.+.5).r; puddle=${hard ? 'uWet*smoothstep(.5,.66,nz.y*.65+nz.x*.42)' : '0.0'}; diffuseColor.rgb*=1.0-${hard ? '.45' : '.25'}*uWet-.15*puddle;`,
       fragRough: hard ? 'roughnessFactor=mix(mix(roughnessFactor,.42,uWet),.04,puddle);' : '',
     });
-    const mesh = new THREE.Mesh(G[k].geometry(), mat); mesh.receiveShadow = true; mesh.name = 'ground-' + k; group.add(mesh);
+    const mesh = new THREE.Mesh(G[k].geometry(), mat); mesh.receiveShadow = true; mesh.renderOrder = 2; mesh.name = 'ground-' + k; group.add(mesh);
   }
   const mk = new THREE.Mesh(markings(city).geometry(), patch(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }), { key: 'mark', fragColor: 'diffuseColor.rgb*=.8;', fragRough: 'roughnessFactor=mix(roughnessFactor,.3,uWet);' }));
-  mk.receiveShadow = true; group.add(mk);
+  mk.receiveShadow = true; mk.renderOrder = 1; group.add(mk);
   const wm = new THREE.Mesh(wear(city).geometry(), patch(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, transparent: true, opacity: 0.62, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), { key: 'wear', fragRough: 'roughnessFactor=mix(roughnessFactor,.35,uWet);' })); wm.receiveShadow = true; wm.renderOrder = -1; group.add(wm);
 
   const solid = new MeshBuilder();
