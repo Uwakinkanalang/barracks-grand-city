@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { ACTS, BIKE, onDoor, onWheel, packAct, settle, spot, timing, unpackAct, type Act, type Perch } from '../src/render/boarding';
 import { trace, turnY, type Vec } from '../src/render/limbs';
-import { VEHICLES, doorTurn, helmTurn, needleTurn, rigOf, seatOf } from '../src/render/vehicles';
+import { VEHICLES, astride, doorTurn, helmTurn, needleTurn, rigOf, seatOf } from '../src/render/vehicles';
 import { around } from '../src/game/seating';
 import * as THREE from 'three';
 // @ts-ignore: plain JavaScript, shared with the server
@@ -10,7 +10,7 @@ import { Rig } from '../src/render/characters';
 import { setupCars } from './cars';
 
 beforeAll(setupCars);
-const CARS = VEHICLES.filter((v) => v.kind !== 'moto').map((v) => v.id);
+const CARS = VEHICLES.filter((v) => !astride(v)).map((v) => v.id);
 const perch = (id: string, act: Act | null, more: Partial<Perch> = {}): Perch => { const car = rigOf(id), s = seatOf(id); return { car, seat: car ? [s![0], s![1], s![2]] : [...BIKE.seat], act, t: 0, side: 1, steer: 0, gas: 0, brake: 0, rest: 1, floor: () => 0, size: 1, fit: s ? Math.min(1, (s[3] - s[1]) / 0.86) : 1, off: { x: 0, z: 0, yaw: 0 }, ...more }; };
 interface Moment { t: number; door: number; hips: Vec; feet: Vec[]; hands: Vec[]; crown: Vec; yaw: number }
 /** Play an act from start to end and note where everything is, in the car's own frame. */

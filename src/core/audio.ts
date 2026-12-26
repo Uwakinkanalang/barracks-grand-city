@@ -1,4 +1,5 @@
 import { ArcadeSound } from './arcade-sound';
+import { chirp, HORNS, type Call, type Voice } from './locals';
 import { clamp, clamp01 } from './math';
 import { settings } from './store';
 
@@ -25,15 +26,20 @@ export class GameAudio {
     const c = (this.ctx = new AC()), comp = c.createDynamicsCompressor(); comp.threshold.value = -16; comp.ratio.value = 5; this.master = c.createGain(); this.sfx = c.createGain(); this.music = c.createGain(); this.sfx.connect(this.master); this.music.connect(this.master); this.master.connect(comp); comp.connect(c.destination);
     this.noise = c.createBuffer(1, c.sampleRate * 2, c.sampleRate); const d = this.noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     const loopN = (id: string, type: BiquadFilterType, f: number, q = 0.7) => { const s = c.createBufferSource(), fl = c.createBiquadFilter(), g = c.createGain(); s.buffer = this.noise; s.loop = true; fl.type = type; fl.frequency.value = f; fl.Q.value = q; g.gain.value = 0; s.connect(fl).connect(g).connect(this.sfx); s.start(); this.loops[id] = { g, f: fl }; };
-    loopN('rain', 'highpass', 2200); loopN('city', 'lowpass', 260); loopN('wind', 'bandpass', 700, 0.5); loopN('skid', 'bandpass', 1500, 3.5); loopN('sea', 'lowpass', 520); loopN('rotor', 'lowpass', 180, 2); loopN('fry', 'bandpass', 5200, 0.6);
+    loopN('rain', 'highpass', 2200); loopN('city', 'lowpass', 260); loopN('wind', 'bandpass', 700, 0.5); loopN('skid', 'bandpass', 1500, 3.5); loopN('sea', 'lowpass', 520); loopN('rotor', 'lowpass', 180, 2); loopN('fry', 'bandpass', 5200, 0.6); loopN('train', 'lowpass', 210, 1.2);
     const osc = (id: string, types: OscillatorType[], f: number) => { const fl = c.createBiquadFilter(), g = c.createGain(); fl.type = 'lowpass'; fl.frequency.value = f; g.gain.value = 0; fl.connect(g).connect(this.sfx); const o = types.map((t) => { const x = c.createOscillator(); x.type = t; x.connect(fl); x.start(); return x; }); this.loops[id] = { g, f: fl, o }; };
-    osc('engine', ['sawtooth', 'square', 'sawtooth'], 700); osc('siren', ['square', 'triangle'], 1900); osc('horn', ['sawtooth', 'sawtooth'], 1500); this.volumes();
+    osc('engine', ['sawtooth', 'square', 'sawtooth'], 700); osc('siren', ['square', 'triangle'], 1900); osc('horn', ['sawtooth', 'sawtooth'], 1500); osc('pass', ['sawtooth', 'square', 'sawtooth'], 420); this.volumes();
   }
   volumes() { if (!this.ctx) return; const s = settings.getState(), t = this.ctx.currentTime; this.master.gain.setTargetAtTime(s.master, t, 0.05); this.sfx.gain.setTargetAtTime(s.sfx, t, 0.05); this.music.gain.setTargetAtTime(s.music * 0.5, t, 0.05); }
   private lv(id: string, v: number, k = 0.08) { this.loops[id].g.gain.setTargetAtTime(v, this.ctx!.currentTime, k); }
-  loopsUpdate(o: { engine: number; rpm: number; load: number; moto: boolean; skid: number; siren: number; horn: boolean; rain: number; speed: number; sea: number; city: number; rotor: number; muffled: boolean }) {
-    if (!this.ctx) return; const t = this.ctx.currentTime, e = this.loops.engine, f = (o.moto ? 62 : 34) + o.rpm * (o.moto ? 210 : 118); e.o!.forEach((x, i) => x.frequency.setTargetAtTime(f * [1, 0.5, 1.012][i], t, 0.04)); e.f!.frequency.setTargetAtTime(260 + o.rpm * 1500 + o.load * 900, t, 0.06); this.lv('engine', o.engine * (0.045 + 0.06 * o.load + 0.03 * o.rpm));
-    this.lv('skid', clamp01(o.skid) * 0.16, 0.04); const w = Math.floor(t * 0.32) % 2, sf = w ? 620 + 260 * Math.sin(t * 22) : 640 + 330 * Math.sin(t * 2.4); this.loops.siren.o!.forEach((x, i) => x.frequency.setTargetAtTime(sf * (i ? 1.5 : 1), t, 0.02)); this.lv('siren', o.siren * 0.05, 0.15); this.loops.horn.o!.forEach((x, i) => (x.frequency.value = i ? 494 : 392)); this.lv('horn', o.horn ? 0.09 : 0, 0.015);
+  /** How fast an engine turns over, in hertz: a diesel rumbles low, a tricycle putters. */
+  private revs(v: Voice, rpm: number) { return v === 'diesel' ? 23 + rpm * 62 : v === 'putt' ? 74 + rpm * 150 : v === 'moto' ? 62 + rpm * 210 : 34 + rpm * 118; }
+  private held = 0; private rail = 0;
+  loopsUpdate(o: { dt: number; engine: number; rpm: number; load: number; voice: Voice; /** The closest jeepney, tricycle or motorbike going by. */ pass: { voice: Voice; x: number; z: number; speed: number } | null; /** The closest train. */ train: { x: number; y: number; z: number; v: number; d: number } | null; skid: number; siren: number; horn: boolean; rain: number; speed: number; sea: number; city: number; rotor: number; muffled: boolean }) {
+    if (!this.ctx) return; const t = this.ctx.currentTime, e = this.loops.engine, f = this.revs(o.voice, o.rpm), low = o.voice === 'diesel' ? 0.55 : 1; e.o!.forEach((x, i) => x.frequency.setTargetAtTime(f * [1, 0.5, 1.012][i], t, 0.04)); e.f!.frequency.setTargetAtTime((260 + o.rpm * 1500 + o.load * 900) * low, t, 0.06); this.lv('engine', (o.engine * (0.045 + 0.06 * o.load + 0.03 * o.rpm)) / (0.35 + 0.65 * low));
+    const P = o.pass, pv = P ? this.at(P.x, P.z, 7)[0] : 0; if (P) { const r = clamp01(0.12 + P.speed / 17), q = this.revs(P.voice, r); this.loops.pass.o!.forEach((x, i) => x.frequency.setTargetAtTime(q * [1, 0.5, 1.012][i], t, 0.08)); this.loops.pass.f!.frequency.setTargetAtTime((P.voice === 'diesel' ? 210 : 520) + r * 700, t, 0.1); } this.lv('pass', pv * (o.muffled ? 0.02 : 0.055), 0.15);
+    const T = o.train, tv = T && T.v > 0.5 ? clamp01(1 - T.d / 95) ** 1.6 * (o.muffled ? 0.3 : 1) : 0; this.lv('train', tv * 0.42, 0.3); if (T && tv > 0.02 && (this.rail -= T.v * o.dt) < 0) { this.rail = 13; const p = this.at(T.x, T.z)[1]; for (const w of [0, 0.13]) { this.burst(0.2 * tv, 0.07, 'bandpass', 420, 190, p, 1.6, w); this.tone(0.05 * tv, 0.09, 'triangle', 310, 240, p, w); } } // wheels over the joints
+    this.lv('skid', clamp01(o.skid) * 0.16, 0.04); const w = Math.floor(t * 0.32) % 2, sf = w ? 620 + 260 * Math.sin(t * 22) : 640 + 330 * Math.sin(t * 2.4); this.loops.siren.o!.forEach((x, i) => x.frequency.setTargetAtTime(sf * (i ? 1.5 : 1), t, 0.02)); this.lv('siren', o.siren * 0.05, 0.15); this.held = o.horn ? this.held || t : 0; const note = o.horn ? chirp(o.voice, t - this.held) : 0; if (note) this.loops.horn.o!.forEach((x, i) => (x.frequency.value = i ? note * 1.26 : note)); this.lv('horn', note ? 0.09 : 0, 0.015);
     const m = o.muffled ? 0.25 : 1; this.lv('rain', o.rain * 0.075 * m, 0.4); this.lv('city', o.city * 0.13 * m, 0.5); this.lv('wind', clamp01((o.speed - 9) / 45) * 0.1, 0.2); this.lv('sea', o.sea * 0.12, 0.5); this.lv('rotor', o.rotor * (0.3 + 0.3 * Math.sin(t * 70)), 0.02); this.radio();
   }
   silence() { if (this.ctx) for (const k in this.loops) this.lv(k, 0, 0.05); }
@@ -62,10 +68,17 @@ export class GameAudio {
   splash() { this.burst(0.3, 0.6, 'bandpass', 1300, 400); }
   reload() { this.burst(0.12, 0.05, 'highpass', 2600, 2200); this.burst(0.15, 0.06, 'highpass', 2000, 1700, 0, 1, 0.42); }
   dry() { this.burst(0.09, 0.03, 'highpass', 3200, 3000); }
-  honk(x: number, z: number) { if (!this.gate('honk', 700)) return; const [v, p] = this.at(x, z, 18), f = 340 + Math.random() * 120; this.tone(0.1 * v, 0.34, 'sawtooth', f, f, p); this.tone(0.1 * v, 0.34, 'sawtooth', f * 1.26, f * 1.26, p); }
+  honk(x: number, z: number, voice: Voice = 'car') { if (!this.gate('honk', 700)) return; const [v, p] = this.at(x, z, 18); if (voice === 'diesel' || voice === 'putt') { let s = 0; for (const [n, d] of HORNS[voice]) { if (n) for (const k of [1, 1.26]) this.tone(0.075 * v, d + 0.03, 'sawtooth', hz(n) * k, undefined, p, s); s += d; } return; } const f = 340 + Math.random() * 120; this.tone(0.1 * v, 0.34, 'sawtooth', f, f, p); this.tone(0.1 * v, 0.34, 'sawtooth', f * 1.26, f * 1.26, p); }
   yelp(x: number, z: number, high: boolean) { if (!this.gate('yelp', 160)) return; const [v, p] = this.at(x, z, 12), f = (high ? 560 : 300) * (0.9 + Math.random() * 0.25); this.tone(0.09 * v, 0.26, 'triangle', f, f * 1.5, p); this.tone(0.05 * v, 0.24, 'sawtooth', f * 1.02, f * 1.4, p); }
   /** The whole tune for a call, or just its opening notes for a message. */
   ring(i: number, long: boolean) { const r = RINGTONES[i] || RINGTONES[0], v = r.wave === 'square' ? 0.05 : r.wave === 'sawtooth' ? 0.11 : 0.15; for (const [n, at, d] of long ? r.notes : r.notes.slice(0, 3)) { this.tone(v, d + 0.12, r.wave, hz(n), undefined, 0, at); if (r.wave === 'triangle' || r.wave === 'sine') this.tone(v * 0.25, d, 'sine', hz(n + 12), undefined, 0, at); } }
+  /** Something calling out in the neighbourhood, `x` and `z` metres away from the listener. */
+  call(k: Call, dx: number, dz: number) {
+    const [v, p] = this.at(this.lx + dx, this.lz + dz, 16), r = 0.94 + Math.random() * 0.12;
+    if (k === 'rooster') { for (const [at, d, a, b] of [[0, 0.13, 560, 720], [0.17, 0.11, 700, 790], [0.31, 0.24, 740, 960], [0.57, 0.85, 980, 520]]) { this.tone(0.06 * v, d, 'sawtooth', a * r, b * r, p, at, undefined, undefined, 0.02); this.tone(0.075 * v, d, 'triangle', a * r * 1.005, b * r, p, at, undefined, undefined, 0.02); this.tone(0.022 * v, d, 'sine', a * r * 3, b * r * 3, p, at, undefined, undefined, 0.02); } }
+    else if (k === 'bell') { for (let i = 0; i < 6; i++) { const at = i * 0.24 + (i > 2 ? 0.25 : 0) + Math.random() * 0.02; for (const [f, q, d] of [[1975, 1, 0.5], [4210, 0.45, 0.24], [6120, 0.2, 0.12]]) this.tone(0.055 * v * q, d, 'sine', f * r, f * r * 0.998, p, at); } }
+    else for (let i = 0, n = 2 + Math.floor(Math.random() * 3); i < n; i++) { const at = i * (0.27 + Math.random() * 0.08); this.tone(0.1 * v, 0.13, 'sawtooth', 390 * r, 210 * r, p, at, undefined, undefined, 0.012); this.burst(0.13 * v, 0.1, 'bandpass', 950, 480, p, 1.4, at); }
+  }
   shutter() { this.burst(0.2, 0.035, 'highpass', 2600, 3400); this.burst(0.16, 0.05, 'bandpass', 1500, 900, 0, 1.2, 0.07); }
   /** Sheets and blankets being moved. */
   rustle(k = 1) { for (let i = 0; i < 3; i++) this.burst(0.07 * k * (1 - i * 0.2), 0.16 + i * 0.07, 'bandpass', 900 + Math.random() * 500, 1900 + Math.random() * 900, (Math.random() - 0.5) * 0.3, 0.7, i * 0.13); }

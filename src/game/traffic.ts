@@ -6,8 +6,10 @@ import type { Game } from './game';
 import { Npc } from './npc';
 import type { Vehicle } from './vehicle';
 
-const MIX = ['marlowe', 'marlowe', 'marlowe', 'pip', 'pip', 'ridgeback', 'ridgeback', 'haulmark', 'parcel', 'taxi', 'taxi', 'brawler', 'vanta', 'wasp'];
-const POOL: Record<Slot['pool'], string[]> = { street: ['marlowe', 'pip', 'ridgeback', 'marlowe', 'brawler', 'wasp', 'haulmark'], lot: ['marlowe', 'pip', 'ridgeback', 'haulmark', 'brawler', 'marlowe', 'vanta'], work: ['parcel', 'haulmark', 'parcel'], lux: ['vanta', 'brawler', 'vanta', 'ridgeback'] };
+export const MIX = ['jeepney', 'jeepney', 'jeepney', 'jeepney', 'jeepney', 'tricycle', 'tricycle', 'tricycle', 'marlowe', 'marlowe', 'marlowe', 'pip', 'pip', 'ridgeback', 'ridgeback', 'haulmark', 'parcel', 'taxi', 'taxi', 'brawler', 'vanta', 'wasp', 'wasp'];
+/** Tricycles keep off the big roads. */
+const WIDE = MIX.filter((m) => m !== 'tricycle');
+export const POOL: Record<Slot['pool'], string[]> = { street: ['marlowe', 'pip', 'tricycle', 'marlowe', 'jeepney', 'wasp', 'ridgeback', 'tricycle', 'haulmark', 'brawler'], lot: ['marlowe', 'pip', 'ridgeback', 'haulmark', 'brawler', 'marlowe', 'vanta'], work: ['parcel', 'haulmark', 'parcel'], lux: ['vanta', 'brawler', 'vanta', 'ridgeback'] };
 
 /** Keeps a bubble of traffic, parked cars and pedestrians around the player. */
 export class Traffic {
@@ -22,7 +24,7 @@ export class Traffic {
     const g = this.g, p = g.player; let n = 0; for (const v of g.vehicles) if (v.brain instanceof TrafficBrain) { n++; const d = Math.hypot(v.x - p.x, v.z - p.z); if (!v.persistent && (d > 250 || (v.brain.stuck > 16 && this.hidden(v.x, v.z, 45, 400)) || (v.flipped > 6 && d > 60) || v.sunk)) g.removeVehicle(v); }
     const kept = new Set([...this.slotCar.values(), ...g.police.units.map((u) => u.v)]); for (const v of [...g.vehicles]) if (v.driver === 'none' && !v.persistent && !kept.has(v) && v !== g.lastOwned && Math.hypot(v.x - p.x, v.z - p.z) > 200) g.removeVehicle(v); // abandoned long ago
     if (n >= this.maxCars * this.density()) return;
-    for (let k = 0; k < 6; k++) { const e = pick(g.city.edges); if (!e.traffic || e.len < 40) continue; const dir = Math.random() < 0.5 ? 1 : -1, lane = Math.floor(Math.random() * e.lanes.length), t = rand(14, e.len - 22), q = TrafficBrain.lanePoint(e, dir as 1, lane, t); if (!this.hidden(q.x, q.z, 75, 225) || g.vehicles.some((v) => Math.hypot(v.x - q.x, v.z - q.z) < 11)) continue; const cop = Math.random() < 0.06, s = specOf(cop ? 'cruiser' : pick(MIX)), v = g.spawnVehicle(s.id, pick(s.colors), q.x, q.z, q.heading); v.driver = 'ai'; v.brain = new TrafficBrain(g.drive, e, dir as 1, lane, t); v.setSpeed(e.speed * 0.6); return; }
+    for (let k = 0; k < 6; k++) { const e = pick(g.city.edges); if (!e.traffic || e.len < 40) continue; const dir = Math.random() < 0.5 ? 1 : -1, lane = Math.floor(Math.random() * e.lanes.length), t = rand(14, e.len - 22), q = TrafficBrain.lanePoint(e, dir as 1, lane, t); if (!this.hidden(q.x, q.z, 75, 225) || g.vehicles.some((v) => Math.hypot(v.x - q.x, v.z - q.z) < 11)) continue; const cop = Math.random() < 0.06, s = specOf(cop ? 'cruiser' : pick(e.speed > 12 ? WIDE : MIX)), v = g.spawnVehicle(s.id, pick(s.colors), q.x, q.z, q.heading); v.driver = 'ai'; v.brain = new TrafficBrain(g.drive, e, dir as 1, lane, t); v.setSpeed(e.speed * 0.6); return; }
   }
   private parked() {
     const g = this.g, p = g.player, S = g.city.slots, far = 150; for (const [i, v] of this.slotCar) { if (!g.vehicles.includes(v) || v.driver !== 'none' || v.stolen) { this.slotCar.delete(i); this.slotCool.set(i, g.time + 90); continue; } if (Math.hypot(S[i].x - p.x, S[i].z - p.z) > far + 45) { g.removeVehicle(v); this.slotCar.delete(i); } }

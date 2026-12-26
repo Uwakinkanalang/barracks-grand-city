@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { clamp, clamp01, damp, dampAngle, lerp, wrapAngle } from '../core/math';
 import { settings } from '../core/store';
 import { eyesOf } from '../render/characters';
+import { astride } from '../render/vehicles';
 import { groundHeight } from '../world/citymap';
 import type { Game } from './game';
 
@@ -23,7 +24,7 @@ export class CameraRig {
   private get eyes() { const g = this.g, p = g.player; return this.mode === EYES && p.alive && p.stance !== 'down' && !g.arresting && g.mode !== 'over'; }
   /** Through the player's own eyes. The head moves with every step and with the vehicle, softened so it stays easy to watch. */
   private own(dt: number) {
-    const g = this.g, p = g.player, v = p.vehicle, a = p.aboard, c = this.cam, ride = v || a, me = g.me(), fast = v ? Math.abs(v.speed) : 0, moto = ride?.spec.kind === 'moto'; eyesOf(me, this.eye, this.ahead); if (this.fresh) { this.head.set(0, 0, 0); this.tilt = v ? 1 : 0; this.seat = null; }
+    const g = this.g, p = g.player, v = p.vehicle, a = p.aboard, c = this.cam, ride = v || a, me = g.me(), fast = v ? Math.abs(v.speed) : 0, moto = !!ride && astride(ride.spec); eyesOf(me, this.eye, this.ahead); if (this.fresh) { this.head.set(0, 0, 0); this.tilt = v ? 1 : 0; this.seat = null; }
     const abed = !ride && (p.rig.stance === 'abed' || p.rig.stance === 'asleep');
     if (v) {
       if (this.seat !== v) { this.seat = v; this.glance = wrapAngle(this.yaw - v.heading); if (this.fresh) this.glance = 0; } else this.glance = wrapAngle(this.yaw - this.was) + this.glance; this.glance = clamp(wrapAngle(this.glance), -2.5, 2.5);

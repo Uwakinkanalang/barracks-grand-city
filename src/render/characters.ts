@@ -69,15 +69,19 @@ export function lookFrom(a: Appearance): Look {
   return makeLook(a.gender, a.skin, a.accessory & HEADGEAR && (a.hair === 5 || a.hair === 6 || a.hair === 4) ? 2 : a.hair, a.hairColor, o, p, o.acc || '#3b4a3a');
 }
 const TOPS = ['#c9544a', '#3d6fa3', '#e6dfd0', '#4b8a64', '#2d3038', '#d8a23c', '#7d5a9a', '#c77f9b', '#8c9aa6', '#6f4b3a', '#e2e6ea', '#1f4a56'], PANTS = ['#2f3b52', '#3b3a38', '#6b6250', '#1f2127', '#8a7a5e', '#4c5a6a', '#5b3f35'];
+/** Picks one of `l`, each as often as its weight says. */
+const weigh = <T,>(l: readonly T[], w: number[]): T => { let r = Math.random() * w.reduce((a, b) => a + b, 0); for (let i = 0; i < w.length; i++) if ((r -= w[i]) < 0) return l[i]; return l[0]; };
+/** Skin and hair as you would see them on a street in Manila. */
+const localSkin = () => weigh(SKINS, [3, 20, 34, 29, 12, 2]), localHair = () => weigh(HAIR_COLORS, [66, 16, 5, 2, 1, 7, 2, 0.5, 0.5]);
 export function randomLook(kind: 'ped' | 'beach' = 'ped'): Look {
-  const g = Math.random() < 0.5 ? 1 : 0, top = pick(TOPS), pants = pick(PANTS), long = Math.random() < 0.4, shorts = kind === 'beach' || Math.random() < 0.22, tank = kind === 'beach' ? Math.random() < 0.7 : Math.random() < 0.1, skin = pick(SKINS), parts: Extra[] = [];
+  const g = Math.random() < 0.5 ? 1 : 0, top = pick(TOPS), pants = pick(PANTS), long = Math.random() < 0.14, shorts = kind === 'beach' || Math.random() < 0.42, tank = kind === 'beach' ? Math.random() < 0.7 : Math.random() < 0.18, skin = localSkin(), parts: Extra[] = [];
   if (Math.random() < 0.16) parts.push(PART.cap); if (Math.random() < 0.14) parts.push(PART.shades); if (Math.random() < 0.12) parts.push(PART.pack); if (long && Math.random() < 0.5) parts.push(Math.random() < 0.35 ? PART.ziptop : PART.jacket); if (Math.random() < 0.18) parts.push(PART.watch); const cargo = !shorts && Math.random() < 0.25; if (cargo) parts.push(PART.cargo);
   const bare = kind === 'beach' && !g && Math.random() < 0.6, hair = parts.includes(PART.cap) ? 2 : g ? pick([3, 3, 4, 1, 5]) : pick([1, 1, 2, 2, 0, 5, 6, 3]);
-  return makeLook(g, skin, hair, pick(HAIR_COLORS.slice(0, 7)), { id: '', name: '', price: 0, top: bare ? S : top, sleeve: tank || bare ? S : top, fore: long && !tank && !bare ? top : S, pants, shin: shorts ? S : pants, shoe: pick(['#2a2522', '#e4e0d6', '#7a4a34', '#34424f']), accent: pick(['#26241f', '#e8e4da', '#6f5a40']) }, parts, pick(TOPS), rand(0.95, 1.05), { print: pick([0, 0, 0, 1, 2, 3, 3]), weave: cargo ? 4 : ['#2f3b52', '#4c5a6a'].includes(pants) ? 1 : 0, bulk: Math.random() < 0.3 ? rand(0.4, 1) : rand(-0.25, 0.35), shape: Math.random() });
+  return makeLook(g, skin, hair, localHair(), { id: '', name: '', price: 0, top: bare ? S : top, sleeve: tank || bare ? S : top, fore: long && !tank && !bare ? top : S, pants, shin: shorts ? S : pants, shoe: pick(['#2a2522', '#e4e0d6', '#7a4a34', '#34424f']), accent: pick(['#26241f', '#e8e4da', '#6f5a40']) }, parts, pick(TOPS), rand(0.95, 1.05), { print: pick([0, 0, 0, 1, 2, 3, 3]), weave: cargo ? 4 : ['#2f3b52', '#4c5a6a'].includes(pants) ? 1 : 0, bulk: Math.random() < 0.3 ? rand(0.4, 1) : rand(-0.25, 0.35), shape: Math.random() });
 }
 export type Role = 'cop' | 'swat' | 'gang' | 'boss' | 'clerk' | 'medic';
 export function roleLook(role: Role): Look {
-  const g = Math.random() < 0.4 ? 1 : 0, skin = pick(SKINS), hc = pick(HAIR_COLORS.slice(0, 4)), O = (top: string, pants: string, accent: string, shoe = '#17161a', fore = top): Outfit => ({ id: '', name: '', price: 0, top, sleeve: top, fore, pants, shin: pants, shoe, accent });
+  const g = Math.random() < 0.4 ? 1 : 0, skin = localSkin(), hc = pick(HAIR_COLORS.slice(0, 2)), O = (top: string, pants: string, accent: string, shoe = '#17161a', fore = top): Outfit => ({ id: '', name: '', price: 0, top, sleeve: top, fore, pants, shin: pants, shoe, accent });
   switch (role) {
     case 'cop': return makeLook(g, skin, 2, hc, O('#33507a', '#1d2536', '#12151c', '#121216', S), [PART.officer, PART.vest, PART.boots], '#1a2233', 1, { bulk: rand(-0.1, 0.4), shape: Math.random() });
     case 'swat': return makeLook(g, skin, 2, hc, O('#23272c', '#23272c', '#0f1114'), [PART.cap, PART.vest, PART.shades, PART.bandana, PART.boots], '#15181c', 1.03, { bulk: 0.3 });

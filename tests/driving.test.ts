@@ -35,9 +35,9 @@ describe('vehicle handling', () => {
 
 describe('driver AI', () => {
   const world = (): DriveWorld => ({ nav, time: 0, obstacles: [], honk: () => {} });
-  it('keeps traffic in lane, moving and undamaged for a minute', () => {
+  it.each([['traffic', ['marlowe', 'pip', 'parcel', 'ridgeback']], ['jeepneys and tricycles', ['jeepney', 'tricycle', 'marlowe', 'jeepney']]])('keeps %s in lane, moving and undamaged for a minute', (_, kinds) => {
     fresh(); const w = world(), cars: Vehicle[] = [], E = city.edges.filter((e) => e.traffic && e.len > 60);
-    for (let k = 0; k < 14; k++) { const e = E[(k * 17) % E.length], d = k % 2 ? 1 : -1, t = e.len * 0.45, p = TrafficBrain.lanePoint(e, d as 1, 0, t), v = new Vehicle(phys, specOf(['marlowe', 'pip', 'parcel', 'ridgeback'][k % 4]), '#fff', p.x, p.z, p.heading); v.driver = 'ai'; v.brain = new TrafficBrain(w, e, d as 1, 0, t); cars.push(v); }
+    for (let k = 0; k < 14; k++) { const e = E[(k * 17) % E.length], d = k % 2 ? 1 : -1, t = e.len * 0.45, p = TrafficBrain.lanePoint(e, d as 1, 0, t), v = new Vehicle(phys, specOf(kinds[k % 4]), '#fff', p.x, p.z, p.heading); v.driver = 'ai'; v.brain = new TrafficBrain(w, e, d as 1, 0, t); cars.push(v); }
     const dist = cars.map(() => 0); let off = 0, n = 0;
     run(cars, 60, (t) => { w.time = t; w.obstacles = cars.map((c) => ({ x: c.x, z: c.z, vx: c.vx, vz: c.vz, hw: c.spec.wid / 2, hl: c.spec.len / 2, ref: c })); cars.forEach((c, i) => { dist[i] += Math.abs(c.speed) * STEP; if (Math.round(t * 60) % 30 === 0) { n++; if (nav.nearestEdge(c.x, c.z).dist > 13) off++; } }); });
     expect(off / n).toBeLessThan(0.02); expect(Math.min(...dist)).toBeGreaterThan(60); expect(cars.filter((c) => c.health < 0.8).length).toBeLessThanOrEqual(1);

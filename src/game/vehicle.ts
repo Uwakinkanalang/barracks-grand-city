@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { clamp, clamp01, damp } from '../core/math';
 import { WATER_Y, groundHeight } from '../world/citymap';
-import { type VehicleKind, type VehicleSpec, type VehicleView } from '../render/vehicles';
+import { astride, type VehicleKind, type VehicleSpec, type VehicleView } from '../render/vehicles';
 import type { Berth } from './seating';
 import { G_CAR, G_PLAYER, G_STATIC, Physics, RAPIER, STEP, groups } from './physics';
 
@@ -14,7 +14,7 @@ const GRAV = 14.5, REACH = 0.35;
 interface Springs { sag: number; damp: number; bar: number; give: number; rate: number }
 const SPRINGS: Record<VehicleKind, Springs> = {
   sports: { sag: 0.055, damp: 0.75, bar: 0.6, give: 0.0011, rate: 2.7 }, hatch: { sag: 0.085, damp: 0.55, bar: 0.3, give: 0.0026, rate: 2 }, sedan: { sag: 0.1, damp: 0.5, bar: 0.25, give: 0.0029, rate: 1.7 }, muscle: { sag: 0.105, damp: 0.42, bar: 0.12, give: 0.0042, rate: 1.55 },
-  suv: { sag: 0.13, damp: 0.46, bar: 0.18, give: 0.0036, rate: 1.45 }, pickup: { sag: 0.12, damp: 0.42, bar: 0.12, give: 0.0036, rate: 1.6 }, van: { sag: 0.12, damp: 0.5, bar: 0.25, give: 0.0036, rate: 1.4 }, moto: { sag: 0.07, damp: 0.55, bar: 0, give: 0.0024, rate: 2.2 },
+  suv: { sag: 0.13, damp: 0.46, bar: 0.18, give: 0.0036, rate: 1.45 }, pickup: { sag: 0.12, damp: 0.42, bar: 0.12, give: 0.0036, rate: 1.6 }, van: { sag: 0.12, damp: 0.5, bar: 0.25, give: 0.0036, rate: 1.4 }, moto: { sag: 0.07, damp: 0.55, bar: 0, give: 0.0024, rate: 2.2 }, trike: { sag: 0.075, damp: 0.6, bar: 0.5, give: 0.0026, rate: 2.1 },
 };
 const vA = new THREE.Vector3(), Q = new THREE.Quaternion(), QA = new THREE.Quaternion(), M = new THREE.Matrix4(), S1 = new THREE.Vector3(1, 1, 1), AX = new THREE.Vector3(1, 0, 0), AY = new THREE.Vector3(0, 1, 0), AZ = new THREE.Vector3(0, 0, 1);
 let nextId = 1;
@@ -63,7 +63,7 @@ export class Vehicle implements VehicleView {
   get on() { return this.driver !== 'none' && !this.dead; }
   get tilt() { return this.lean; }
   /** Someone gets out by themselves: the door swings open and shut behind them. */
-  swing(side: 0 | 1) { if (this.spec.kind !== 'moto') this.ajar[side] = 0.75; }
+  swing(side: 0 | 1) { if (!astride(this.spec)) this.ajar[side] = 0.75; }
   /** Doors nobody is holding fall shut. Returns true at the moment one does. */
   hinges(dt: number) { let shut = false; for (const i of [0, 1] as const) { if (this.berth && (this.berth.side > 0 ? 0 : 1) === i && this.berth.act !== 'over' && this.berth.act !== 'back') continue; this.ajar[i] -= dt; const was = this.doors[i], n = this.ajar[i] > 0 ? Math.min(1, was + dt * 4.5) : Math.max(0, was - dt * (2.6 + Math.abs(this.speed) * 0.3)); this.doors[i] = n; if (was > 0 && !n) shut = true; } return shut; }
   /** Hand the car over to another player's game. It still blocks the road, but no longer has physics of its own. */
@@ -129,6 +129,7 @@ export class Vehicle implements VehicleView {
     if (moto) this.quat.multiply(QA.setFromAxisAngle(AZ, this.lean)); base.compose(this.pos, this.quat, S1); // the wheels stay with the road while the body rocks above them
     if (!this.remote && (d.p || d.r)) this.quat.multiply(Q.setFromAxisAngle(AX, d.p)).multiply(QA.setFromAxisAngle(AZ, d.r)); this.matrix.compose(this.pos, this.quat, S1);
     if (moto) { for (let i = 0; i < 2; i++) { M.compose(vA.set(0, s.wr + clamp((this.comp[i * 2] + this.comp[i * 2 + 1]) / 2 - sag, -0.09, 0.08), ((i ? -1 : 1) * s.base) / 2), Q.setFromAxisAngle(AY, i ? 0 : this.steerNow).multiply(QA.setFromAxisAngle(AX, this.spin)), new THREE.Vector3(s.ww, s.wr, s.wr)); this.wheels[i].multiplyMatrices(base, M); this.wheels[i + 2].copy(this.wheels[i]); } return; }
+    if (s.off) { const c = this.comp, roll = QA.setFromAxisAngle(AX, this.spin).clone(), size = new THREE.Vector3(s.ww, s.wr, s.wr); for (let i = 0; i < 4; i++) { const side = i > 1, sag2 = side ? (c[1] + c[3]) / 2 : c[i * 2] * 0.8 + c[i * 2 + 1] * 0.2; M.compose(vA.set(side ? -0.82 : s.off, s.wr + clamp(sag2 - sag, -0.1, 0.09), side ? -0.35 : ((i ? -1 : 1) * s.base) / 2), Q.setFromAxisAngle(AY, i ? 0 : this.steerNow).multiply(roll), size); this.wheels[i].multiplyMatrices(base, M); } return; } // two under the bike, one under the sidecar
     for (let i = 0; i < 4; i++) { const front = i < 2, lx = (i % 2 ? -1 : 1) * (s.wid / 2 - s.ww / 2 - 0.02), y = s.wr + clamp(this.comp[i] - sag, -0.17, 0.12); M.compose(vA.set(lx, y, ((front ? 1 : -1) * s.base) / 2), Q.setFromAxisAngle(AY, front ? this.steerNow : 0).multiply(QA.setFromAxisAngle(AX, this.hand && !front ? 0 : this.spin)), new THREE.Vector3(s.ww, s.wr, s.wr)); this.wheels[i].multiplyMatrices(base, M); }
   }
   /** World position of a point given in the vehicle's own frame. */

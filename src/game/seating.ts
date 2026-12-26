@@ -1,5 +1,5 @@
 import { BIKE, spot, type Act, type Perch } from '../render/boarding';
-import { rigOf, seatOf } from '../render/vehicles';
+import { astride, rigOf, seatOf } from '../render/vehicles';
 import { groundHeight } from '../world/citymap';
 import type { Game } from './game';
 import type { Vehicle } from './vehicle';
@@ -9,12 +9,12 @@ export interface Berth { act: Act; t: number; side: 1 | -1; off: { x: number; z:
 const STILL = { x: 0, z: 0, yaw: 0 };
 /** How someone of this height sits in a vehicle right now, or gets in or out of it. */
 export function perchIn(v: Vehicle, size: number, was: Perch | null, boarding = true): Perch {
-  const car = rigOf(v.spec.id), s = seatOf(v.spec.id), b = boarding ? v.berth : null, p = (was ?? { floor: (x: number, z: number) => { const w = v.point(x, 0, z); return Math.max(-0.4, Math.min(0.4, groundHeight(w.x, w.z, w.y + 0.6) - w.y)); } }) as Perch;
-  p.car = car; p.seat = car && s ? [s[0], s[1], s[2]] : BIKE.seat; p.size = size; p.fit = car && s ? Math.min(1, (s[3] - s[1]) / (0.86 * size)) : 1; p.act = b ? b.act : null; p.t = b ? b.t : 0; p.side = b ? b.side : 1; p.off = b ? b.off : STILL; p.steer = v.wheel; p.gas = Math.max(0, v.throttle); p.brake = v.brake; const want = !car && Math.abs(v.speed) < 1.4 ? 1 : 0; p.rest = was ? p.rest + (want - p.rest) * 0.14 : want; return p;
+  const car = rigOf(v.spec.id), s = seatOf(v.spec.id), b = boarding ? v.berth : null, p = (was ?? { floor: (x: number, z: number) => { const w = v.point(x + (v.spec.off || 0), 0, z); return Math.max(-0.4, Math.min(0.4, groundHeight(w.x, w.z, w.y + 0.6) - w.y)); } }) as Perch;
+  p.shift = v.spec.off || 0; p.car = car; p.seat = car && s ? [s[0], s[1], s[2]] : BIKE.seat; p.size = size; p.fit = car && s ? Math.min(1, (s[3] - s[1]) / (0.86 * size)) : 1; p.act = b ? b.act : null; p.t = b ? b.t : 0; p.side = b ? b.side : 1; p.off = b ? b.off : STILL; p.steer = v.wheel; p.gas = Math.max(0, v.throttle); p.brake = v.brake; const want = !car && Math.abs(v.speed) < 1.4 ? 1 : 0; p.rest = was ? p.rest + (want - p.rest) * 0.14 : want; return p;
 }
 /** Whether there is room to open a door and stand beside it. */
 export function clearSide(g: Game, v: Vehicle, side: 1 | -1) {
-  const s = spot(rigOf(v.spec.id), side), room = (x: number, z: number, r: number) => { const q = v.point(x, 0.3, z), wx = q.x, wz = q.z, y = q.y; if (g.nav.inside(wx, wz, r)) return false; for (const o of g.vehicles) if (o !== v && Math.abs(o.x - wx) < 6 && Math.abs(o.z - wz) < 6 && Math.abs(o.y - y) < 1.6 && o.touch(wx, wz, r)) return false; return true; }; if (!room(s.x, s.z, 0.26) || !room(s.x, s.z + 0.35, 0.22)) return false;
+  if (v.spec.off && side < 0) return false; /* the sidecar is in the way */ const s = spot(rigOf(v.spec.id), side, v.spec.off), room = (x: number, z: number, r: number) => { const q = v.point(x, 0.3, z), wx = q.x, wz = q.z, y = q.y; if (g.nav.inside(wx, wz, r)) return false; for (const o of g.vehicles) if (o !== v && Math.abs(o.x - wx) < 6 && Math.abs(o.z - wz) < 6 && Math.abs(o.y - y) < 1.6 && o.touch(wx, wz, r)) return false; return true; }; if (!room(s.x, s.z, 0.26) || !room(s.x, s.z + 0.35, 0.22)) return false;
   const a = v.point(side * (v.spec.wid / 2 + 0.15), 1, s.z + 0.3).clone(), b = v.point(side * (v.spec.wid / 2 + 0.95), 1, s.z + 0.3), dx = b.x - a.x, dz = b.z - a.z, l = Math.hypot(dx, dz) || 1; return g.phys.cast(a.x, a.y, a.z, dx / l, 0, dz / l, l) < 0;
 }
 type P = { x: number; z: number };

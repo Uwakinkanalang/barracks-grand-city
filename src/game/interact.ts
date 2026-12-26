@@ -18,7 +18,7 @@ export interface Row { label: string; note?: string; price?: string; act?: () =>
 export interface Panel { title: string; sub?: string | (() => string); rows: () => Row[]; tone?: string; close?: () => void }
 export interface Prompt { key: 'interact' | 'enter' | 'job'; text: string; act: () => void }
 
-const LINES = ['Grabe ang trapik sa EDSA. Bukas pa yata ako makakauwi.', 'Kumain ka na ba? Masarap ang pancit diyan sa kanto.', 'May ilaw na raw ulit ang Barracks sa Fort.', 'Inayos ni Ruckus ang jeep ko. Bumilis. Natatakot na ako.', 'May nagtatago ng dog tags sa buong Maynila. Ang weird.', 'Nakapag-EDSA ka na ba nang alas singko? Walang trapik. Himala.', 'Nagtaas na naman ang Tanso Boys. Inflation daw.', 'Pasensya na boss, nagmamadali ako.', 'Ganda ng sapatos mo ah. Saan mo nabili, sa ukay?', 'Pag umulan ulit, baha na naman dito.'];
+const LINES = ['Grabe ang trapik sa EDSA. Bukas pa yata ako makakauwi.', 'Kumain ka na ba? Masarap ang pancit diyan sa kanto.', 'May ilaw na raw ulit ang Barracks sa Fort.', 'Inayos ni Ruckus ang jeep ko. Bumilis. Natatakot na ako.', 'May nagtatago ng dog tags sa buong Maynila. Ang weird.', 'Nakapag-EDSA ka na ba nang alas singko? Walang trapik. Himala.', 'Nagtaas na naman ang Tanso Boys. Inflation daw.', 'Pasensya na boss, nagmamadali ako.', 'Ganda ng sapatos mo ah. Saan mo nabili, sa ukay?', 'Pag umulan ulit, baha na naman dito.', 'Para po! Ay, lumagpas na.', 'Bayad po, dalawang Quiapo.', 'Usog-usog lang, kasya pa ang isa diyan.', 'Mag-tricycle ka na lang, boss. Bente lang hanggang kanto.', 'Ang aga tumilaok ng manok ng kapitbahay.'];
 const COLORS = ['#e9e8e4', '#17181b', '#7d8287', '#c2281d', '#e0531f', '#e2b714', '#2f8f4e', '#0f6f8a', '#1f4fae', '#6a2ca0', '#d86aa0', '#4d5a3f'];
 
 export class Interact {

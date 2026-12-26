@@ -23,6 +23,7 @@ export interface Perch {
   /** Angle of the front wheels, and how far the pedals are down. */ steer: number; gas: number; brake: number; /** From 0 to 1: a bike standing still, held up by a foot. */ rest: number;
   /** Height of the ground beside the vehicle. */ floor: (x: number, z: number) => number; /** How tall someone is compared with the sculpt, and how much smaller they have to be to fit under the roof. */ size: number; fit: number;
   /** How far off the usual spot they were when it began. */ off: { x: number; z: number; yaw: number };
+  /** How far left of the vehicle's middle all this happens, for a bike with a sidecar. */ shift?: number;
 }
 /** Where the body goes: hips and direction in the vehicle's frame. `level` runs from standing upright to tilting along with the vehicle. */
 export interface Place { x: number; y: number; z: number; yaw: number; door: number; level: number; fit: number }
@@ -112,8 +113,8 @@ export function settle(p: Perch, t: Float32Array): Place {
   const q = p.act === 'in' || p.act === 'jack' ? getIn(p, p.t) : p.act === 'out' ? getOut(p, p.t) : p.act === 'over' ? slide(p, p.t) : p.act === 'back' ? slide(p, 0.56 - p.t) : p.act === 'mount' ? mount(p, p.t) : p.act === 'off' ? mount({ ...p, off: { x: 0, z: 0, yaw: 0 } }, 0.88 - p.t) : p.car ? atWheel(p) : riding(p), fit = 1 + (p.fit - 1) * q.small, k = 1 / (p.size * fit), turn = euler(0, q.yaw, 0), duck = p.car ? lower(p, q, 1 / k) : 0, own = (v: Vec): Vec => { const o = back(turn, sub(v, q.hips)); return [o[0] * k, o[1] * k, o[2] * k]; };
   const elbow = (i: 0 | 1): Vec => { const m = i ? -1 : 1; return blend([0.42 * m, -0.45, -0.85], [0.62 * m, -1, -0.12], q.hold[i]); }, knee = (i: 0 | 1): Vec => { const m = i ? -1 : 1; return blend([0.06 * m, 0.22, 1], [0.16 * m, 1, 0.5], q.sit); }, hand = (i: 0 | 1): Vec => own(q.hands[i] ?? rest(p, q.hips, q.yaw, i, 1));
   if (q.stoop) q.bend = stooped(q, own(q.hands[0]!)); q.bend = Math.max(q.bend, duck); const aim: Aim = { bend: q.bend, twist: q.twist, roll: q.roll, nod: q.nod, look: q.look, feet: [own(q.feet[0]), own(q.feet[1])], toes: q.toes, toeOut: [0.1, 0.1], knees: [knee(0), knee(1)], hands: [hand(0), hand(1)], elbows: [elbow(0), elbow(1)], wrists: [[-0.12 - 0.2 * q.hold[0], 0, 0], [-0.12 - 0.2 * q.hold[1], 0, 0]] }; solve(aim, t);
-  const o: Place = { x: q.hips[0], y: q.hips[1], z: q.hips[2], yaw: q.yaw, door: q.door, level: q.level, fit }; if (p.side > 0 || p.act === 'over' || p.act === 'back' || !p.act) return o;
-  for (const [a, b] of LIMB) for (let i = 0; i < 3; i++) { const v = t[a * 3 + i]; t[a * 3 + i] = t[b * 3 + i]; t[b * 3 + i] = v; } for (let b = 0; b < 16; b++) { t[b * 3 + 1] *= -1; t[b * 3 + 2] *= -1; } o.x *= -1; o.yaw *= -1; return o;
+  const o: Place = { x: q.hips[0], y: q.hips[1], z: q.hips[2], yaw: q.yaw, door: q.door, level: q.level, fit }, shift = p.shift || 0; if (p.side > 0 || p.act === 'over' || p.act === 'back' || !p.act) { o.x += shift; return o; }
+  for (const [a, b] of LIMB) for (let i = 0; i < 3; i++) { const v = t[a * 3 + i]; t[a * 3 + i] = t[b * 3 + i]; t[b * 3 + i] = v; } for (let b = 0; b < 16; b++) { t[b * 3 + 1] *= -1; t[b * 3 + 2] *= -1; } o.x = shift - o.x; o.yaw *= -1; return o;
 }
 /** Where to stand before opening the door, and which way to face. */
-export function spot(car: CarRig | null, side: 1 | -1): { x: number; z: number; yaw: number } { return car ? { x: (car.side + 0.42) * side, z: car.handle[2] - 0.29, yaw: -1.22 * side } : { x: 0.52 * side, z: BIKE.seat[2] + 0.02, yaw: -0.5 * side }; }
+export function spot(car: CarRig | null, side: 1 | -1, off = 0): { x: number; z: number; yaw: number } { return car ? { x: (car.side + 0.42) * side, z: car.handle[2] - 0.29, yaw: -1.22 * side } : { x: off + 0.52 * side, z: BIKE.seat[2] + 0.02, yaw: -0.5 * side }; }
