@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { newProfile } from '../src/core/store';
 import { Rig, lookFrom } from '../src/render/characters';
-import { glide, hurried, paceOf } from '../src/game/stride';
+import { glide, hurried, paceOf, walkKey } from '../src/game/stride';
 import { prints, setup } from './people';
 
 beforeAll(setup);
@@ -28,11 +28,11 @@ describe('getting going', () => {
   it('starts a first step at once', () => { const v = { x: 0, z: 0 }; glide(v, 1.9, 0, DT); expect(v.x).toBeGreaterThan(0.1); });
 });
 describe('walking pace', () => {
-  const on = { crouch: false, aim: false, sprint: false, push: false, stick: false, hurry: false };
-  it('is a brisk walk unless there is a reason to hurry', () => { expect(paceOf(on)).toBeGreaterThan(2.4); expect(paceOf(on)).toBeLessThan(2.8); expect(paceOf({ ...on, hurry: true })).toBeCloseTo(4.6); });
-  it('still looks like walking at that pace: one foot is always down, and it does not slide', () => { const v = paceOf(on); let up = 0; walk(() => v, 3, (rig, z, t) => { if (t > 1 && Math.min(...prints({ x: 0, y: 0, z, heading: 0, rig, look }, 'sneakers').low) > 0.012) up++; }); expect(up).toBe(0); expect(slip(v).rate).toBeLessThan(0.12); });
-  it('is a run while the run key is held, and a jog once out of breath', () => { expect(paceOf({ ...on, push: true, sprint: true })).toBeCloseTo(7.2); expect(paceOf({ ...on, push: true })).toBeCloseTo(4.6); });
-  it('follows how far a stick is pushed, up to a jog', () => { expect(paceOf({ ...on, stick: true })).toBeCloseTo(4.6); });
-  it('is careful while crouching or aiming, whatever else is going on', () => { expect(paceOf({ ...on, crouch: true, push: true, sprint: true, hurry: true })).toBeLessThan(2.3); expect(paceOf({ ...on, aim: true, hurry: true })).toBeLessThan(2.8); });
+  const on = { crouch: false, aim: false, sprint: false, walk: false };
+  it('is an easy jog unless walking is switched on', () => { expect(paceOf(on)).toBeCloseTo(4.6); expect(paceOf({ ...on, walk: true })).toBeGreaterThan(2.4); expect(paceOf({ ...on, walk: true })).toBeLessThan(2.8); });
+  it('still looks like walking when it is: one foot is always down, and it does not slide', () => { const v = paceOf({ ...on, walk: true }); let up = 0; walk(() => v, 3, (rig, z, t) => { if (t > 1 && Math.min(...prints({ x: 0, y: 0, z, heading: 0, rig, look }, 'sneakers').low) > 0.012) up++; }); expect(up).toBe(0); expect(slip(v).rate).toBeLessThan(0.12); });
+  it('is a sprint while the sprint key is held, also from a walk', () => { expect(paceOf({ ...on, sprint: true })).toBeCloseTo(7.2); expect(paceOf({ ...on, sprint: true, walk: true })).toBeCloseTo(7.2); });
+  it('is careful while crouching or aiming, whatever else is going on', () => { expect(paceOf({ ...on, crouch: true, sprint: true })).toBeLessThan(2.3); expect(paceOf({ ...on, aim: true })).toBeLessThan(2.8); });
+  it('uses the reload key for walking only when nothing else needs it', () => { const w = { gun: false, full: true, spare: 0, fighting: false, aiming: false }; expect(walkKey(w)).toBe(true); expect(walkKey({ ...w, fighting: true })).toBe(false); expect(walkKey({ ...w, gun: true, full: false, spare: 12 })).toBe(false); expect(walkKey({ ...w, gun: true, full: false, spare: 0 })).toBe(true); expect(walkKey({ ...w, gun: true, full: true, spare: 12 })).toBe(true); expect(walkKey({ ...w, gun: true, aiming: true })).toBe(false); });
   it('hurries when chased, in a fight, hurt or against the clock', () => { const g = (o: object) => ({ wanted: { stars: 0 }, fight: { heat: 0 }, player: { sore: false }, objective: null, ...o }) as never; expect(hurried(g({}))).toBe(false); expect(hurried(g({ wanted: { stars: 1 } }))).toBe(true); expect(hurried(g({ fight: { heat: 2 } }))).toBe(true); expect(hurried(g({ player: { sore: true } }))).toBe(true); expect(hurried(g({ objective: { timer: 30 } }))).toBe(true); expect(hurried(g({ objective: { timer: -1 } }))).toBe(false); });
 });

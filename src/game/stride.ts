@@ -6,8 +6,10 @@ export function glide(v: { x: number; z: number }, tx: number, tz: number, dt: n
   if (d <= step || d < 1e-4) { v.x = tx; v.z = tz; } else { v.x += (dx / d) * step; v.z += (dz / d) * step; }
 }
 
-export interface Going { crouch: boolean; aim: boolean; sprint: boolean; /** The run key is held, with or without breath left. */ push: boolean; /** A stick sets the pace itself; a key can only be up or down. */ stick: boolean; hurry: boolean }
-/** Top speed on foot, in metres per second. */
-export const paceOf = (o: Going) => (o.crouch ? 2.1 : o.aim ? 2.6 : o.sprint ? 7.2 : o.push || o.stick || o.hurry ? 4.6 : 2.6);
-/** Nobody strolls while they are chased, in a fight, just hurt or racing the clock. */
+export interface Going { crouch: boolean; aim: boolean; sprint: boolean; /** Switched to a walk. */ walk: boolean }
+/** Top speed on foot, in metres per second. A jog is the usual pace. */
+export const paceOf = (o: Going) => (o.crouch ? 2.1 : o.aim ? 2.6 : o.sprint ? 7.2 : o.walk ? 2.6 : 4.6);
+/** One key reloads, dodges and switches walking on and off. It is free for walking when there is nothing to reload and nobody to dodge. */
+export const walkKey = (w: { gun: boolean; full: boolean; spare: number; fighting: boolean; aiming: boolean }) => (w.gun ? !w.aiming && (w.full || w.spare < 1) : !w.fighting);
+/** Nobody takes their time while they are chased, in a fight, just hurt or racing the clock. */
 export const hurried = (g: { wanted: { stars: number }; fight: { heat: number }; player: { sore: boolean }; objective: { timer: number } | null }) => g.wanted.stars > 0 || g.fight.heat > 0 || g.player.sore || (g.objective?.timer ?? -1) >= 0;

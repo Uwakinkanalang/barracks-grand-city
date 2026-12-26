@@ -98,7 +98,7 @@ Moves are plain data in `src/render/moves.ts`: body poses over time, when each b
 
 ## How it looks and moves
 
-- **Walking.** `src/render/gait.ts` works out each step from the feet: the heel lands, the foot stays where it was put while the body passes over it, and it rolls off over the toes. People walk by default and run with Shift. When chased, hurt, fighting or against the clock, they jog.
+- **Walking.** `src/render/gait.ts` works out each step from the feet: the heel lands, the foot stays where it was put while the body passes over it, and it rolls off over the toes. People jog by default, walk after R or Z, and sprint while Shift is held.
 - **Buildings.** `src/world/modules.ts` is a kit of parts, such as bay windows, shutters, balconies, doorways and roof gardens, and the rules that combine them for each building. Only parts that face the camera and are in view are drawn.
 - **Light.** `src/world/bounce.ts` works out once what every spot in the city can see. While playing, sunlit walls and ground then hand their colour on to what is near them. Off at Low graphics.
 - **Glow.** Windows, shops and signs have maps of what gives light, drawn in `src/render/textures.ts` and `src/world/signs.ts`.
@@ -113,14 +113,15 @@ Moves are plain data in `src/render/moves.ts`: body poses over time, when each b
 |---|---|---|
 | Move, steer | WASD or arrows | Left stick |
 | Look | Mouse | Right stick |
-| Walk, run | WASD to walk, hold Shift to run | How far the stick is pushed, press it to sprint |
+| Jog, sprint | WASD to jog, hold Shift to sprint | How far the stick is pushed, press it to sprint |
+| Walk, or jog again | R when there is nothing to reload or dodge, or Z | B |
 | Jump, handbrake | Space | A |
 | Crouch | C or Ctrl | |
 | Enter or leave a vehicle | F | Y |
 | Talk, shop, use, sit down | E | X |
 | Attack, aim | Left click, right click | RT, LT |
 | Launch, or slam in the air, without a gun | Right click | LT |
-| Dodge, without a gun | R, or C during a fight | B |
+| Dodge, in a fight without a gun | R or C | B |
 | Reload | R | B |
 | Switch weapon | Mouse wheel, Q, 1 to 7 | LB, RB |
 | Map | M | Back |
