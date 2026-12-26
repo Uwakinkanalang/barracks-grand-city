@@ -92,7 +92,7 @@ export const CAST: Record<string, Look> = {
 export function wearCap(l: Look) { l.parts = l.parts.filter((p) => !PARTS[p].startsWith('hair') && PARTS[p] !== 'cap'); l.parts.push(bit('cap'), bit('hair2')); l.hair = 2; }
 
 // ---------------------------------------------------------------- posing
-export type Stance = 'move' | 'air' | 'swim' | 'sit' | 'ride' | 'dead' | 'down' | 'handsup' | 'cower' | 'phone' | 'talk' | 'arrest' | 'bench' | 'squat' | 'work' | 'dance' | 'lounge' | 'recline' | 'board' | 'haul';
+export type Stance = 'move' | 'air' | 'swim' | 'sit' | 'ride' | 'dead' | 'down' | 'handsup' | 'cower' | 'phone' | 'talk' | 'arrest' | 'bench' | 'squat' | 'work' | 'dance' | 'lounge' | 'recline' | 'abed' | 'asleep' | 'board' | 'haul';
 /** Lying flat, with the body turned about the heels. */
 const FLAT = new Set<Stance>(['dead', 'down', 'bench']);
 let soles: number[][][] | null = null;
@@ -114,11 +114,13 @@ function lowest(a: Float32Array, foot: 0 | 1) {
 const tops = new Map<Pose, Pose>(); /** Only the arms and torso of a pose, for guarding while on the move. */
 const upper = (p: Pose) => { let u = tops.get(p); if (!u) { const { h: _h, ll: _a, lk: _b, rl: _c, rk: _d, ...rest } = p; tops.set(p, (u = rest)); } return u; };
 /** Poses with no room for a weapon in the hand. In a car or on a bike it would stick out through the roof. */
-const STOWED: ReadonlySet<Stance> = new Set<Stance>(['sit', 'ride', 'board', 'haul', 'lounge', 'recline', 'bench', 'squat', 'work', 'swim', 'down', 'dead']);
+const STOWED: ReadonlySet<Stance> = new Set<Stance>(['sit', 'ride', 'board', 'haul', 'lounge', 'recline', 'abed', 'asleep', 'bench', 'squat', 'work', 'swim', 'down', 'dead']);
+/** Sitting or lying down for a rest. */
+export const REPOSE: ReadonlySet<Stance> = new Set<Stance>(['lounge', 'recline', 'abed', 'asleep']);
 export const showsWeapon = (r: Rig) => r.weapon !== 'fists' && !r.carry && !r.held && !STOWED.has(r.stance);
 
 /** Height at which to float a name so that it sits just above someone's head. */
-export const crown = (r: Rig, y: number, scale = 1) => y + (FLAT.has(r.stance) ? 0.6 : (0.95 + r.y) * scale + (r.stance === 'recline' ? 0.82 : r.stance === 'cower' ? 0.78 : 1.02) * scale);
+export const crown = (r: Rig, y: number, scale = 1) => y + (FLAT.has(r.stance) ? 0.6 : (0.95 + r.y) * scale + (r.stance === 'recline' ? 0.82 : r.stance === 'asleep' ? 0.42 : r.stance === 'cower' ? 0.78 : 1.02) * scale);
 export class Rig {
   a = new Float32Array(BONES * 3); t = new Float32Array(BONES * 3); y = 0; pitch = 0; tp = 0; roll = 0; phase = Math.random() * 6; time = Math.random() * 10;
   stance: Stance = 'move'; speed = 0; crouch = false; aim = 0; aimPitch = 0; weapon: WeaponId = 'fists'; punch = 0; punchSide = 1; recoil = 0; reload = 0; hit = 0; lean = 0; flail = 0; /** How far through a lift: 0 resting, 1 at full effort. */ effort = 0; carry = false; /** A phone in the right hand: 1 while reading it, 2 held out at arm's length. */ held: 0 | 1 | 2 = 0; /** Looking through that phone right now, so it cannot be in its own picture. */ filming = false; /** Facing one way while walking another. */ strafe = false;
@@ -130,6 +132,7 @@ export class Rig {
   /** Where someone stands and faces, so their legs can follow the way they really move. */
   stand(x: number, z: number, h: number) { const s = this.spot; s.x = x; s.z = z; s.h = h; s.on = true; }
   play(c: Clip, pace = 1) { this.left = wrapAngle(this.turn); this.clip = c; this.ct = 0; this.pace = pace; }
+  /** How far the eyes are shut. */ lids = 0; private blink = 1 + Math.random() * 4;
   snap = false; /** Height of the ground under the left and right foot, relative to where the body stands. */ under = [0, 0];
   /** Which way someone moves compared with where they face, and how fast they turn. */
   private travel(dt: number) {
@@ -159,8 +162,13 @@ export class Rig {
     const a = this.a, [g0, g1] = this.under, g = Math.min(g0, g1), down = g - Math.min(lowest(a, 0), lowest(a, 1)), y0 = down + (this.stance === 'move' ? Math.max(0, Math.min(0.3, g + this.tall - HIP - down)) * this.fly : 0), y = y0; if (this.calm > 0) this.y = g + this.over + (y - g - this.over) * (1 - Math.exp(-6 * dt)); else if (Math.abs(y - this.y) < 0.13) this.y = y; else this.y += (y - this.y) * (1 - Math.exp(-22 * dt));
     for (const f of [0, 1] as const) { const o = 30 + f * 9, th = a[o], sh = a[o + 3], an = a[o + 6], want = this.under[f] - this.y; let d = 0; const at = (k: number) => { a[o] = th - k; a[o + 3] = sh + 2 * k; a[o + 6] = an - k; return lowest(a, f); }; for (let k = 0; k < 6; k++) { const h = at(d), miss = want - h; if (miss < 0.001 && (k === 0 || miss > -0.004)) break; const e = d + 0.04, slope = (at(e) - h) / 0.04; d = Math.min(1.3, Math.max(0, d + (slope > 0.05 ? miss / slope : 0.25))); at(d); } }
   }
+  /** Blinking and dozing off. */
+  private rest(dt: number) {
+    const out = this.stance === 'asleep' && this.pitch < -1.35 || this.stance === 'dead'; if ((this.blink -= dt) < 0) this.blink = 2.2 + Math.random() * 4.2; const shut = out ? 1 : this.blink < 0.16 ? 1 - Math.abs(this.blink - 0.08) / 0.08 : 0;
+    this.lids = out ? this.lids + (1 - this.lids) * (1 - Math.exp(-4 * dt)) : shut > this.lids ? shut : Math.max(shut, this.lids - dt * 5);
+  }
   update(dt: number) {
-    const t = this.t, set = (b: number, x: number, y = 0, z = 0) => { t[b * 3] = x; t[b * 3 + 1] = y; t[b * 3 + 2] = z; }; t.fill(0); this.time += dt; this.tp = 0;
+    const t = this.t, set = (b: number, x: number, y = 0, z = 0) => { t[b * 3] = x; t[b * 3 + 1] = y; t[b * 3 + 2] = z; }; t.fill(0); this.time += dt; this.tp = 0; this.rest(dt);
     const T = this.time, v = this.speed, armed = this.weapon !== 'fists' && this.weapon !== 'bat' && this.weapon !== 'blade', long = this.weapon === 'rifle' || this.weapon === 'shotgun' || this.weapon === 'smg'; let auto = true, y = 0, rate = 16;
     this.punch = Math.max(0, this.punch - dt * 2.9); this.recoil = Math.max(0, this.recoil - dt * 7); this.hit = Math.max(0, this.hit - dt * 3.4);
     if (this.perch && (this.stance === 'sit' || this.stance === 'ride' || this.stance === 'board')) { // hands and feet decide, the joints follow
@@ -176,9 +184,11 @@ export class Rig {
       case 'sit': case 'ride': { const r = this.stance === 'ride'; set(10, r ? -1.15 : -1.45, 0, r ? 0.3 : 0.1); set(13, r ? -1.15 : -1.45, 0, r ? -0.3 : -0.1); set(11, r ? 1.5 : 1.2); set(14, r ? 1.5 : 1.2); set(1, r ? 0.38 : -0.1); set(2, r ? 0.2 : 0, 0, this.lean * 0.3); set(3, r ? -0.4 : 0); set(4, r ? -1.2 : -0.95, 0, 0.1); set(7, r ? -1.2 : -0.95, 0, -0.1); set(5, r ? -0.35 : -0.55); set(8, r ? -0.35 : -0.55); y = -0.95; auto = false; break; }
       case 'haul': this.tp = -1.45 * this.effort; set(1, 0.25); set(2, 0.15, 0.3 * Math.sin(T * 7)); set(3, 0.2); set(4, -1.5 + Math.sin(T * 13) * 0.4, 0, 0.7); set(7, -1.2 - Math.sin(T * 12) * 0.4, 0, -0.7); set(5, -0.9); set(8, -1.1); set(10, -0.75 + Math.sin(T * 11) * 0.3, 0, 0.14); set(13, -0.45 - Math.sin(T * 11) * 0.3, 0, -0.14); set(11, 0.95); set(14, 0.7); y = -0.95; auto = false; rate = 11; break;
       case 'lounge': { // feet flat on the floor, or on the ring of a tall stool
-        const up = Math.max(0, this.seat - 0.62), G = walking(); for (const i of [0, 1]) { const o = 30 + i * 9, side = i ? -1 : 1, slip = i ? 0.06 : 0; bend(0.4 + slip - up * 0.4, this.seat - 0.02 - G.sole.height(0) - up, leg); t[o] = leg[0]; t[o + 2] = side * 0.12; t[o + 3] = leg[1]; t[o + 6] = -leg[0] - leg[1]; t[o + 8] = -side * 0.12; }
+        const up = this.seat > 0.8 ? this.seat - 0.62 : 0, G = walking(); for (const i of [0, 1]) { const o = 30 + i * 9, side = i ? -1 : 1, slip = i ? 0.06 : 0; bend(0.4 + slip - up * 0.4, this.seat - 0.02 - G.sole.height(0) - up, leg); t[o] = leg[0]; t[o + 2] = side * 0.12; t[o + 3] = leg[1]; t[o + 6] = -leg[0] - leg[1]; t[o + 8] = -side * 0.12; }
         set(1, -0.16); set(2, 0.04 + Math.sin(T * 1.6) * 0.012); set(3, 0.1, Math.sin(T * 0.4) * 0.25); set(4, -0.02, 0, 0.12); set(7, -0.06, 0, -0.12); set(5, -0.78, 0.22); set(8, -0.72, -0.22); set(6, 0.25); set(9, 0.25); y = -0.95; auto = false; break; }
       case 'recline': this.tp = -1.02; set(10, -0.46, 0, 0.07); set(13, -0.8, 0, -0.1); set(11, 0.1); set(14, 0.72); set(12, 0.25); set(15, 0.3); set(1, 0.05); set(2, 0.05 + Math.sin(T * 1.4) * 0.012); set(3, 0.38, Math.sin(T * 0.3) * 0.2); set(4, -0.2, 0, 0.22); set(7, 0.25, 0, -0.3); set(5, -1.15, 0.5); set(8, -0.5, -0.2); y = -0.95; auto = false; break;
+      case 'abed': this.tp = -0.32; set(10, -1.2, 0, 0.08); set(13, -1.08, 0, -0.1); set(11, 0.12); set(14, 0.34); set(12, 0.2); set(15, 0.1); set(1, 0.12); set(2, 0.08); set(3, 0.16); set(4, 0.5, 0, 0.3); set(7, 0.5, 0, -0.3); set(5, -0.12); set(8, -0.12); set(6, -0.5); set(9, -0.5); y = -0.95; auto = false; rate = 6; break; // propped up on the hands
+      case 'asleep': { const b = Math.sin(T * 1.15); this.tp = -1.53; set(10, -0.03, 0, 0.07); set(13, -0.1, 0, -0.09); set(11, 0.05); set(14, 0.16); set(12, 0.42); set(15, 0.36); set(1, 0.03); set(2, 0.05 + b * 0.014); set(3, 0.2 + b * 0.006, 0.3, 0.06); set(4, 0.02, 0, 0.17); set(5, -0.2, 0.1); set(7, -0.04, 0, -0.35); set(8, -1.68, 1.2); y = -0.95; auto = false; rate = 5; break; }
       case 'dead': this.tp = -1.52; set(4, -0.3, 0, 0.9); set(7, 0.2, 0, -0.6); set(5, -0.4); set(8, -0.7); set(10, -0.15, 0, 0.16); set(13, -0.35, 0, -0.1); set(14, 0.5); set(3, 0.1, 0.5); y = 0.13; auto = false; rate = 8; break;
       case 'down': this.tp = -1.45 + Math.sin(T * 9) * 0.3 * this.flail; set(4, -0.8 + Math.sin(T * 11) * this.flail, 0, 1); set(7, -0.5 - Math.sin(T * 10) * this.flail, 0, -1); set(10, -0.4 + Math.sin(T * 8) * 0.5 * this.flail); set(13, -0.1 - Math.sin(T * 9) * 0.5 * this.flail); set(11, 0.6); set(14, 0.3); y = 0.13; auto = false; rate = 9; break;
       case 'handsup': set(4, -2.7, 0, 0.35); set(7, -2.7, 0, -0.35); set(5, -0.5); set(8, -0.5); set(3, 0.1); break;
@@ -208,10 +218,10 @@ export class Rig {
     const own = this.stance === 'move' && !this.clip && this.ready < 0.05 && this.hoop < HOOP.shoot; if (auto && !own) for (const o of [30, 39]) t[o + 6] = Math.max(-0.95, Math.min(0.5, -(t[0] + t[o] + t[o + 3]))); // ankles keep the soles flat
     if (this.stance === 'move' && !this.clip && Math.abs(this.twist) > 0.01) { t[1] += this.twist; t[4] -= this.twist * 0.5; t[7] -= this.twist * 0.5; } // legs point the way they walk while the chest keeps facing the target
     this.flow = own ? Math.min(1, this.flow + dt * 4) : 0;
-    const down = this.stance === 'lounge' || this.stance === 'recline'; if (down !== this.sat) { this.sat = down; this.calm = 0.8; } this.calm = Math.max(0, this.calm - dt); if (this.calm > 0) rate = Math.min(rate, 6.5); // nobody drops into a chair
+    const down = REPOSE.has(this.stance), abed = this.stance === 'abed' || this.stance === 'asleep'; if (down !== this.sat) { this.sat = down; this.calm = 0.8; } this.calm = Math.max(0, this.calm - dt); if (this.calm > 0) rate = Math.min(rate, 6.5); // nobody drops into a chair
     const k = this.snap ? 1 : 1 - Math.exp(-rate * dt), a = this.a; this.snap = false; const legs = own && !(this.calm > 0) ? Math.max(k, 1 - Math.exp(-(16 + 240 * this.flow * this.flow) * dt)) : k; for (let i = 0; i < a.length; i++) a[i] += (t[i] - a[i]) * (i > 29 || i < 3 ? legs : k);
     if (auto) this.plant(dt); else this.y += (y - this.y) * (1 - Math.exp(-(this.calm > 0 ? 6 : 12) * dt)); this.over = this.y - Math.min(this.under[0], this.under[1]);
-    this.pitch += (this.tp - this.pitch) * (1 - Math.exp(-(this.stance === 'dead' ? 7 : 10) * dt));
+    this.pitch += (this.tp - this.pitch) * (1 - Math.exp(-(this.stance === 'dead' ? 7 : abed || (this.stance === 'lounge' && this.pitch < -0.02) ? 3.6 : 10) * dt));
   }
 }
 
@@ -248,6 +258,8 @@ function shade(c: CharView, W: Float64Array) { const out: { x: number; y: number
 function smudge() { const n = 32, d = new Uint8Array(n * n * 4); for (let i = 0; i < n * n; i++) { const r = Math.hypot((i % n) - n / 2 + 0.5, Math.floor(i / n) - n / 2 + 0.5) / (n / 2); d[i * 4 + 3] = 225 * Math.max(0, 1 - r * r) ** 2; } const t = new THREE.DataTexture(d, n, n); t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true; const m = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, fog: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), 96); m.count = 0; m.frustumCulled = false; return m; }
 /** Everything worn or grown above the neck. */
 const ABOVE = new Set(PARTS.map((n, i) => (/^(headf?|browsf?|eyes|hair\d|cap|officer|shades|specs|bandana)$/.test(n) ? i : -1)).filter((i) => i >= 0));
+/** Nobody goes to bed in these. */
+const SHED = new Set(PARTS.map((n, i) => (/^(cap|officer|shades|specs|bandana|vest|pack)$/.test(n) ? i : -1)).filter((i) => i >= 0));
 const GRIP = PARTS.indexOf('grip'), HANDS = PARTS.indexOf('hands'), JACKET = PARTS.indexOf('jacket'), ZIP = PARTS.indexOf('ziptop'), HATS = [PARTS.indexOf('cap'), PARTS.indexOf('officer')], FACE_ONLY = new Set([PARTS.indexOf('eyes'), PARTS.indexOf('brows'), PARTS.indexOf('browsf')]);
 export class CharacterRenderer {
   readonly group = new THREE.Group(); private data: Float32Array; private tex: THREE.DataTexture; private meshes: PeopleMeshes; private fix = limbFix(); private n = 0; private guns = new Map<WeaponId, THREE.InstancedMesh>(); private phones = new THREE.InstancedMesh(handset(), new THREE.MeshBasicMaterial({ vertexColors: true }), 24); private M = new THREE.Matrix4(); private eye = new THREE.Vector3(); private zoom = 1; private detail = new Detail(); private spots = smudge();
@@ -261,8 +273,8 @@ export class CharacterRenderer {
   add(c: CharView) {
     if (this.n >= this.max || c.visible === false) return;
     const slot = this.n++, row = slot * TW * 4, D = this.data, r = c.rig, W = tmpW; skeleton(c, W, D, row, this.fix);
-    D.set(c.look.pal, row + 48 * 4); const L = c.look, e = row + 61 * 4; D[e] = L.gender; D[e + 1] = L.bulk; D[e + 2] = L.shape; D[e + 4] = L.hair + L.gender * 100; D[e + 5] = L.parts.includes(JACKET) ? 1 : L.parts.includes(ZIP) ? 2 : 0; D[e + 6] = HATS.some((h) => L.parts.includes(h)) ? 1 : 0; D[e + 7] = L.weave + L.print * 10;
-    const far = Math.hypot(c.x - this.eye.x, c.y + 1 - this.eye.y, c.z - this.eye.z) * this.zoom, lod = this.detail.of(far); if (lod < 3) for (const f of shade(c, W)) if (this.spots.count < 96) { const s = Math.sin(f.yaw), k = Math.cos(f.yaw), w = 0.33 * f.size, l = 0.56 * f.size; this.M.set(k * w, 0, s * l, f.x, 0, 1, 0, f.y + 0.012, -s * w, 0, k * l, f.z, 0, 0, 0, 1); this.spots.setMatrixAt(this.spots.count++, this.M); } for (const p of L.parts) if (c.own && ABOVE.has(p)) this.meshes.shadow(p, slot); else if (lod < 3 || !FACE_ONLY.has(p)) this.meshes.add(p, lod, slot);
+    D.set(c.look.pal, row + 48 * 4); const L = c.look, e = row + 61 * 4; D[e] = L.gender; D[e + 1] = L.bulk; D[e + 2] = L.shape; D[e + 3] = r.lids; D[e + 4] = L.hair + L.gender * 100; D[e + 5] = L.parts.includes(JACKET) ? 1 : L.parts.includes(ZIP) ? 2 : 0; D[e + 6] = HATS.some((h) => L.parts.includes(h)) ? 1 : 0; D[e + 7] = L.weave + L.print * 10;
+    const far = Math.hypot(c.x - this.eye.x, c.y + 1 - this.eye.y, c.z - this.eye.z) * this.zoom, lod = this.detail.of(far); if (lod < 3) for (const f of shade(c, W)) if (this.spots.count < 96) { const s = Math.sin(f.yaw), k = Math.cos(f.yaw), w = 0.33 * f.size, l = 0.56 * f.size; this.M.set(k * w, 0, s * l, f.x, 0, 1, 0, f.y + 0.012, -s * w, 0, k * l, f.z, 0, 0, 0, 1); this.spots.setMatrixAt(this.spots.count++, this.M); } const bare = r.stance === 'asleep' || r.stance === 'abed'; for (const p of L.parts) if (bare && SHED.has(p)) continue; else if (c.own && ABOVE.has(p)) this.meshes.shadow(p, slot); else if (lod < 3 || !FACE_ONLY.has(p)) this.meshes.add(p, lod, slot);
     this.meshes.add(r.weapon !== 'fists' || r.punch > 0 || r.clip || r.guard || r.carry || r.held || r.stance === 'bench' || r.stance === 'squat' || r.stance === 'work' || r.stance === 'sit' || r.stance === 'ride' || r.stance === 'phone' ? GRIP : HANDS, lod, slot);
     const phone = r.held && r.stance === 'move' && !r.carry && !r.filming, g = phone ? this.phones : showsWeapon(r) ? this.guns.get(r.weapon) : undefined; if (g && g.count < (phone ? 24 : 40)) {
       const o = 9 * 12, u = W[o + 1], v = W[o + 5], w = W[o + 9]; // hand joint, gripped just below the wrist

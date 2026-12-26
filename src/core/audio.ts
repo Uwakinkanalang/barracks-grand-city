@@ -67,6 +67,8 @@ export class GameAudio {
   /** The whole tune for a call, or just its opening notes for a message. */
   ring(i: number, long: boolean) { const r = RINGTONES[i] || RINGTONES[0], v = r.wave === 'square' ? 0.05 : r.wave === 'sawtooth' ? 0.11 : 0.15; for (const [n, at, d] of long ? r.notes : r.notes.slice(0, 3)) { this.tone(v, d + 0.12, r.wave, hz(n), undefined, 0, at); if (r.wave === 'triangle' || r.wave === 'sine') this.tone(v * 0.25, d, 'sine', hz(n + 12), undefined, 0, at); } }
   shutter() { this.burst(0.2, 0.035, 'highpass', 2600, 3400); this.burst(0.16, 0.05, 'bandpass', 1500, 900, 0, 1.2, 0.07); }
+  /** Sheets and blankets being moved. */
+  rustle(k = 1) { for (let i = 0; i < 3; i++) this.burst(0.07 * k * (1 - i * 0.2), 0.16 + i * 0.07, 'bandpass', 900 + Math.random() * 500, 1900 + Math.random() * 900, (Math.random() - 0.5) * 0.3, 0.7, i * 0.13); }
   door() { this.burst(0.2, 0.09, 'lowpass', 700, 160); }
   /** A car door: the click of the catch, or the thump of it falling shut. */
   carDoor(shut: boolean, x: number, z: number) { const d = Math.hypot(x - this.lx, z - this.lz), k = Math.max(0, 1 - d / 38); if (k < 0.03) return; if (shut) { this.burst(0.26 * k, 0.11, 'lowpass', 420, 90); this.burst(0.08 * k, 0.05, 'bandpass', 1500, 500); } else { this.burst(0.09 * k, 0.035, 'bandpass', 2300, 900); this.burst(0.05 * k, 0.16, 'lowpass', 500, 260); } }

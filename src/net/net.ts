@@ -13,7 +13,7 @@ import type { Vehicle } from '../game/vehicle';
 import { packAct, unpackAct } from '../render/boarding';
 import { hoopOf, hoopWord } from '../render/ballplay';
 import { DODGE, MOVES, type Move } from '../render/moves';
-import { Rig, lookFrom, type Look, type Stance } from '../render/characters';
+import { REPOSE, Rig, lookFrom, type Look, type Stance } from '../render/characters';
 import { VEHICLES } from '../render/vehicles';
 
 export interface Biz { level: number; hiring: boolean; share: number; staff: number }
@@ -30,7 +30,7 @@ const blank = (): Book => ({ friends: [], asked: [], sent: [], blocked: [], unre
 type CarState = [string, string, number, number, number, number, number, number, number, number, number, number, number?];
 type State = [number, number, number, number, number, string, string, number, number, string, number, number, number, (CarState | null)?, number?];
 
-const STANCES = new Set(['move', 'air', 'swim', 'sit', 'ride', 'dead', 'down', 'handsup', 'arrest', 'bench', 'squat', 'work', 'dance', 'lounge', 'recline']); export const DELAY = 0.16; const qa = new THREE.Quaternion(), qb = new THREE.Quaternion(), clock = () => performance.now() / 1000;
+/** Everything another player can be seen doing. */ export const STANCES = new Set(['move', 'air', 'swim', 'sit', 'ride', 'dead', 'down', 'handsup', 'arrest', 'bench', 'squat', 'work', 'dance', 'lounge', 'recline', 'abed', 'asleep']); export const DELAY = 0.16; const qa = new THREE.Quaternion(), qb = new THREE.Quaternion(), clock = () => performance.now() / 1000;
 /** The hand-to-hand move another player is making, if their pose names one we know. */
 const moveOf = (s: string) => (s === 'm:dodge' ? DODGE : s.startsWith('m:') && Object.hasOwn(MOVES, s.slice(2)) ? MOVES[s.slice(2)] : null);
 const mix = (a: number, b: number, k: number) => a + (b - a) * k;
@@ -56,7 +56,7 @@ export class Remote {
     }
     if (this.car) this.leave(); if (this.left && Math.hypot(this.left.x - this.x, this.left.z - this.z) > 140) this.clearLeft(); const r = this.rig, st = S[5] === 'crouch' ? 'move' : S[5]; r.speed = mix(a.s[4], b.s[4], k); r.crouch = S[5] === 'crouch'; r.strafe = st === 'face'; r.held = st === 'phone' ? 1 : st === 'selfie' ? 2 : 0; const fm = moveOf(st), ho = hoopOf(st); if (ho !== this.act) { this.act = ho; r.hoop = ho; } r.stance = (fm || ho ? (this.x < 1500 && this.y > g.surface(this.x, this.z, this.y + 0.5) + 0.35 ? 'air' : 'move') : STANCES.has(st) ? st : 'move') as Stance; r.guard = (this.hot -= dt) > 0 ? 1 : 0; r.weapon = (S[6] in WEAPONS ? S[6] : 'fists') as WeaponId; r.aim = S[7]; r.aimPitch = S[8]; r.carry = false; if (r.stance === 'bench' || r.stance === 'squat') r.effort = 0.5 - 0.5 * Math.cos(clock() * 3);
     if (this.acts >= 0 && S[10] !== this.acts) { const w = WEAPONS[r.weapon]; if (fm) { r.play(fm); this.move = fm === DODGE ? null : (fm as Move); this.arc = 0; this.hot = 4; } else if (w.mag) { r.recoil = 1; if (this.near(60)) { const s = Math.sin(this.heading), c = Math.cos(this.heading); g.fx.muzzle(this.x + s * 0.75 - c * 0.15, this.y + 1.42, this.z + c * 0.75 + s * 0.15); g.audio.shot(w.id, this.x, this.z); } } else { r.punch = 1; r.punchSide = -r.punchSide; } } this.acts = S[10];
-    const floor = this.x > 1500 ? 0 : g.surface(this.x, this.z, this.y + 0.3); r.seat = this.y - floor; if ((this.x > 1500 && this.y > 0.1) || r.stance === 'lounge' || r.stance === 'recline') r.under = [floor - this.y, floor - this.y]; else if (this.near(30)) footing(r, this.x, this.y, this.z, this.heading, g.surface); r.update(dt);
+    const floor = this.x > 1500 ? 0 : g.surface(this.x, this.z, this.y + 0.3); r.seat = this.y - floor; if ((this.x > 1500 && this.y > 0.1) || REPOSE.has(r.stance)) r.under = [floor - this.y, floor - this.y]; else if (this.near(30)) footing(r, this.x, this.y, this.z, this.heading, g.surface); r.update(dt);
     const m = this.move; if (m) { while (this.arc < m.blows.length && r.ct >= m.blows[this.arc].t - 0.05) { if (this.near(60)) g.slashes.swing(this.x, this.y, this.z, this.heading, m, this.arc); this.arc++; } if (r.clip !== m || this.arc >= m.blows.length) this.move = null; }
   }
   near(m: number) { return this.g.net.here === this.inst && Math.hypot(this.x - this.g.player.x, this.z - this.g.player.z) < m; }

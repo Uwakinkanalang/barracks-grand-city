@@ -5,6 +5,7 @@ import { VEHICLES, specOf } from '../render/vehicles';
 import type { Poi } from '../world/citymap';
 import type { Room, RoomKind } from '../world/interiors';
 import { WEAPONS, WEAPON_ORDER } from './combat';
+import { beside } from './bed';
 import { MAX_LEVEL, PROPERTIES, bankNote, buyProperty, collectIncome, deposit, incomePerHour, spend, upgradeCost, upgradeProperty, withdraw } from './economy';
 import type { Game } from './game';
 import LIFE from './life.json';
@@ -40,7 +41,7 @@ export class Interact {
     if (q.type === 'hospital') add('interact', `Get treated for ${money(100)}`, () => { if (g.player.hp >= 100) return g.hud.toast('You are in good health'); if (spend(100, 'St. Brannock')) { g.player.heal(100); g.audio.ui('buy'); g.hud.toast('Treated and released', 'good'); } else g.audio.ui('bad'); }); if (q.type === 'police') add('interact', 'Read the notice board', () => { const s = profile.getState().stats; g.hud.say('Notice board', `Arrests on file: ${s.busted}. Pursuits evaded: ${s.evaded}. The sketch looks nothing like you.`); });
   }
   private inside(add: (k: Prompt['key'], t: string, a: () => void) => void, near: (x: number, z: number, r: number) => boolean) {
-    const g = this.g, R = g.rooms[g.player.interior as RoomKind] as Room; if (near(R.door.x, R.door.z, 1.3)) return add('interact', 'Leave', () => g.leaveRoom()); if (g.life.inside(R, add, near)) return; if (R.kind === 'hq') { if (near(R.bed!.x, R.bed!.z, 1.5)) add('interact', 'Sleep and save', () => g.sleep()); if (near(R.closet!.x, R.closet!.z, 1.6)) add('interact', 'Open wardrobe', () => g.menus.panel(this.wardrobe())); if (near(R.desk!.x, R.desk!.z, 1.7)) add('interact', 'Empire ledger', () => g.menus.panel(this.empire())); return; }
+    const g = this.g, R = g.rooms[g.player.interior as RoomKind] as Room; if (near(R.door.x, R.door.z, 1.3)) return add('interact', 'Leave', () => g.leaveRoom()); if (g.life.inside(R, add, near)) return; if (R.kind === 'hq') { const by = beside(R.bed!); if (near(by.x, by.z, 1.3)) add('interact', 'Sleep and save', () => g.life.sleep(R)); if (near(R.closet!.x, R.closet!.z, 1.6)) add('interact', 'Open wardrobe', () => g.menus.panel(this.wardrobe())); if (near(R.desk!.x, R.desk!.z, 1.7)) add('interact', 'Empire ledger', () => g.menus.panel(this.empire())); return; }
     const shop = ({ gun: () => this.guns(), clothes: () => this.clothes(), food: () => this.food(), store: () => this.store() } as Partial<Record<RoomKind, () => Panel>>)[R.kind]; if (shop && near(R.counter.x, R.counter.z, 1.9)) add('interact', 'Browse', () => g.menus.panel(shop()));
   }
   atm(): Panel {
