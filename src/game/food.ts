@@ -4,6 +4,9 @@ import { profile } from '../core/store';
 export { fits };
 export const bagOf = (): Stock => profile.getState().bag;
 export const fridgeOf = (home: string): Stock => profile.getState().homes[home]?.fridge || {};
+/** A plate of food as other players hear about it, in place of the name of a weapon, and back again. */
+export const carried = (dish: string) => 'd:' + dish;
+export const served = (word: string) => (word.startsWith('d:') && Object.hasOwn(DISHES, word.slice(2)) ? word.slice(2) : '');
 function keep(home: string, fridge: Stock, bag: Stock) { profile.setState((s) => ({ bag, ...(s.homes[home] ? { homes: { ...s.homes, [home]: { ...s.homes[home], fridge } } } : {}) })); }
 /** Put all of something from the bag into the fridge, as far as it fits. Says how many portions went in. */
 export function stow(home: string, k: string): number { if (!profile.getState().homes[home]) return 0; const f = fridgeOf(home), b = bagOf(), n = fits(f, k, b[k] || 0); if (n) keep(home, add(f, k, n), take(b, k, n)); return n; }

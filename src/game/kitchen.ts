@@ -26,7 +26,7 @@ const R = new THREE.Vector3(), L = new THREE.Vector3(), nR = new THREE.Vector3()
 export class Kitchen {
   /** Looking into the fridge. */ open = false; draw: (() => void) | null = null; /** What is on the stove, for how long, and how lively it was stirred a moment ago. */ pan = { dish: '', t: 0, toss: 9, done: 0 }; private meal: { t: number; last: number } | null = null; private ajar = 0; private shut = true; private glide = 0; private from = new THREE.Vector3(); private turn = new THREE.Quaternion();
   private set: { group: THREE.Group; pan: THREE.Mesh; fry: THREE.Mesh; hue: THREE.MeshStandardMaterial; stirrer: THREE.Mesh; flame: THREE.Mesh; shelf: THREE.Mesh[]; plates: THREE.Mesh[]; spoons: THREE.Mesh[] } | null = null; private steam = 0; private spit = 0; private stocked = '';
-  constructor(private g: Game) {}
+  constructor(private g: Game) { addEventListener('pagehide', () => { const r = g.player.rig; if (r.dish && r.stance !== 'cook' && pack(r.dish)) { r.dish = ''; r.eating = false; saveGame(); } }, { capture: true }); } // before the last save to the server
   private get room(): Room | null { const p = this.g.player; return p.inst.startsWith('home:') && p.interior ? this.g.rooms[p.interior as RoomKind] : null; }
   /** Whose home this is, and which one. */
   private get home() { const [, id, who] = this.g.player.inst.split(':'); return { id, mine: who === 'me' }; }
@@ -66,7 +66,7 @@ export class Kitchen {
   /** What can be done with the plate, on T. */
   bite() { const d = this.g.player.rig.dish; return d && !this.meal && this.room && this.g.player.rig.stance !== 'cook' ? { text: `Eat the ${DISHES[d].name.toLowerCase()}`, act: () => { this.meal = { t: 0, last: 1 }; this.g.player.rig.eating = true; } } : null; }
   /** Put the plate away, in the bag. */
-  packUp() { const g = this.g, r = g.player.rig, d = r.dish; r.dish = ''; r.eating = false; this.meal = null; if (d && g.tasks.now?.pin.stance !== 'cook') g.hud.toast(pack(d) ? `${DISHES[d].name} is packed in your bag` : `Your bag is full, so the ${DISHES[d].name.toLowerCase()} stays behind`, 'good'); }
+  packUp() { const g = this.g, r = g.player.rig, d = r.dish; r.dish = ''; r.eating = false; this.meal = null; if (d && g.tasks.now?.pin.stance !== 'cook') g.hud.toast(pack(d) ? `${DISHES[d].name} is packed in your bag` : `Your bag is full, so the ${DISHES[d].name.toLowerCase()} stays behind`, 'good'); if (d) saveGame(); }
   /** Everything in the bag that fits. Also the plate in the hands. */
   stowAll(id: string) { const r = this.g.player.rig; if (r.dish && pack(r.dish)) { r.dish = ''; r.eating = false; this.meal = null; } let n = 0; for (const k of Object.keys(bagOf())) n += stow(id, k); this.g.audio.ui(n ? 'move' : 'bad'); saveGame(); return n; }
   private dine(dt: number) {

@@ -1,8 +1,10 @@
 import fs from 'node:fs';
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { DISHES, FOODS, ROOM } from '../server/pantry.mjs';
+import { cleanHomes, cleanState } from '../server/clean.mjs';
+import { DISHES, FOODS, ROOM, packs } from '../server/pantry.mjs';
 import { newProfile, profile } from '../src/core/store';
-import { bagOf, cook, eat, fetch as out, fridgeOf, needs, pack, stow } from '../src/game/food';
+import { STANCES } from '../src/net/net';
+import { bagOf, carried, cook, eat, fetch as out, fridgeOf, needs, pack, served, stow } from '../src/game/food';
 import { LEAF, OPEN, hinge } from '../src/world/ware';
 import { PAN, STIR } from '../src/render/chores';
 import { Rig } from '../src/render/characters';
@@ -47,4 +49,11 @@ describe('food at home', () => {
 describe('recipes in words', () => {
   it('names what goes in the way people say it', () => { expect(needs('adobo')).toBe('Uses chicken and rice'); expect(needs('bangus')).toBe('Uses milkfish, rice and vegetables'); for (const k of Object.keys(DISHES)) { expect(needs(k)).toMatch(/^Uses /); expect(needs(k)).not.toMatch(/undefined|1 /); } });
   it('says what to buy, and where', () => { expect(needs('adobo', ['chicken'])).toBe('You need chicken. QuikStop sells it'); expect(needs('adobo', ['chicken', 'ricebag'])).toBe('You need chicken and rice. QuikStop sells both'); });
+});
+
+describe('what other players see', () => {
+  it('sends the plate in a word that the server lets through whole', () => { for (const k of Object.keys(DISHES)) { const s = cleanState([1, 0, 1, 0, 0, 'cook', carried(k), 0, 0, 'home:lodge:abc', 0, 1, 1]); expect(served(s![6]), k).toBe(k); expect(s![5]).toBe('cook'); } });
+  it('takes nothing else for food', () => { for (const w of ['fists', 'd:', 'd:eggs', 'd:toString', 'rifle', '']) expect(served(w)).toBe(''); });
+  it('knows both kitchen poses', () => { for (const s of ['reach', 'cook'] as const) expect(STANCES.has(s)).toBe(true); });
+  it('tells visitors what is in the fridge, but never more than fits', () => { const h = cleanHomes({ lodge: { wall: 0, accent: 0, open: 'all', fridge: { eggs: 5, gold: 9, adobo: 99 } } }); expect(h.lodge.fridge!.eggs).toBe(5); expect(h.lodge.fridge).not.toHaveProperty('gold'); expect(packs(h.lodge.fridge!).length).toBeLessThanOrEqual(ROOM); });
 });
