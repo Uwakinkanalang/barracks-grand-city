@@ -43,6 +43,6 @@ export class Touch {
     /* prompts stand right beside the buttons */ document.body.style.setProperty('--tap', `${wide + 12}px`);
   }
   update() {
-    const t = performance.now(), dt = (t - this.last) / 1000; this.last = t; if (!this.i.touch.on) return; if (this.more && (this.moreT -= dt) < 0) this.more = false; const n = this.now(), k = JSON.stringify(n); if (k !== this.key) { this.key = k; this.lay(buttons(n)); } this.root.classList.toggle('off', this.g.mode !== 'play'); if (n.seat === 'drive') { /* a keyboard attached to a tablet still works */ if (this.gas) this.i.gas = 1; if (this.brake) this.i.brake = 1; }
+    const t = performance.now(), dt = (t - this.last) / 1000; this.last = t; if (!this.i.touch.on) return; if (this.more && (this.moreT -= dt) < 0) this.more = false; const n = this.now(), k = JSON.stringify(n); if (k !== this.key) { this.key = k; this.lay(buttons(n)); } this.root.classList.toggle('off', this.g.mode !== 'play'); this.root.classList.toggle('along', n.seat === 'ride'); if (n.seat === 'drive') { /* a keyboard attached to a tablet still works */ if (this.gas) this.i.gas = 1; if (this.brake) this.i.brake = 1; }
   }
 }
