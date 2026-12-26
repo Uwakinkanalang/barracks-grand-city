@@ -63,6 +63,7 @@ A city can log players in with Discord, so their profile follows them to any dev
 - **Iron Tide Gym.** Buy a pass at the desk, then press E inside the band to train. Power makes punches harder, stamina lets you sprint for longer and toughness makes hits hurt less. Six good sets a day.
 - **Jobs.** Press T at any business to work a shift: cook noodles, fix arcade machines, tend bar, wash cars or drive a cab. Foundry Freight pays by the crate. Working in your own business, you keep everything.
 - **Arcade machines.** Go inside Pixel Harbor Arcade and press E at any cabinet: each one has B-Slot, B-Roulette, B-Mine, B-Talpak and B-Coinflip, with the limits and odds of B-Games. Barracks members bet Bcash, and the bot rolls and pays. Everyone else bets game money. A cash machine stands by the wall.
+- **Basketball.** Garden Street Court is always open, with two balls. Press E to pick one up or to steal it, hold left click to jump and let go at the top to shoot, run at the hoop and click to dunk, and right click to pass. Shots count 2 or 3, first to 21. The server keeps the balls and the score (`server/hoops.mjs`), so everyone on the court sees the same game.
 - **Hiring.** Open a business you own to hire players, set their cut from 50 to 80 percent, and see what each has earned you. Your share is kept for you while you are away. Each level adds room for two people.
 
 ## Phone
@@ -123,6 +124,8 @@ Moves are plain data in `src/render/moves.ts`: body poses over time, when each b
 | Attack, aim | Left click, right click | RT, LT |
 | Launch, or slam in the air, without a gun | Right click | LT |
 | Dodge, in a fight without a gun | R or C | B |
+| Basketball: pick up or steal | E | X |
+| Basketball: shoot or dunk, pass | Hold left click and let go at the top, right click | RT, LT |
 | Reload | R | B |
 | Switch weapon | Mouse wheel, Q, 1 to 7 | LB, RB |
 | Map | M | Back |

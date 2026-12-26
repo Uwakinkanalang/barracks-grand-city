@@ -24,7 +24,7 @@ export class Interact {
   private buy(price: number, then: () => void, msg: string) { const g = this.g; if (!spend(price)) { g.audio.ui('bad'); return 'Not enough money'; } then(); g.audio.ui('buy'); saveGame(); return msg; }
   update() {
     const g = this.g, p = g.player; this.prompts = []; if (g.mode !== 'play' || !p.alive || p.busy || g.tasks.now) return; const add = (key: Prompt['key'], text: string, act: () => void) => { if (!this.prompts.some((q) => q.key === key)) this.prompts.push({ key, text, act }); }, near = (x: number, z: number, r: number) => Math.hypot(p.x - x, p.z - z) < r;
-    g.jobs.prompts(add); if (p.interior) this.inside(add, near); else {
+    g.jobs.prompts(add); g.hoops.prompts(add); if (p.interior) this.inside(add, near); else {
       const v = p.vehicle, m = !g.jobs.now && g.missions.at(p.x, p.z, v ? 6 : 2.8); if (m && (!v || p.speed < 4)) add('interact', m.giver === 'none' ? `Start ${m.name}` : `Talk to ${m.who}`, () => g.menus.intro(m, () => g.missions.start(m)));
       for (const q of g.city.pois) { const r = q.type === 'garage' || q.type === 'hq' ? 9 : 2.6; if (!near(q.x, q.z, r)) continue; if (v && (q.type !== 'garage' && q.type !== 'hq' || p.speed > 3)) continue; if (!v && q.type === 'hq' && !near(q.x, q.z, 3)) continue; this.poi(q, add); }
       if (v?.spec.role === 'taxi' && !g.missions.active && p.speed < 6 && profile.getState().missions.includes('boots')) { const t = g.missions.available().find((q) => q.id === 'taxi'); if (t) add('job', 'Start a taxi shift', () => g.missions.start(t)); }

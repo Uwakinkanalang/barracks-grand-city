@@ -1,3 +1,4 @@
+import { COURT, FENCE, GATE } from '../../server/hoops.mjs';
 import { Rng, smooth, clamp01 } from '../core/math';
 
 /** Metres. x = east, z = south, y = up. */
@@ -32,7 +33,7 @@ export interface Building {
 }
 export type PropType = 'lamp' | 'palm' | 'tree' | 'bush' | 'bench' | 'bin' | 'hydrant' | 'cone' | 'dumpster' | 'container' | 'tank' | 'pump' | 'barrel' | 'crate' | 'umbrella' | 'fence' | 'hedge' | 'barrier' | 'antenna' | 'watertower' | 'newsbox' | 'planter' | 'table' | 'lounger';
 export interface Prop { type: PropType; x: number; y: number; z: number; rot: number; s: number; c?: string; len?: number }
-export type PoiType = 'hq' | 'gun' | 'clothes' | 'food' | 'store' | 'dealer' | 'garage' | 'police' | 'hospital' | 'property' | 'atm' | 'mission' | 'npc' | 'home' | 'gym' | 'work';
+export type PoiType = 'hq' | 'gun' | 'clothes' | 'food' | 'store' | 'dealer' | 'garage' | 'police' | 'hospital' | 'property' | 'atm' | 'mission' | 'npc' | 'home' | 'gym' | 'work' | 'court';
 export interface Poi { id: string; type: PoiType; name: string; x: number; z: number; rot: number }
 export interface Slot { x: number; z: number; rot: number; pool: 'street' | 'lot' | 'work' | 'lux' }
 export interface SignDef { text: string; x: number; y: number; z: number; rot: number; w: number; h: number; color: string; style: 'neon' | 'board' | 'road' | 'ad' }
@@ -283,10 +284,14 @@ export function generateCity(seed = 7741): CityData {
         for (let k = 0; k < 22; k++) {
           const x = rng.range(W + 2, E - 2), z = rng.range(N + 2, S - 2);
           if (Math.abs(x - bx) < 5 || Math.abs(z - bz) < 5 || (c === 3 && x < bx - 5 && z > bz + 5)) continue;
-          P(rng.chance(0.8) ? 'tree' : 'palm', x, z, rng.next() * 6, rng.range(0.8, 1.35));
+          const kind = rng.chance(0.8) ? 'tree' : 'palm', rot = rng.next() * 6, size = rng.range(0.8, 1.35); if (c !== 4 || Math.abs(x - COURT.x) > FENCE.x + 1.3 || Math.abs(z - COURT.z) > FENCE.z + 2.3) P(kind, x, z, rot, size);
         }
-        for (const s of [-1, 1]) { P('bench', bx + s * 9, bz + 3.6, Math.PI); P('bench', bx + 3.6, bz + s * 12, -Math.PI / 2); P('bin', bx + s * 12, bz + 3.6); }
-        for (const [x, z] of [[-12, -4], [12, 4], [-4, 14], [4, -14]]) { P('lamp', bx + x, bz + z, 0, 0.6); lights.push({ x: bx + x, y: 4.2, z: bz + z, color: '#ffd9a0', size: 1.2, reach: 12 }); }
+        if (c === 4) { // the basketball court takes the corner towards Garden St
+          ground.push({ x: COURT.x, z: COURT.z, w: FENCE.x * 2 + 0.3, d: FENCE.z * 2 + 0.3, y: COURT_Y, type: 'asphalt' }); for (const s of [-1, 1]) { P('bench', COURT.x + s * 4.2, COURT.z + FENCE.z + 1.1, Math.PI); for (const t of [-1, 1]) { P('lamp', COURT.x + s * 7.5, COURT.z + t * (FENCE.z + 1), t < 0 ? 0 : Math.PI, 1); lights.push({ x: COURT.x + s * 7.5, y: 7, z: COURT.z + t * (FENCE.z - 1.4), color: '#eef3ff', size: 1.7, reach: 17 }); } }
+          sign('GARDEN STREET COURT', COURT.x, 4, COURT.z + FENCE.z + 0.12, 0, 7, 0.9, '#ffb020'); poi('court', 'court', 'Garden Street Court', COURT.x, COURT.z + FENCE.z + 1.8, 0);
+        }
+        for (const s of [-1, 1]) { P('bench', bx + s * 9, bz + 3.6, Math.PI); if (c !== 4 || s > 0) P('bench', bx + 3.6, bz + s * 12, -Math.PI / 2); P('bin', bx + s * 12, bz + 3.6); }
+        for (const [x, z] of [[-12, -4], [12, 4], [-4, 14], [c === 4 ? -4 : 4, -14]]) { P('lamp', bx + x, bz + z, 0, 0.6); lights.push({ x: bx + x, y: 4.2, z: bz + z, color: '#ffd9a0', size: 1.2, reach: 12 }); }
         break;
       }
       case 'SP': {
@@ -497,6 +502,12 @@ export function generateCity(seed = 7741): CityData {
   return { yards, nodes, edges, types, buildings, props, pois, slots, signs, lights, ground, ramps, tags };
 }
 
+/** The basketball court lies just above the grass of the park around it. */
+export const COURT_Y = CURB + 0.05;
+/** The fence around the court, a run at a time, with a gate in the south and one in the west, clear of the hoop. */
+export function courtFence() {
+  const { x, z } = COURT, w = x - FENCE.x, e = x + FENCE.x, n = z - FENCE.z, s = z + FENCE.z, run = (x1: number, z1: number, x2: number, z2: number) => ({ x1, z1, x2, z2 }); return [run(w, n, e, n), run(e, n, e, s), run(e, s, x + GATE, s), run(x - GATE, s, w, s), run(w, s, w, z + 5 + GATE), run(w, z + 5 - GATE, w, n)];
+}
 /** Nearest point to (x, z) that is clear of every building by `r` metres. */
 export function freeSpot(buildings: Building[], x: number, z: number, r: number) {
   const hit = (px: number, pz: number) => buildings.some((b) => b.solid && b.y < 2 && Math.abs(px - b.x) < b.w / 2 + r && Math.abs(pz - b.z) < b.d / 2 + r);

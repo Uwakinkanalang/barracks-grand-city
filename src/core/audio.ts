@@ -51,6 +51,13 @@ export class GameAudio {
   crash(dv: number, x?: number, z?: number) { if (!this.gate('crash', 90)) return; const [v, p] = this.at(x, z, 22), k = clamp01(dv / 14) * v; this.burst(0.65 * k + 0.06 * v, 0.14 + k * 0.3, 'lowpass', 2400, 160, p); this.tone(0.35 * k, 0.2, 'triangle', 120, 40, p); if (dv > 7) for (let i = 0; i < 5; i++) this.tone(0.04 * k, 0.2, 'sine', 2300 + Math.random() * 3000, 1800, p, 0.03 + Math.random() * 0.25); }
   boom(x: number, z: number) { const [v, p] = this.at(x, z, 60); this.burst(1 * v, 1.5, 'lowpass', 1100, 50, p); this.tone(0.9 * v, 0.7, 'sine', 95, 26, p); }
   thunder() { this.burst(0.35, 2.8, 'lowpass', 420, 50, (Math.random() - 0.5) * 0.8, 0.7, 0.5 + Math.random() * 1.6); }
+  /** The basketball: what it hit, how hard and where. */
+  ball(k: 'floor' | 'rim' | 'board' | 'fence' | 'in' | 'hands' | 'dunk' | '', hard: number, x: number, z: number) {
+    const [v, p] = this.at(x, z, 12), h = clamp(hard / 6, 0.08, 1) * v; if (!k || v < 0.01 || !this.gate('ball' + k, 50)) return;
+    switch (k) { case 'floor': this.tone(0.42 * h, 0.13, 'sine', 128 + hard * 7, 66, p); this.burst(0.2 * h, 0.05, 'lowpass', 1500, 260, p); break; case 'dunk': this.tone(0.5 * v, 0.2, 'sine', 120, 48, p); this.burst(0.3 * v, 0.12, 'bandpass', 900, 260, p); // and the rim rings
+      case 'rim': this.tone(0.17 * h, 0.55, 'triangle', 590, 583, p); this.tone(0.1 * h, 0.36, 'sine', 1420, 1404, p); this.tone(0.05 * h, 0.22, 'sine', 2630, 2610, p); this.burst(0.14 * h, 0.04, 'bandpass', 2600, 1100, p); break; case 'board': this.tone(0.3 * h, 0.12, 'sine', 215, 118, p); this.burst(0.24 * h, 0.08, 'bandpass', 950, 300, p); break;
+      case 'fence': this.burst(0.24 * h, 0.3, 'bandpass', 3900, 2300, p, 3); this.burst(0.12 * h, 0.18, 'bandpass', 1500, 900, p, 4, 0.03); break; case 'in': this.burst(0.26 * v, 0.24, 'bandpass', 4600, 1500, p, 1.1); this.burst(0.12 * v, 0.14, 'highpass', 5200, 3000, p, 0.7, 0.05); break; case 'hands': this.burst(0.16 * v, 0.05, 'lowpass', 1300, 320, p); this.tone(0.12 * v, 0.06, 'sine', 170, 110, p); }
+  }
   step(hard: boolean, run: boolean) { this.burst(run ? 0.055 : 0.03, 0.055, hard ? 'bandpass' : 'lowpass', hard ? 1500 : 600, hard ? 700 : 250); }
   splash() { this.burst(0.3, 0.6, 'bandpass', 1300, 400); }
   reload() { this.burst(0.12, 0.05, 'highpass', 2600, 2200); this.burst(0.15, 0.06, 'highpass', 2000, 1700, 0, 1, 0.42); }

@@ -11,6 +11,7 @@ import type { Bet, Settled } from '../../server/wagers.mjs';
 import { teller, type Answer, type Op } from '../game/teller';
 import type { Vehicle } from '../game/vehicle';
 import { packAct, unpackAct } from '../render/boarding';
+import { hoopOf, hoopWord } from '../render/ballplay';
 import { DODGE, MOVES, type Move } from '../render/moves';
 import { Rig, lookFrom, type Look, type Stance } from '../render/characters';
 import { VEHICLES } from '../render/vehicles';
@@ -29,7 +30,7 @@ const blank = (): Book => ({ friends: [], asked: [], sent: [], blocked: [], unre
 type CarState = [string, string, number, number, number, number, number, number, number, number, number, number, number?];
 type State = [number, number, number, number, number, string, string, number, number, string, number, number, number, (CarState | null)?, number?];
 
-const STANCES = new Set(['move', 'air', 'swim', 'sit', 'ride', 'dead', 'down', 'handsup', 'arrest', 'bench', 'squat', 'work', 'dance', 'lounge', 'recline']), DELAY = 0.16, qa = new THREE.Quaternion(), qb = new THREE.Quaternion(), clock = () => performance.now() / 1000;
+const STANCES = new Set(['move', 'air', 'swim', 'sit', 'ride', 'dead', 'down', 'handsup', 'arrest', 'bench', 'squat', 'work', 'dance', 'lounge', 'recline']); export const DELAY = 0.16; const qa = new THREE.Quaternion(), qb = new THREE.Quaternion(), clock = () => performance.now() / 1000;
 /** The hand-to-hand move another player is making, if their pose names one we know. */
 const moveOf = (s: string) => (s === 'm:dodge' ? DODGE : s.startsWith('m:') && Object.hasOwn(MOVES, s.slice(2)) ? MOVES[s.slice(2)] : null);
 const mix = (a: number, b: number, k: number) => a + (b - a) * k;
@@ -42,7 +43,7 @@ export function address(s: string): string {
 
 /** Another player in the city, shown slightly in the past so their movement stays smooth between updates. */
 export class Remote {
-  rig = new Rig(); look: Look; car: Vehicle | null = null; x = 0; y = 0; z = 0; heading = 0; inst = ''; out = { x: 0, z: 0 }; quiet = 0; /** Health from 0 to 100, or -1 while their page does not say. */ hp = -1; private buf: { t: number; s: State }[] = []; private acts = -1; private move: Move | null = null; private arc = 0; private hot = 0;
+  rig = new Rig(); look: Look; car: Vehicle | null = null; x = 0; y = 0; z = 0; heading = 0; inst = ''; out = { x: 0, z: 0 }; quiet = 0; /** Health from 0 to 100, or -1 while their page does not say. */ hp = -1; private buf: { t: number; s: State }[] = []; private acts = -1; private move: Move | null = null; private arc = 0; private hot = 0; private act = 0;
   constructor(private g: Game, readonly id: string, public name: string, look: Appearance) { this.look = lookFrom(look); this.rig.snap = true; }
   push(s: State) { const t = clock(), last = this.buf.at(-1); this.buf.push({ t: last ? Math.max(t, last.t + 0.001) : t, s }); if (this.buf.length > 24) this.buf.shift(); }
   wear(l: Appearance) { this.look = lookFrom(l); if (this.car) this.g.setCrew(this.car, this.look); }
@@ -53,7 +54,7 @@ export class Remote {
       const spec = VEHICLES.find((v) => v.id === C[0]) || VEHICLES[0]; if (!this.car || this.car.spec !== spec || !g.vehicles.includes(this.car)) { this.dropCar(); const L = this.left; if (L && L.spec === spec && L.color === C[1] && g.vehicles.includes(L) && Math.hypot(L.x - this.x, L.z - this.z) < 9) { this.car = L; this.left = null; L.driver = 'ai'; } else { this.clearLeft(); this.car = g.spawnVehicle(spec.id, C[1], this.x, this.z, this.heading); this.car.puppet(this.id); } g.setCrew(this.car, this.look); } const v = this.car, ca = a.s[13] || C, cb = b.s[13] || C, sp = mix(ca[6], cb[6], k); if (v.color !== C[1]) { v.color = C[1]; v.paint.set(C[1]); }
       qa.set(ca[2], ca[3], ca[4], ca[5]).normalize(); qb.set(cb[2], cb[3], cb[4], cb[5]).normalize(); qa.slerp(qb, far ? Math.round(k) : k); this.x += Math.sin(this.heading) * sp * over; this.z += Math.cos(this.heading) * sp * over; v.follow(this.x, this.y, this.z, qa, sp, mix(ca[7], cb[7], k), dt); v.brake = C[9]; v.siren = C[10]; v.damage = C[11]; const ba = unpackAct(ca[12]), bb = unpackAct(cb[12]), now = k > 0.5 ? bb : ba; v.berth = now ? { ...now, t: ba && bb && ba.act === bb.act ? mix(ba.t, bb.t, k) : now.t, off: { x: 0, z: 0, yaw: 0 } } : null; return;
     }
-    if (this.car) this.leave(); if (this.left && Math.hypot(this.left.x - this.x, this.left.z - this.z) > 140) this.clearLeft(); const r = this.rig, st = S[5] === 'crouch' ? 'move' : S[5]; r.speed = mix(a.s[4], b.s[4], k); r.crouch = S[5] === 'crouch'; r.strafe = st === 'face'; r.held = st === 'phone' ? 1 : st === 'selfie' ? 2 : 0; const fm = moveOf(st); r.stance = (fm ? (this.x < 1500 && this.y > g.surface(this.x, this.z, this.y + 0.5) + 0.35 ? 'air' : 'move') : STANCES.has(st) ? st : 'move') as Stance; r.guard = (this.hot -= dt) > 0 ? 1 : 0; r.weapon = (S[6] in WEAPONS ? S[6] : 'fists') as WeaponId; r.aim = S[7]; r.aimPitch = S[8]; r.carry = false; if (r.stance === 'bench' || r.stance === 'squat') r.effort = 0.5 - 0.5 * Math.cos(clock() * 3);
+    if (this.car) this.leave(); if (this.left && Math.hypot(this.left.x - this.x, this.left.z - this.z) > 140) this.clearLeft(); const r = this.rig, st = S[5] === 'crouch' ? 'move' : S[5]; r.speed = mix(a.s[4], b.s[4], k); r.crouch = S[5] === 'crouch'; r.strafe = st === 'face'; r.held = st === 'phone' ? 1 : st === 'selfie' ? 2 : 0; const fm = moveOf(st), ho = hoopOf(st); if (ho !== this.act) { this.act = ho; r.hoop = ho; } r.stance = (fm || ho ? (this.x < 1500 && this.y > g.surface(this.x, this.z, this.y + 0.5) + 0.35 ? 'air' : 'move') : STANCES.has(st) ? st : 'move') as Stance; r.guard = (this.hot -= dt) > 0 ? 1 : 0; r.weapon = (S[6] in WEAPONS ? S[6] : 'fists') as WeaponId; r.aim = S[7]; r.aimPitch = S[8]; r.carry = false; if (r.stance === 'bench' || r.stance === 'squat') r.effort = 0.5 - 0.5 * Math.cos(clock() * 3);
     if (this.acts >= 0 && S[10] !== this.acts) { const w = WEAPONS[r.weapon]; if (fm) { r.play(fm); this.move = fm === DODGE ? null : (fm as Move); this.arc = 0; this.hot = 4; } else if (w.mag) { r.recoil = 1; if (this.near(60)) { const s = Math.sin(this.heading), c = Math.cos(this.heading); g.fx.muzzle(this.x + s * 0.75 - c * 0.15, this.y + 1.42, this.z + c * 0.75 + s * 0.15); g.audio.shot(w.id, this.x, this.z); } } else { r.punch = 1; r.punchSide = -r.punchSide; } } this.acts = S[10];
     const floor = this.x > 1500 ? 0 : g.surface(this.x, this.z, this.y + 0.3); r.seat = this.y - floor; if ((this.x > 1500 && this.y > 0.1) || r.stance === 'lounge' || r.stance === 'recline') r.under = [floor - this.y, floor - this.y]; else if (this.near(30)) footing(r, this.x, this.y, this.z, this.heading, g.surface); r.update(dt);
     const m = this.move; if (m) { while (this.arc < m.blows.length && r.ct >= m.blows[this.arc].t - 0.05) { if (this.near(60)) g.slashes.swing(this.x, this.y, this.z, this.heading, m, this.arc); this.arc++; } if (r.clip !== m || this.arc >= m.blows.length) this.move = null; }
@@ -124,6 +125,7 @@ export class Net {
       case 'welcome': this.me = m.you; for (const p of m.people) this.who(p); for (const [id, s] of m.states) this.saw(id, s); g.syncClock(m.hour, true); this.tell(m.now); if (!teller.live) for (const w of pendingWires(this.city)) this.send({ t: 'wire', id: w.id, to: w.to, amount: w.amount }); break;
       case 'person': { const old = this.people.get(m.p.id); this.who(m.p); if (m.p.id !== this.me && !!old?.on !== m.p.on) H.toast(m.p.on ? `${m.p.name} joined the city` : `${m.p.name} left the city`); break; }
       case 's': for (const [id, s] of m.s) this.saw(id, s); break;
+      case 'hoop': g.hoops.hear(m); break;
       case 'clock': g.syncClock(m.hour); this.tell(m.now); break;
       case 'chat': H.social.line(m.name, m.text, m.from === this.me); this.room = [...this.room.slice(-39), { from: m.from, name: m.name, text: m.text, at: Date.now() + cityClock.skew }]; g.phone.ui.draw(); break;
       case 'book': this.book = { ...blank(), ...m }; g.phone.ui.draw(); break;
@@ -146,7 +148,7 @@ export class Net {
   private tell(now: unknown) { if (typeof now === 'number' && Number.isFinite(now)) cityClock.skew = now - Date.now(); }
   answer(a: Ask, yes: boolean) { this.asks = this.asks.filter((q) => q !== a); this.send({ t: 'answer', id: a.id, yes }); this.g.audio.ui(yes ? 'ok' : 'back'); }
   private state() {
-    const p = this.g.player, F = this.g.fight, v = p.vehicle || p.aboard, r = p.rig, n = (x: number, d = 100) => Math.round(x * d) / d, out = p.interior ? this.g.returnTo : p, s: State = [n(p.x), n(v ? v.pos.y : p.pos.y, 1000), n(p.z), n(p.heading, 1000), n(v ? Math.abs(v.speed) : r.speed), F.move ? 'm:' + F.move.id : F.dodging ? 'm:dodge' : r.stance === 'move' && r.held ? (r.held === 2 ? 'selfie' : 'phone') : r.stance === 'move' && r.crouch ? 'crouch' : r.stance === 'move' && r.strafe && r.aim < 0.5 ? 'face' : r.stance, r.weapon, r.aim > 0.5 ? 1 : 0, n(r.aimPitch), this.here, p.acts & 255, n(out.x), n(out.z)];
+    const p = this.g.player, F = this.g.fight, v = p.vehicle || p.aboard, r = p.rig, n = (x: number, d = 100) => Math.round(x * d) / d, out = p.interior ? this.g.returnTo : p, s: State = [n(p.x), n(v ? v.pos.y : p.pos.y, 1000), n(p.z), n(p.heading, 1000), n(v ? Math.abs(v.speed) : r.speed), F.move ? 'm:' + F.move.id : F.dodging ? 'm:dodge' : r.hoop && (r.stance === 'move' || r.stance === 'air') ? hoopWord(r.hoop) : r.stance === 'move' && r.held ? (r.held === 2 ? 'selfie' : 'phone') : r.stance === 'move' && r.crouch ? 'crouch' : r.stance === 'move' && r.strafe && r.aim < 0.5 ? 'face' : r.stance, r.weapon, r.aim > 0.5 ? 1 : 0, n(r.aimPitch), this.here, p.acts & 255, n(out.x), n(out.z)];
     if (v) { const q = v.quat; s[0] = n(v.pos.x); s[2] = n(v.pos.z); s.push([v.spec.id, v.color, n(q.x, 1e4), n(q.y, 1e4), n(q.z, 1e4), n(q.w, 1e4), n(v.speed), n(v.wheel), v.head ? 1 : 0, v.brake ? 1 : 0, v.siren ? 1 : 0, n(v.damage), packAct(v.berth)]); } else s.push(null); s.push(Math.ceil(this.g.player.hp)); const j = JSON.stringify(s); if (j === this.lastSent && this.idle++ < 18) return; this.idle = 0; this.lastSent = j; this.send({ t: 'state', s });
   }
   private idle = 0;

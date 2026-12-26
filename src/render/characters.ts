@@ -1,8 +1,10 @@
 import * as THREE from 'three';
 import type { Appearance, WeaponId } from '../core/store';
 import { clamp01, pick, rand, wrapAngle } from '../core/math';
+import { Detail } from './detail';
 import { Gait, HIP, STAND, Sole, TURN, bend } from './gait';
 import { patch } from './shared';
+import { ACTS, HOOP, beatsAt, pushAt, type HoopAct } from './ballplay';
 import { settle, type Perch, type Place } from './boarding';
 import { FISTS_UP, GUARD, pose, type Clip, type Pose } from './moves';
 import { PARTS, PeopleMeshes, bindPose, sculpt, treads, type PartName } from './people';
@@ -123,6 +125,7 @@ export class Rig {
   /** A hand-to-hand move playing over the usual pose, and how far a fighting stance has taken over. */ clip: Clip | null = null; ct = 0; guard = 0; turn = 0; tilt = 0; private pace = 1; private ready = 0; private left = 0;
   /** How high the hips are above the floor while sitting, so the feet can reach it. */ seat = 0.56; private sat = false; private calm = 0; /** Height of the hips above the ground, as last drawn. */ private over = 0;
   /** The vehicle someone sits in, or is getting into or out of. It decides where the hands and feet go. */ perch: Perch | null = null; /** Where in that vehicle the body is. */ place: Place = { x: 0, y: 0, z: 0, yaw: 0, door: 0, level: 1, fit: 1 }; private held2 = 0;
+  /** What the person does with a basketball, for how long, where the ball is in its bounce, and how high it was when it left the hand. */ hoop: HoopAct = 0; ht = 0; beat = 0; drop = 0.8; private hooped: HoopAct = 0;
   /** Counts footsteps as they land. */ steps = 0; private go = 0; private flow = 0; private low = 0; private was = 0; private surge = 0; private bank = 0; private back = 1; private twist = 0; private shuffle = 0; private fly = 0; /** The speed the steps are shaped for. It trails the real one, so a walk grows into a run over a step or two. */ private form = 0; private spot = { x: 0, z: 0, h: 0, on: false }; private last = { x: 0, z: 0, h: 0, on: false };
   /** Where someone stands and faces, so their legs can follow the way they really move. */
   stand(x: number, z: number, h: number) { const s = this.spot; s.x = x; s.z = z; s.h = h; s.on = true; }
@@ -198,10 +201,11 @@ export class Rig {
       if (this.held === 1) { set(7, -0.5, 0.32, -0.06); set(8, -1.72, 0.12); set(9, 0.12); set(3, 0.36, -0.1); set(2, 0.06); } else if (this.held === 2) { set(7, -1.42, 0.12, -0.12); set(8, -0.12); set(9, -1.25); set(3, -0.02, 0.05); set(4, 0.02, 0, 0.14); set(5, -0.3); }
       if (this.weapon === 'blade' && !this.carry && !this.held) { set(7, -0.12, 0, -0.24); set(8, -1.95); set(9, 0.1); } // resting on the shoulder
       const on = this.guard && !this.clip && this.stance === 'move' ? 1 : 0; this.ready += (on - this.ready) * (1 - Math.exp(-9 * dt)); if (this.ready > 0.02) { const G = this.weapon === 'fists' ? FISTS_UP : GUARD, still = 1 - clamp01(v / 1.4); pose({ dur: 1, keys: [{ t: 0, p: upper(G) }] }, 0, t, this.ready * (0.45 + 0.55 * still)); if (still > 0) { pose({ dur: 1, keys: [{ t: 0, p: G }] }, 0, t, this.ready * still); t[33] += Math.sin(T * 5) * 0.05; t[42] += Math.sin(T * 5) * 0.05; } }
+      if (this.hoop !== this.hooped) { this.hooped = this.hoop; this.ht = this.beat = 0; } if (this.hoop === HOOP.dribble) { const on = this.beat + dt * beatsAt(v); this.beat = this.stance === 'air' && (Math.floor(on) > Math.floor(this.beat) || this.beat % 1 < 0.03) ? Math.round(this.beat) : on; const e = pushAt(this.beat % 1); set(7, -0.3 - e * 0.06, 0.02, -0.16); set(8, -1.38 + e * 0.6, 0, 0.02); set(9, 0, 1.2, -0.3 + e * 0.55); t[3] += 0.08; t[6] += 0.04; t[9] -= 0.06; t[7] += e * 0.05; rate = Math.max(rate, 32); } else if (this.hoop) { this.ht += dt; const q = ACTS[this.hoop]; if (this.ht >= q.dur && this.hoop !== HOOP.shoot) this.hoop = 0; else { pose(q, Math.min(this.ht, q.dur), t, Math.min(1, this.ht / 0.05)); rate = 40; } }
       if (this.hit > 0 && !this.clip) { t[3] -= this.hit * 0.3; t[6] -= this.hit * 0.25; t[10] += this.hit * 0.4; }
     }
     this.left *= Math.exp(-16 * dt); this.turn = this.left; this.tilt = 0; const C = this.clip; if (C) { this.ct += dt * this.pace; if (this.ct >= C.dur || (this.stance !== 'move' && this.stance !== 'air')) this.clip = null; else { const q = pose(C, this.ct, t, Math.min(1, this.ct / 0.05, (C.dur - this.ct) / 0.12)); this.turn += q.turn; this.tilt = q.tilt; rate = 46; } }
-    const own = this.stance === 'move' && !this.clip && this.ready < 0.05; if (auto && !own) for (const o of [30, 39]) t[o + 6] = Math.max(-0.95, Math.min(0.5, -(t[0] + t[o] + t[o + 3]))); // ankles keep the soles flat
+    const own = this.stance === 'move' && !this.clip && this.ready < 0.05 && this.hoop < HOOP.shoot; if (auto && !own) for (const o of [30, 39]) t[o + 6] = Math.max(-0.95, Math.min(0.5, -(t[0] + t[o] + t[o + 3]))); // ankles keep the soles flat
     if (this.stance === 'move' && !this.clip && Math.abs(this.twist) > 0.01) { t[1] += this.twist; t[4] -= this.twist * 0.5; t[7] -= this.twist * 0.5; } // legs point the way they walk while the chest keeps facing the target
     this.flow = own ? Math.min(1, this.flow + dt * 4) : 0;
     const down = this.stance === 'lounge' || this.stance === 'recline'; if (down !== this.sat) { this.sat = down; this.calm = 0.8; } this.calm = Math.max(0, this.calm - dt); if (this.calm > 0) rate = Math.min(rate, 6.5); // nobody drops into a chair
@@ -234,30 +238,38 @@ export function skeleton(c: CharView, W: Float64Array, D: Float32Array, row: num
 const seenW = new Float64Array(BONES * 12), seenD = new Float32Array(BONES * 12); let seenFix: (number[] | null)[] | null = null;
 /** Where someone's eyes are and which way their head points: position, then the directions that are right for them ahead and up. */
 export function eyesOf(c: CharView, at: THREE.Vector3, ahead: THREE.Vector3) { skeleton(c, seenW, seenD, 0, (seenFix ??= J.map(() => null))); const W = seenW, o = 36, y = 0.152, z = 0.085; at.set(W[o + 3] + W[o + 1] * y + W[o + 2] * z, W[o + 7] + W[o + 5] * y + W[o + 6] * z, W[o + 11] + W[o + 9] * y + W[o + 10] * z); ahead.set(W[o + 2], W[o + 6], W[o + 10]).normalize(); return at; }
+/** The middle of someone's palms, right then left, and which way each palm faces. */
+export function palmsOf(c: CharView, right: THREE.Vector3, left: THREE.Vector3, faceR: THREE.Vector3, faceL: THREE.Vector3) { skeleton(c, seenW, seenD, 0, (seenFix ??= J.map(() => null))); const W = seenW; for (const [o, at, face, s] of [[108, right, faceR, 1], [72, left, faceL, -1]] as const) { face.set(W[o], W[o + 4], W[o + 8]).multiplyScalar(s).normalize(); at.set(W[o + 3] - W[o + 1] * 0.085, W[o + 7] - W[o + 5] * 0.085, W[o + 11] - W[o + 9] * 0.085); } }
+/** Where each shoe darkens the ground: its middle, the way it points, and how much of the shade is left as the foot lifts. */
+export function treadsOf(c: CharView) { skeleton(c, seenW, seenD, 0, (seenFix ??= J.map(() => null))); return shade(c, seenW); }
+const OFF_GROUND = new Set(['air', 'swim', 'sit', 'ride']);
+function shade(c: CharView, W: Float64Array) { const out: { x: number; y: number; z: number; yaw: number; size: number }[] = []; if (OFF_GROUND.has(c.rig.stance)) return out; for (const [i, b] of [12, 15].entries()) { const o = b * 12, y = c.y + (c.rig.under?.[i] ?? 0), size = 1 - Math.max(0, W[o + 7] - y - 0.1) / 0.24; if (size > 0.05) out.push({ x: W[o + 3] + W[o + 2] * 0.05, y, z: W[o + 11] + W[o + 10] * 0.05, yaw: Math.atan2(W[o + 2], W[o + 10]), size }); } return out; }
+/** A soft dark spot, laid flat. */
+function smudge() { const n = 32, d = new Uint8Array(n * n * 4); for (let i = 0; i < n * n; i++) { const r = Math.hypot((i % n) - n / 2 + 0.5, Math.floor(i / n) - n / 2 + 0.5) / (n / 2); d[i * 4 + 3] = 225 * Math.max(0, 1 - r * r) ** 2; } const t = new THREE.DataTexture(d, n, n); t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true; const m = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, fog: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), 96); m.count = 0; m.frustumCulled = false; return m; }
 /** Everything worn or grown above the neck. */
 const ABOVE = new Set(PARTS.map((n, i) => (/^(headf?|browsf?|eyes|hair\d|cap|officer|shades|specs|bandana)$/.test(n) ? i : -1)).filter((i) => i >= 0));
 const GRIP = PARTS.indexOf('grip'), HANDS = PARTS.indexOf('hands'), JACKET = PARTS.indexOf('jacket'), ZIP = PARTS.indexOf('ziptop'), HATS = [PARTS.indexOf('cap'), PARTS.indexOf('officer')], FACE_ONLY = new Set([PARTS.indexOf('eyes'), PARTS.indexOf('brows'), PARTS.indexOf('browsf')]);
 export class CharacterRenderer {
-  readonly group = new THREE.Group(); private data: Float32Array; private tex: THREE.DataTexture; private meshes: PeopleMeshes; private fix = limbFix(); private n = 0; private guns = new Map<WeaponId, THREE.InstancedMesh>(); private phones = new THREE.InstancedMesh(handset(), new THREE.MeshBasicMaterial({ vertexColors: true }), 24); private M = new THREE.Matrix4(); private eye = new THREE.Vector3(); private zoom = 1;
+  readonly group = new THREE.Group(); private data: Float32Array; private tex: THREE.DataTexture; private meshes: PeopleMeshes; private fix = limbFix(); private n = 0; private guns = new Map<WeaponId, THREE.InstancedMesh>(); private phones = new THREE.InstancedMesh(handset(), new THREE.MeshBasicMaterial({ vertexColors: true }), 24); private M = new THREE.Matrix4(); private eye = new THREE.Vector3(); private zoom = 1; private detail = new Detail(); private spots = smudge();
   constructor(private max = 96) {
     this.data = new Float32Array(TW * max * 4); this.tex = new THREE.DataTexture(this.data, TW, max, THREE.RGBAFormat, THREE.FloatType); this.meshes = new PeopleMeshes(this.tex, max); this.group.add(this.meshes.group);
     const gm = patch(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.4, metalness: 0.55 }), { key: 'gun' });
-    for (const id of ['bat', 'blade', 'pistol', 'smg', 'shotgun', 'rifle'] as WeaponId[]) { const im = new THREE.InstancedMesh(weaponGeometry(id), gm, 40); im.count = 0; im.frustumCulled = false; im.castShadow = true; this.guns.set(id, im); this.group.add(im); } this.phones.count = 0; this.phones.frustumCulled = false; this.group.add(this.phones);
+    for (const id of ['bat', 'blade', 'pistol', 'smg', 'shotgun', 'rifle'] as WeaponId[]) { const im = new THREE.InstancedMesh(weaponGeometry(id), gm, 40); im.count = 0; im.frustumCulled = false; im.castShadow = true; this.guns.set(id, im); this.group.add(im); } this.phones.count = 0; this.phones.frustumCulled = false; this.group.add(this.phones, this.spots);
   }
   /** Detail follows how large someone appears on screen, so zooming in sharpens them too. */
-  begin(cam?: THREE.PerspectiveCamera) { this.n = 0; this.meshes.begin(); if (cam) { this.eye.copy(cam.position); this.zoom = Math.tan((cam.fov * Math.PI) / 360) / 0.55; } for (const g of this.guns.values()) g.count = 0; this.phones.count = 0; }
+  begin(cam?: THREE.PerspectiveCamera) { this.n = 0; this.detail.begin(); this.meshes.begin(); if (cam) { this.eye.copy(cam.position); this.zoom = Math.tan((cam.fov * Math.PI) / 360) / 0.55; } for (const g of this.guns.values()) g.count = 0; this.phones.count = this.spots.count = 0; }
   add(c: CharView) {
     if (this.n >= this.max || c.visible === false) return;
     const slot = this.n++, row = slot * TW * 4, D = this.data, r = c.rig, W = tmpW; skeleton(c, W, D, row, this.fix);
     D.set(c.look.pal, row + 48 * 4); const L = c.look, e = row + 61 * 4; D[e] = L.gender; D[e + 1] = L.bulk; D[e + 2] = L.shape; D[e + 4] = L.hair + L.gender * 100; D[e + 5] = L.parts.includes(JACKET) ? 1 : L.parts.includes(ZIP) ? 2 : 0; D[e + 6] = HATS.some((h) => L.parts.includes(h)) ? 1 : 0; D[e + 7] = L.weave + L.print * 10;
-    const far = Math.hypot(c.x - this.eye.x, c.y + 1 - this.eye.y, c.z - this.eye.z) * this.zoom, lod = far < 4.6 ? 0 : far < 9 ? 1 : far < 25 ? 2 : 3; for (const p of L.parts) if (c.own && ABOVE.has(p)) this.meshes.shadow(p, slot); else if (lod < 3 || !FACE_ONLY.has(p)) this.meshes.add(p, lod, slot);
+    const far = Math.hypot(c.x - this.eye.x, c.y + 1 - this.eye.y, c.z - this.eye.z) * this.zoom, lod = this.detail.of(far); if (lod < 3) for (const f of shade(c, W)) if (this.spots.count < 96) { const s = Math.sin(f.yaw), k = Math.cos(f.yaw), w = 0.33 * f.size, l = 0.56 * f.size; this.M.set(k * w, 0, s * l, f.x, 0, 1, 0, f.y + 0.012, -s * w, 0, k * l, f.z, 0, 0, 0, 1); this.spots.setMatrixAt(this.spots.count++, this.M); } for (const p of L.parts) if (c.own && ABOVE.has(p)) this.meshes.shadow(p, slot); else if (lod < 3 || !FACE_ONLY.has(p)) this.meshes.add(p, lod, slot);
     this.meshes.add(r.weapon !== 'fists' || r.punch > 0 || r.clip || r.guard || r.carry || r.held || r.stance === 'bench' || r.stance === 'squat' || r.stance === 'work' || r.stance === 'sit' || r.stance === 'ride' || r.stance === 'phone' ? GRIP : HANDS, lod, slot);
     const phone = r.held && r.stance === 'move' && !r.carry && !r.filming, g = phone ? this.phones : showsWeapon(r) ? this.guns.get(r.weapon) : undefined; if (g && g.count < (phone ? 24 : 40)) {
       const o = 9 * 12, u = W[o + 1], v = W[o + 5], w = W[o + 9]; // hand joint, gripped just below the wrist
       this.M.set(W[o], W[o + 2], -u, W[o + 3] - u * 0.06, W[o + 4], W[o + 6], -v, W[o + 7] - v * 0.06, W[o + 8], W[o + 10], -w, W[o + 11] - w * 0.06, 0, 0, 0, 1); g.setMatrixAt(g.count++, this.M);
     }
   }
-  end() { this.meshes.end(); this.tex.needsUpdate = true; for (const g of this.guns.values()) g.instanceMatrix.needsUpdate = true; this.phones.instanceMatrix.needsUpdate = true; }
+  end() { this.meshes.end(); this.tex.needsUpdate = true; for (const g of this.guns.values()) g.instanceMatrix.needsUpdate = true; this.phones.instanceMatrix.needsUpdate = this.spots.instanceMatrix.needsUpdate = true; }
 }
 /** The phone in someone's hand: a dark slab with a lit screen facing its owner. */
 function handset(): THREE.BufferGeometry {

@@ -1,9 +1,9 @@
 import { clamp } from '../core/math';
-import { G_CAR, G_PLAYER, G_STATIC, RAPIER, groups, type Physics } from './physics';
+import { G_CAR, G_FENCE, G_PLAYER, G_STATIC, RAPIER, groups, type Physics } from './physics';
 
 /** Tallest ledge that can be walked up without jumping. */
 export const STEP_UP = 0.42;
-const RADIUS = 0.3, HALF = 0.36, MID = STEP_UP + HALF + RADIUS, SOLID = groups(G_PLAYER, G_STATIC | G_CAR);
+const RADIUS = 0.3, HALF = 0.36, MID = STEP_UP + HALF + RADIUS, SOLID = groups(G_PLAYER, G_STATIC | G_CAR | G_FENCE);
 
 /**
  * Walks a body around the city. The capsule floats above the ground and only ever meets walls, cars and props;
@@ -20,7 +20,7 @@ export class Walker {
   place(x: number, y: number, z: number) { this.x = x; this.y = y; this.z = z; this.grounded = false; this.body.setTranslation({ x, y: y + MID, z }, true); this.body.setNextKinematicTranslation({ x, y: y + MID, z }); }
   /** Put the body out of the way while its owner is in a vehicle. */
   park(x: number, y: number, z: number) { this.x = x; this.y = y; this.z = z; this.body.setNextKinematicTranslation({ x, y: -60, z }); }
-  private hits(x: number, y: number, z: number, a: number, reach: number) { return this.phys.cast(x, y + 0.9, z, Math.sin(a), 0, Math.cos(a), reach, G_STATIC | G_CAR) >= 0; }
+  private hits(x: number, y: number, z: number, a: number, reach: number) { return this.phys.cast(x, y + 0.9, z, Math.sin(a), 0, Math.cos(a), reach, G_STATIC | G_CAR | G_FENCE) >= 0; }
   /** Held between two things, one on either side. */
   get squeezed() { for (let k = 0; k < 4; k++) { const a = (k * Math.PI) / 4; if (this.hits(this.x, this.y, this.z, a, 0.42) && this.hits(this.x, this.y, this.z, a + Math.PI, 0.42)) return true; } return false; }
   /** Step out to the nearest open ground at about the same height. */

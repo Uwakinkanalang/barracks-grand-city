@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { COURT, HOOPS, SPOTS, aim } from '../server/hoops.mjs';
 import { startServer } from '../server/server.mjs';
 
 interface Msg { t: string; [k: string]: any }
@@ -48,10 +49,17 @@ describe('online play', () => {
   it('takes on anyone while a business is hiring, up to its limit', async () => {
     const o = new Player('Boss'), W = ['Uma', 'Vik', 'Xan'].map((n) => new Player(n)); await o.join({ biz: { club: { level: 1, hiring: true, share: 0.5 } } }); for (const w of W) await w.join(); await o.leave(); for (const w of W) { w.send({ t: 'apply', owner: o.id, biz: 'club' }); await w.get('note', (m) => /hired|no room/.test(m.text)); } expect(srv.world.d.contracts.filter((c: any) => c.biz === 'club').length).toBe(2); W[0].send({ t: 'quit', owner: o.id, biz: 'club' }); await W[0].get('staff', (m) => !m.list.length); for (const w of W) await w.leave();
   });
+  it('shares one basketball between everyone on the court', async () => {
+    const a = new Player('Asha'), b = new Player('Bruno'); await a.join(); const start = await a.get('hoop'); expect(start.b).toHaveLength(2); await b.join(); const x = COURT.x + SPOTS[0][0], z = COURT.z; a.send({ t: 'state', s: at(x + 1, z) }); b.send({ t: 'state', s: at(x - 1, z) }); a.log = []; b.log = [];
+    a.send({ t: 'hoop', k: 'take', i: 0 }); const got = await b.get('hoop'); expect(got.b[0].slice(0, 2)).toEqual([0, a.id]); b.send({ t: 'hoop', k: 'take', i: 0 }); await b.none('hoop', 120); a.log = [];
+    const p = { x: SPOTS[0][0] + 1, y: 2.4, z: 0 }, v = aim(p, HOOPS[0]); a.send({ t: 'hoop', k: 'throw', i: 0, p: [p.x, p.y, p.z], v: [v.x, v.y, v.z] }); expect((await b.get('hoop')).b[0].slice(0, 2)).toEqual([0, '']); const hit = await b.get('hoop', (m) => m.e?.length > 0); expect(hit.e[0]).toMatchObject({ k: 'in', by: a.id, pts: 2 }); expect(hit.s).toEqual([[a.id, 2]]);
+    a.send({ t: 'state', s: at(COURT.x + SPOTS[1][0], z) }); a.send({ t: 'hoop', k: 'take', i: 1 }); expect((await b.get('hoop')).b[0][1]).toBe(a.id); await a.leave(); expect((await b.get('hoop')).b[0].slice(0, 2)).toEqual([1, '']); // whoever leaves the city leaves the ball
+    b.send({ t: 'state', s: at(COURT.x + SPOTS[1][0], z, 'gym') }); b.send({ t: 'hoop', k: 'take', i: 1 }); await b.none('hoop', 120); await b.leave();
+  });
   it('ignores nonsense and never crashes', async () => {
     const a = new Player('Asha'), b = new Player('Bruno'); await a.join(); await b.join({ look: { skin: 'javascript:1', hair: 1e9 }, homes: { palace: {}, loft: 'x' }, biz: { noodle: { level: 99, share: 5 }, freight: {} } });
     expect(await a.get('person', (m) => m.p.id === b.id)).toMatchObject({ p: { look: { skin: '#a9744f', hair: 6 }, homes: { loft: { open: 'ask' } }, biz: { noodle: { level: 3, share: 0.8 } } } });
-    for (const m of ['x', '[]', 'null', '{"t":"__proto__"}', '{"t":"constructor"}', '{"t":"state","s":[1]}', '{"t":"answer","id":"a1"}', '{"t":"visit"}', '{"t":"offer"}', '{"t":"job"}', '{"t":"me","homes":5,"biz":[1]}', `{"t":"chat","text":${JSON.stringify('<b>' + 'y'.repeat(400))}}`]) b.ws.send(m); b.send({ t: 'state', s: [NaN, null, 'x', 1e99, -5, '<i>', {}, 2, 9, 'a b', 999, 0, 0, ['<x>', 'red', 9, 9, 9, 9, 9, 9, 9, 9, 9, 9]] });
+    for (const m of ['x', '[]', 'null', '{"t":"__proto__"}', '{"t":"constructor"}', '{"t":"state","s":[1]}', '{"t":"answer","id":"a1"}', '{"t":"visit"}', '{"t":"offer"}', '{"t":"job"}', '{"t":"hoop"}', '{"t":"hoop","k":"throw","i":0,"p":[1],"v":null}', '{"t":"hoop","k":"toString","i":1}', '{"t":"me","homes":5,"biz":[1]}', `{"t":"chat","text":${JSON.stringify('<b>' + 'y'.repeat(400))}}`]) b.ws.send(m); b.send({ t: 'state', s: [NaN, null, 'x', 1e99, -5, '<i>', {}, 2, 9, 'a b', 999, 0, 0, ['<x>', 'red', 9, 9, 9, 9, 9, 9, 9, 9, 9, 9]] });
     const s = (await a.get('s')).s[0][1]; expect(s.slice(0, 5)).toEqual([0, 0, 0, 7, 0]); expect(s[13].slice(0, 3)).toEqual(['marlowe', '#888888', 1]); expect((await a.get('chat')).text.length).toBe(120); const bad = new Player('X'); await expect(bad.join()).rejects.toThrow(/at least 2 letters/); await a.leave(); await b.leave();
   });
   it('serves only the game, and only to its own pages', async () => {

@@ -17,6 +17,7 @@ const RAW = M({
   cross: 'M8.700 2.800h6.600v5.900h5.900v6.600h-5.900v5.900H8.700v-5.900H2.800V8.700h5.900z',
   dollar: { fill: '', line: 'M17 7.900C16 6 14.300 5 12 5 9.200 5 7.300 6.400 7.300 8.500c0 4.900 9.700 2.200 9.700 7.100 0 2.100-2 3.500-4.900 3.500-2.500 0-4.400-1-5.400-3M12 2v20', w: 2.700 },
   weights: 'M1.500 9.700h2V6.800h3.700v3.700h9.600V6.800h3.700v2.900h2v4.600h-2v2.900h-3.700v-3.700H7.200v3.700H3.500v-2.900h-2z',
+  ball: { fill: '', line: 'M12 2.500a9.500 9.500 0 1 1 0 19 9.500 9.500 0 0 1 0-19zM12 2.500v19M2.500 12h19M5.400 5.200c3.700 3.900 3.700 9.700 0 13.600M18.600 5.200c-3.700 3.900-3.700 9.700 0 13.600', w: 1.900 },
   box: 'M12 2.200l8.600 4.500L12 11.200 3.400 6.700zM2.900 8.400l8.200 4.300v9.200l-8.200-4.300zM21.100 8.400l-8.200 4.300v9.200l8.200-4.300z',
   home: 'M12 2.800l10.300 9h-3v8.900h-5.200v-6H9.900v6H4.700v-8.900h-3z',
   drink: 'M2.300 3.500h19.400L13.500 13v5.300h4.200V21H6.300v-2.700h4.200V13zM7.700 6l1.900 2.300h4.800L16.300 6z',
@@ -37,12 +38,12 @@ const RAW = M({
   person: 'M12 2.300a4.500 4.500 0 1 1 0 9 4.500 4.500 0 0 1 0-9zM3.500 21c0-5 3.500-8.300 8.500-8.300s8.500 3.300 8.500 8.300z',
   smile: 'M7.700 6.300a2.100 2.300 0 1 1 0 4.600 2.100 2.300 0 0 1 0-4.600zM16.300 6.300a2.100 2.300 0 1 1 0 4.600 2.100 2.300 0 0 1 0-4.600zM4.300 13h15.400a7.700 7.700 0 0 1-15.400 0z',
 });
-export type Mark = 'stripes' | 'gun' | 'shirt' | 'burger' | 'cart' | 'key' | 'wrench' | 'badge' | 'cross' | 'dollar' | 'weights' | 'box' | 'home' | 'drink' | 'bowl' | 'stick' | 'drop' | 'taxi' | 'car' | 'alert' | 'ask' | 'race' | 'flag' | 'pin' | 'skull' | 'crown' | 'siren' | 'chopper' | 'bolt' | 'person' | 'smile';
+export type Mark = 'stripes' | 'gun' | 'shirt' | 'burger' | 'cart' | 'key' | 'wrench' | 'badge' | 'cross' | 'dollar' | 'weights' | 'ball' | 'box' | 'home' | 'drink' | 'bowl' | 'stick' | 'drop' | 'taxi' | 'car' | 'alert' | 'ask' | 'race' | 'flag' | 'pin' | 'skull' | 'crown' | 'siren' | 'chopper' | 'bolt' | 'person' | 'smile';
 export const MARKS = Object.fromEntries(Object.entries(RAW).map(([k, d]) => [k, typeof d === 'string' ? { fill: d } : d])) as Record<Mark, Drawing>;
 /** What stands on a badge, and the colour of the badge. */
 export interface Sign { mark: Mark; color: string }
 const INK = '#14130f', MINE = '#35c2b0', JOB = '#ffb020', SIDE = '#ff6a9a', TRADE = '#e8d27a';
-const PLACES: Partial<Record<Poi['type'], Sign>> = { hq: { mark: 'stripes', color: JOB }, gun: { mark: 'gun', color: '#d8d2c2' }, clothes: { mark: 'shirt', color: '#c79bff' }, food: { mark: 'burger', color: '#ff9a7a' }, store: { mark: 'cart', color: '#7fe0a0' }, dealer: { mark: 'key', color: '#6fd0f0' }, garage: { mark: 'wrench', color: '#ff7a55' }, police: { mark: 'badge', color: '#6aa8ff' }, hospital: { mark: 'cross', color: '#ff6a6a' }, atm: { mark: 'dollar', color: '#9ad08a' }, gym: { mark: 'weights', color: '#c8f04a' }, work: { mark: 'box', color: '#c79a6a' }, home: { mark: 'home', color: '#f1ead9' } };
+const PLACES: Partial<Record<Poi['type'], Sign>> = { hq: { mark: 'stripes', color: JOB }, gun: { mark: 'gun', color: '#d8d2c2' }, clothes: { mark: 'shirt', color: '#c79bff' }, food: { mark: 'burger', color: '#ff9a7a' }, store: { mark: 'cart', color: '#7fe0a0' }, dealer: { mark: 'key', color: '#6fd0f0' }, garage: { mark: 'wrench', color: '#ff7a55' }, police: { mark: 'badge', color: '#6aa8ff' }, hospital: { mark: 'cross', color: '#ff6a6a' }, atm: { mark: 'dollar', color: '#9ad08a' }, gym: { mark: 'weights', color: '#c8f04a' }, court: { mark: 'ball', color: '#ff9440' }, work: { mark: 'box', color: '#c79a6a' }, home: { mark: 'home', color: '#f1ead9' } };
 const TRADES: Record<string, Mark> = { club: 'drink', noodle: 'bowl', arcade: 'stick', carwash: 'drop', depot: 'taxi' };
 /** The sign for a place, or nothing if it is not shown. */
 export function poiMark(q: { id: string; type: Poi['type'] }, mine: boolean): Sign | null { const s = q.type === 'property' ? { mark: TRADES[q.id] || 'dollar', color: TRADE } : PLACES[q.type]; return s ? (mine ? { mark: s.mark, color: MINE } : s) : null; }
@@ -53,7 +54,7 @@ const S = (mark: Mark, color: string): Sign => ({ mark, color }), P = (t: Poi['t
 export const LEGEND: { text: string; marks: Sign[] }[] = [
   { text: 'Story', marks: [KIND.Story, KIND.Vehicle] }, { text: 'Race, delivery, taxi, side quest', marks: [KIND.Race, KIND.Delivery, KIND.Taxi, KIND['Side quest']] }, { text: 'Where to go now', marks: [S('flag', '#ffd23a')] }, { text: 'Your marker', marks: [S('pin', '#ff4d8d')] },
   { text: 'The Barracks', marks: [P('hq')] }, { text: 'Home for sale, yours', marks: [P('home'), S('home', MINE)] }, { text: 'Your car', marks: [S('car', MINE)] }, { text: 'Club, noodles, arcade, car wash, cabs', marks: Object.values(TRADES).map((m) => S(m, TRADE)) }, { text: 'Day work', marks: [P('work')] }, { text: 'Cash machine', marks: [P('atm')] },
-  { text: 'Weapons', marks: [P('gun')] }, { text: 'Clothing', marks: [P('clothes')] }, { text: 'Food', marks: [P('food')] }, { text: 'Convenience store', marks: [P('store')] }, { text: 'Vehicles for sale', marks: [P('dealer')] }, { text: 'Workshop', marks: [P('garage')] }, { text: 'Gym', marks: [P('gym')] }, { text: 'Hospital', marks: [P('hospital')] }, { text: 'Police, on patrol', marks: [P('police'), S('siren', '#5aa2ff')] },
+  { text: 'Weapons', marks: [P('gun')] }, { text: 'Clothing', marks: [P('clothes')] }, { text: 'Food', marks: [P('food')] }, { text: 'Convenience store', marks: [P('store')] }, { text: 'Vehicles for sale', marks: [P('dealer')] }, { text: 'Workshop', marks: [P('garage')] }, { text: 'Gym', marks: [P('gym')] }, { text: 'Basketball', marks: [P('court')] }, { text: 'Hospital', marks: [P('hospital')] }, { text: 'Police, on patrol', marks: [P('police'), S('siren', '#5aa2ff')] },
   { text: 'Enemy, gang boss', marks: [S('skull', '#ff5a36'), S('crown', '#ff5a36')] }, { text: 'Player, friend', marks: [S('person', '#5dff9a'), S('smile', '#5dff9a')] }, { text: 'City event', marks: [S('bolt', '#4fd6c0')] },
 ];
 
