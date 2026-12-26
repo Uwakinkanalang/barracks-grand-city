@@ -1,6 +1,8 @@
+import { drawMark, type Sign } from './marks';
 import { BLOCK_HALF, BOUNDS, ISLAND, blockX, blockZ, NX, NZ, type CityData } from '../world/citymap';
 
-export interface Blip { x: number; z: number; color: string; shape: 'dot' | 'diamond' | 'star' | 'square' | 'tri' | 'home'; size?: number; edge?: boolean; h?: number }
+/** Something shown on a map: a symbol on a badge `size` pixels in radius. With `edge` it stays visible at the rim of the minimap. */
+export interface Blip extends Sign { x: number; z: number; size: number; edge?: boolean }
 const S = 1.5, X0 = -500, Z0 = -470, W = 1000, H = 1260;
 const TINT: Record<string, string> = { H: '#4f6b4c', A: '#54684f', D: '#5b6470', C: '#6a5d63', I: '#66645b', P: '#3f7a48', B: '#77705c', PD: '#4a6288', HO: '#7a5a5a', DL: '#5a6a74', GS: '#666a5e', PK: '#565a5e', GR: '#6e5c50', HQ: '#7d6a34', PL: '#74705f', SP: '#5a6a78' };
 
@@ -15,7 +17,6 @@ export class MapArt {
   draw(g: CanvasRenderingContext2D, w: number, h: number, cx: number, cz: number, yaw: number, k: number, ox = w / 2, oy = h / 2) { const c = Math.cos(yaw), s = Math.sin(yaw); g.save(); g.fillStyle = '#24475a'; g.fillRect(0, 0, w, h); g.translate(ox, oy); g.transform(-c * k, -s * k, s * k, -c * k, 0, 0); g.translate(-cx, -cz); g.drawImage(this.img, X0, Z0, W, H); g.restore(); }
   static project(x: number, z: number, cx: number, cz: number, yaw: number, k: number) { const dx = x - cx, dz = z - cz, c = Math.cos(yaw), s = Math.sin(yaw); return [(-c * dx + s * dz) * k, (-s * dx - c * dz) * k]; }
 }
-export function blip(g: CanvasRenderingContext2D, x: number, y: number, b: Blip, scale = 1) {
-  const r = (b.size || 5) * scale; g.fillStyle = b.color; g.strokeStyle = 'rgba(15,14,11,.85)'; g.lineWidth = 1.6 * scale; g.save(); g.translate(x, y); g.beginPath();
-  if (b.shape === 'dot') g.arc(0, 0, r, 0, 7); else if (b.shape === 'square') g.rect(-r, -r, r * 2, r * 2); else if (b.shape === 'diamond') { g.moveTo(0, -r * 1.35); g.lineTo(r * 1.35, 0); g.lineTo(0, r * 1.35); g.lineTo(-r * 1.35, 0); } else if (b.shape === 'home') { g.moveTo(0, -r * 1.35); g.lineTo(r * 1.35, -r * 0.1); g.lineTo(r * 0.9, -r * 0.1); g.lineTo(r * 0.9, r); g.lineTo(-r * 0.9, r); g.lineTo(-r * 0.9, -r * 0.1); g.lineTo(-r * 1.35, -r * 0.1); } else if (b.shape === 'tri') { g.rotate(b.h || 0); g.moveTo(0, -r * 1.7); g.lineTo(r * 1.15, r * 1.15); g.lineTo(0, r * 0.5); g.lineTo(-r * 1.15, r * 1.15); } else for (let i = 0; i < 10; i++) { const a = (i * Math.PI) / 5, q = i % 2 ? r * 0.6 : r * 1.4; g.lineTo(Math.sin(a) * q, -Math.cos(a) * q); } g.closePath(); g.stroke(); g.fill(); g.restore();
-}
+export const blip = (g: CanvasRenderingContext2D, x: number, y: number, b: Blip, scale = 1) => drawMark(g, x, y, b, b.size * scale);
+/** The player: an arrow that points the way they face. */
+export function arrow(g: CanvasRenderingContext2D, x: number, y: number, h: number, r: number) { g.save(); g.translate(x, y); g.rotate(h); g.beginPath(); g.moveTo(0, -r * 1.7); g.lineTo(r * 1.15, r * 1.15); g.lineTo(0, r * 0.5); g.lineTo(-r * 1.15, r * 1.15); g.closePath(); g.lineJoin = 'round'; g.lineWidth = r * 0.5; g.strokeStyle = 'rgba(15,14,11,.9)'; g.stroke(); g.fillStyle = '#fff'; g.fill(); g.restore(); }

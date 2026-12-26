@@ -3,13 +3,14 @@ import { clamp, money } from '../core/math';
 import { profile, saveGame, settings, type PhonePrefs, type Plugin } from '../core/store';
 import type { Text } from '../net/net';
 import { PhoneUi, type AppId } from '../ui/phone';
+import { poiMark, type Sign } from '../ui/marks';
 import { districtAt, groundHeight, type Poi } from '../world/citymap';
 import type { Nav } from '../world/nav';
 import { WIRE_MAX, breathe, calm, homeOf, spend, wire, wired } from './economy';
 import type { Game } from './game';
 import { teller } from './teller';
 
-export interface Place { id: string; name: string; what: string; x: number; z: number; /** Which way someone leaving by the door would face. */ rot?: number }
+export interface Place { id: string; name: string; what: string; x: number; z: number; /** Which way someone leaving by the door would face. */ rot?: number; /** Its symbol on the map. */ sign?: Sign }
 export interface Buzz { app: AppId; arg?: string; title: string; text: string }
 export interface Photo { src: string; where: string; day: number }
 
@@ -72,10 +73,10 @@ export class Phone {
   route(x: number, z: number, name: string) { const g = this.g; g.waypoint = { x, z }; g.reroute(true); g.audio.ui('ok'); g.hud.toast(g.objective?.at ? `Marked ${name}. Your mission route comes first` : `Route set to ${name}`); this.ui.draw(); }
   /** The closest of each kind of place, then everything the player owns and any friends about. */
   places(): Place[] {
-    const g = this.g, s = profile.getState(), p = g.player.interior ? g.returnTo : g.player, d = (q: { x: number; z: number }) => Math.hypot(q.x - p.x, q.z - p.z), out: Place[] = [], add = (q: Poi, what: string) => out.push({ id: q.id, name: q.name || what, what, x: q.x, z: q.z, rot: q.rot });
-    for (const q of g.city.pois) { if (q.type === 'home' && s.homes[q.id]) out.push({ id: q.id, name: homeOf(q.id)!.name, what: 'Your home', x: q.x, z: q.z, rot: q.rot }); if (q.type === 'property' && s.properties[q.id]) add(q, 'Your business'); }
+    const g = this.g, s = profile.getState(), p = g.player.interior ? g.returnTo : g.player, d = (q: { x: number; z: number }) => Math.hypot(q.x - p.x, q.z - p.z), out: Place[] = [], mine = (q: Poi) => (q.type === 'home' && !!s.homes[q.id]) || (q.type === 'property' && !!s.properties[q.id]), sign = (q: Poi) => poiMark(q, mine(q)) || undefined, add = (q: Poi, what: string) => out.push({ id: q.id, name: q.name || what, what, x: q.x, z: q.z, rot: q.rot, sign: sign(q) });
+    for (const q of g.city.pois) { if (q.type === 'home' && s.homes[q.id]) out.push({ id: q.id, name: homeOf(q.id)!.name, what: 'Your home', x: q.x, z: q.z, rot: q.rot, sign: sign(q) }); if (q.type === 'property' && s.properties[q.id]) add(q, 'Your business'); }
     for (const [t, what] of KINDS) { const q = g.city.pois.filter((k) => k.type === t).sort((a, b) => d(a) - d(b))[0]; if (q) add(q, what); }
-    for (const id of g.net.book.friends) { const w = this.whereabouts(id); if (w) out.push({ id, name: g.net.nameOf(id), what: 'Friend', x: w.x, z: w.z }); } return out;
+    for (const id of g.net.book.friends) { const w = this.whereabouts(id); if (w) out.push({ id, name: g.net.nameOf(id), what: 'Friend', x: w.x, z: w.z, sign: { mark: 'smile', color: '#5dff9a' } }); } return out;
   }
   nearest(t: Poi['type']) { const p = this.g.player.interior ? this.g.returnTo : this.g.player; return this.g.city.pois.filter((q) => q.type === t).map((q) => ({ q, d: Math.hypot(q.x - p.x, q.z - p.z) })).sort((a, b) => a.d - b.d)[0]; }
   /** Why a car or a cab cannot come right now, or nothing if it can. */

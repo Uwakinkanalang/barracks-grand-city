@@ -6,6 +6,7 @@ import { SITS_A_DAY, bankNote, calm, freshLegs } from '../game/economy';
 import { teller } from '../game/teller';
 import { MISSIONS } from '../game/missions';
 import type { Buzz, Phone, Place } from '../game/phone';
+import { markSvg } from './marks';
 import { specOf } from '../render/vehicles';
 
 export type AppId = 'contacts' | 'messages' | 'camera' | 'photos' | 'music' | 'maps' | 'rides' | 'garage' | 'bcash' | 'fitness' | 'weather' | 'settings';
@@ -17,6 +18,8 @@ const APPS: [AppId, string, string, string][] = [
 ];
 const ICON = Object.fromEntries(APPS.map(([id, , , d]) => [id, svg(d)])) as Record<AppId, string>, TINT = Object.fromEntries(APPS.map(([id, , c]) => [id, c])) as Record<AppId, string>, NAME = Object.fromEntries(APPS.map(([id, n]) => [id, n])) as Record<AppId, string>;
 const G = { back: svg('<path d="M15 5l-7 7 7 7"/>'), down: svg('<path d="M5 9l7 7 7-7"/>'), torch: svg('<path d="M8 3h8v4l-2 3v11h-4V10L8 7zM8 7h8M12 13v2"/>'), quiet: svg('<path d="M6 17V11a6 6 0 0 1 12 0v6l1.500 2h-15zM10 21.500h4M4 4l16 16"/>'), bell: svg('<path d="M6 17V11a6 6 0 0 1 12 0v6l1.500 2h-15zM10 21.500h4"/>'), send: svg('<path d="M4 12L20 4l-5 16-3.500-6.500z"/>'), pin: svg('<path d="M12 21s6.500-6 6.500-11a6.500 6.500 0 0 0-13 0c0 5 6.500 11 6.500 11z"/>'), call: svg('<path d="M6 3.500l3.500 1 1 4-2 1.500a12 12 0 0 0 5.500 5.500l1.500-2 4 1 1 3.500-2.500 2.500C10.500 20 4 13.500 3.500 6z"/>') };
+/** The symbol a place has on the map. */
+const sign = (q: Place) => (q.sign ? raw('mk', markSvg(q.sign.mark, q.sign.color)) : undefined);
 /** Drawn in code like everything else in the game. */
 export const WALLS: [string, string][] = [
   ['Harbor dusk', 'linear-gradient(180deg,#1c2242 0%,#5b3a63 38%,#d96a4f 66%,#ffb45c 74%,#17323f 74.500%,#0d1c26 100%)'], ['Night shift', 'radial-gradient(circle at 78% 14%,#fff3cf 0 4%,transparent 4.500%),linear-gradient(180deg,#0a1024,#182a4a 70%,#0b1322 70.500%)'], ['Field issue', 'repeating-linear-gradient(118deg,#4f5a35 0 34px,#3b4427 34px 70px,#6b6f45 70px 92px,#2c331e 92px 120px)'], ['Warning line', 'repeating-linear-gradient(135deg,#ffb020 0 44px,#1b1a15 44px 88px)'],
@@ -131,11 +134,11 @@ export class PhoneUi {
   private music() { const a = this.g.audio, set = (n: number) => { a.start(); a.station = n; this.g.audio.ui('move'); this.draw(); }, v = el('input|Music volume') as HTMLInputElement; v.type = 'range'; v.min = '0'; v.max = '1'; v.step = '0.05'; v.setAttribute('value', String(settings.getState().music)); v.oninput = () => { settings.setState({ music: +v.value }); a.volumes(); }; return this.app('Music', [this.list([...STATIONS.map((s, i): Item => ({ label: s.name, note: s.tag, on: a.station === i, side: a.station === i ? 'Playing' : '', icon: this.tile('music'), act: () => set(i) })), { label: 'Off', on: a.station < 0, act: () => set(-1) }]), this.h('Volume'), v, el('p', 'hint', 'Plays in your headphones on foot and over the speakers in a car.')]); }
 
   // ------------------------------------------------------------ getting around
-  private maps() { const g = this.g, p = this.p, at = g.player.interior ? g.returnTo : g.player, d = (q: Place) => Math.hypot(q.x - at.x, q.z - at.z), L = p.places(); return this.app('Maps', [el('div', 'acts two', this.act(ICON.maps, 'Whole city', () => g.menus.map(() => g.menus.close())), this.act(G.pin, 'Clear route', () => { g.waypoint = null; g.reroute(true); g.audio.ui('back'); this.draw(); }, !g.waypoint)), this.list(L.map((q) => ({ label: q.name, note: q.name === q.what ? '' : q.what, side: far(d(q)), on: !!g.waypoint && Math.hypot(g.waypoint.x - q.x, g.waypoint.z - q.z) < 2, act: () => p.route(q.x, q.z, q.name) })))]); }
+  private maps() { const g = this.g, p = this.p, at = g.player.interior ? g.returnTo : g.player, d = (q: Place) => Math.hypot(q.x - at.x, q.z - at.z), L = p.places(); return this.app('Maps', [el('div', 'acts two', this.act(ICON.maps, 'Whole city', () => g.menus.map(() => g.menus.close())), this.act(G.pin, 'Clear route', () => { g.waypoint = null; g.reroute(true); g.audio.ui('back'); this.draw(); }, !g.waypoint)), this.list(L.map((q) => ({ label: q.name, icon: sign(q), note: q.name === q.what ? '' : q.what, side: far(d(q)), on: !!g.waypoint && Math.hypot(g.waypoint.x - q.x, g.waypoint.z - q.z) < 2, act: () => p.route(q.x, q.z, q.name) })))]); }
   private rides(arg: string) {
-    const g = this.g, p = this.p, no = p.busy(), w = g.waypoint, L: Place[] = [...(w ? [{ id: 'mark', name: 'Your marker', what: 'Where you tapped the map', x: w.x, z: w.z }] : []), ...p.places()].filter((q) => Math.hypot(q.x - g.player.x, q.z - g.player.z) > 40), q = L.find((k) => k.id === arg);
+    const g = this.g, p = this.p, no = p.busy(), w = g.waypoint, L: Place[] = [...(w ? [{ id: 'mark', name: 'Your marker', what: 'Where you tapped the map', x: w.x, z: w.z, sign: { mark: 'pin' as const, color: '#ff4d8d' } }] : []), ...p.places()].filter((q) => Math.hypot(q.x - g.player.x, q.z - g.player.z) > 40), q = L.find((k) => k.id === arg);
     if (q) return this.app('Rides', [el('div', 'who', this.tile('rides'), el('b', '', q.name), el('small', '', `${far(Math.hypot(q.x - g.player.x, q.z - g.player.z))} away`)), el('div', 'big', money(p.fare(q))), no ? el('p', 'hint', no) : btn('mini go wide', () => { const m = p.ride(q); if (m) this.did(m); }, 'Book this ride'), g.player.vehicle ? el('p', 'hint', 'You will leave your vehicle here.') : null]);
-    return this.app('Rides', [no ? el('p', 'hint warn', no) : null, this.list(L.map((k) => ({ label: k.name, note: k.name === k.what ? '' : k.what, side: money(p.fare(k)), act: () => this.go('rides', k.id) })))]);
+    return this.app('Rides', [no ? el('p', 'hint warn', no) : null, this.list(L.map((k) => ({ label: k.name, icon: sign(k), note: k.name === k.what ? '' : k.what, side: money(p.fare(k)), act: () => this.go('rides', k.id) })))]);
   }
   private garage() {
     const g = this.g, p = this.p, s = profile.getState(), v = g.player.vehicle, out = g.lastOwned, no = p.busy(), at = g.player.interior ? g.returnTo : g.player; const kids: Kid[] = [];
