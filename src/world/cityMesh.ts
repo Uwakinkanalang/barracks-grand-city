@@ -12,7 +12,7 @@ export interface CityMeshes { group: THREE.Group; trimeshes: TriMesh[]; noise: T
 
 const FLOOR = 3.4;
 
-function buildingChunks(city: CityData, mat: THREE.Material): THREE.Mesh[] {
+export function buildingChunks(city: CityData, mat: THREE.Material): THREE.Mesh[] {
   const chunks = new Map<number, MeshBuilder>(), rng = new Rng(99);
   for (const b of city.buildings) {
     const key = b.block < 0 ? 2000 : b.block; let m = chunks.get(key); if (!m) chunks.set(key, (m = new MeshBuilder(true)));
@@ -55,6 +55,8 @@ function buildingChunks(city: CityData, mat: THREE.Material): THREE.Mesh[] {
       const n = Math.floor(b.w / 7); for (let k = 0; k < n; k++) { const x = b.x - b.w / 2 + (b.w / n) * (k + 0.5), w = b.w / n - 1.6; m.box(x, y, z, w, 0.14, 1.2, '#f3efe6', { layer: F.plain, bottom: true }); m.box(x, y + 0.14, z + s * 0.56, w, 0.95, 0.06, '#cfd8da', { layer: F.plain }); }
     }
   }
+  // The dark case behind a shop's name, from the wall out to just behind the letters.
+  for (const s of city.signs) if (s.style === 'neon') { if (s.blade) { const o = city.buildings.reduce((p, q) => (Math.hypot(q.x - s.x, q.z - s.z) < Math.hypot(p.x - s.x, p.z - s.z) ? q : p)); chunks.get(o.block < 0 ? 2000 : o.block)!.box(s.x, s.y - s.h / 2 - 0.03, s.z, 0.07, s.h + 0.06, s.w + 0.06, '#1a1b1e', { layer: F.plain, bottom: true }); continue; } const b = city.buildings.find((q) => { const gap = Math.abs(s.z - q.z) - q.d / 2; return Math.abs(s.x - q.x) < q.w / 2 && gap > 0.05 && gap < 0.7 && s.y > q.y && s.y < q.y + q.h; }); if (!b) continue; const e = Math.sign(s.z - b.z), wall = b.z + (e * b.d) / 2, deep = Math.abs(s.z - wall) - 0.02; chunks.get(b.block < 0 ? 2000 : b.block)!.box(s.x, s.y - s.h / 2 - 0.05, wall + (e * deep) / 2, s.w + 0.1, s.h + 0.1, deep, '#1a1b1e', { layer: F.plain, bottom: true }); }
   return [...chunks.values()].map((m) => { const g = new THREE.Mesh(m.geometry(), mat); g.castShadow = g.receiveShadow = true; g.name = 'buildings'; return g; });
 }
 

@@ -1,6 +1,6 @@
 import type { Prop } from '../world/citymap';
 import type { Room } from '../world/interiors';
-import { G_CAR, G_STATIC, type Physics } from './physics';
+import { G_CAR, G_FENCE, G_STATIC, type Physics } from './physics';
 
 /** One place to sit: where the hips go, which way it faces, and how high its surface is above `base`. */
 export interface Seat { x: number; z: number; h: number; base: number; top: number; /** Lie back with the legs up, as on a beach lounger. */ lie?: boolean; /** The piece of street furniture it belongs to. */ prop?: { kind: Prop['type']; i: number } }
@@ -28,7 +28,9 @@ export class Seats {
     let best: Seat | null = null, bd = r; const look = (l: Seat[]) => { for (const s of l) { const d = Math.hypot(s.x - x, s.z - z); if (d < bd && Math.abs(s.base - y) < 0.8 && this.free(s)) { bd = d; best = s; } } };
     if (room !== undefined) look(room?.seats || []); else for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) look(this.grid.get(key(x + i * CELL, z + j * CELL)) || []); return best ? { seat: best, d: bd } : null;
   }
-  private open(x: number, z: number, y: number) { if (this.o.blocked(x, z)) return false; for (const h of [0.5, 1]) for (let k = 0; k < 8; k++) { const a = (k * Math.PI) / 4; if (this.phys.cast(x, y + h, z, Math.sin(a), 0, Math.cos(a), 0.32, G_STATIC | G_CAR) >= 0) return false; } return true; }
+  private open(x: number, z: number, y: number) { if (this.o.blocked(x, z)) return false; for (const h of [0.5, 1]) for (let k = 0; k < 8; k++) { const a = (k * Math.PI) / 4; if (this.phys.cast(x, y + h, z, Math.sin(a), 0, Math.cos(a), 0.32, G_STATIC | G_CAR | G_FENCE) >= 0) return false; } return true; }
+  /** The nearest spot with room to stand, for someone left in the middle of the furniture. Nothing if they are fine where they are. */
+  aside(x: number, z: number, y: number): { x: number; z: number } | null { if (this.open(x, z, y)) return null; for (let d = 0.15; d < 2.4; d += 0.15) for (let k = 0; k < 16; k++) { const a = (k * Math.PI) / 8, q = { x: x + Math.sin(a) * d, z: z + Math.cos(a) * d }; if (this.open(q.x, q.z, y)) return q; } return null; }
   /** Somewhere to stand when getting up: in front if there is space, otherwise to the side. */
   exit(s: Seat): { x: number; z: number } | null {
     for (const d of [0.62, 0.85, 1.1, 1.4, 1.65]) for (const a of [0, 0.6, -0.6, 1.2, -1.2, 1.57, -1.57, 2.2, -2.2, Math.PI]) { const x = s.x + Math.sin(s.h + a) * d, z = s.z + Math.cos(s.h + a) * d, y = x > 1500 ? 0 : this.o.ground(x, z, s.base + 1); if (Math.abs(y - s.base) < 0.35 && this.open(x, z, y)) return { x, z }; } return null;

@@ -82,7 +82,7 @@ const ON_ROOF = new Set(['skylight', 'solar', 'garden', 'vents', 'dormer']);
 export interface Placed { kind: string; building: number; x: number; y: number; z: number; rot: number; sx: number; sy: number; tint: string; seed: number; roof?: boolean }
 interface Escape { side: number; u: number; w: number }
 /** Where a brick building has its fire escape: side 0 faces +z and side 1 faces -z. */
-export function fireEscape(b: Building): Escape | null { return b.layer === F.brick && b.h > 10 && b.w > 11 ? { side: 1 - (Math.floor(b.seed * 10) % 2), u: (b.seed * 37 - Math.floor(b.seed * 37) > 0.5 ? -1 : 1) * b.w * 0.22, w: 3.7 } : null; }
+export function fireEscape(b: Building): Escape | null { return b.layer === F.brick && b.h > 10 && b.w > 11 ? { side: b.front === undefined ? 1 - (Math.floor(b.seed * 10) % 2) : 1 - b.front, u: (b.seed * 37 - Math.floor(b.seed * 37) > 0.5 ? -1 : 1) * b.w * 0.22, w: 3.7 } : null; }
 
 const DOORS = ['#7a2a2a', '#23485a', '#2f5a40', '#3a3f47', '#8a5a2c', '#5a3a66'], NEON = ['#ff3d9a', '#25e0ff', '#ffb040', '#7dff9a', '#a86aff', '#ff5a3a'], SHUTTER = ['#3f6f63', '#2f5675', '#8a4a3a', '#5a6a3c', '#6a4f7a', '#d8d2c4'];
 /** Put every building together from the kit. The same city always comes out the same. */

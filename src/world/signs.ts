@@ -10,7 +10,7 @@ export function buildSigns(defs: SignDef[]): THREE.Mesh {
   const W = 2048, H = 3072, [c, g] = makeCanvas(W, H), [lc, L] = makeCanvas(W / 2, H / 2), cells = new Map<string, [number, number, number, number]>();
   let x = 0, y = 0, row = 0; L.fillStyle = '#000'; L.fillRect(0, 0, W / 2, H / 2); L.scale(0.5, 0.5); // the emissive map: only what gives light, at half the size
   const pos: number[] = [], uv: number[] = [], glow: number[] = [], idx: number[] = [];
-  for (const s of [...defs].sort((a, b) => a.style.localeCompare(b.style))) {
+  for (const s of defs.flatMap((d) => (d.blade ? [{ ...d, x: d.x + Math.sin(d.rot) * 0.05, z: d.z + Math.cos(d.rot) * 0.05 }, { ...d, x: d.x - Math.sin(d.rot) * 0.05, z: d.z - Math.cos(d.rot) * 0.05, rot: d.rot + Math.PI }] : [d])).sort((a, b) => a.style.localeCompare(b.style))) {
     const key = s.text + s.color + s.style, ph = s.style === 'ad' ? 220 : s.style === 'road' ? 110 : 76, pw = Math.min(512, Math.round((ph * s.w) / s.h));
     let cell = cells.get(key);
     if (!cell) {

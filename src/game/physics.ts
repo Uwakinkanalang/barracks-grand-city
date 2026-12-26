@@ -35,6 +35,11 @@ export class Physics {
   box(x: number, y: number, z: number, hx: number, hy: number, hz: number, rot = 0, friction = 0.6, member = G_STATIC) {
     return this.world.createCollider(RAPIER.ColliderDesc.cuboid(hx, hy, hz).setTranslation(x, y, z).setRotation({ x: 0, y: Math.sin(rot / 2), z: 0, w: Math.cos(rot / 2) }).setFriction(friction).setCollisionGroups(groups(member, 0xffff)));
   }
+  /**
+   * A piece of furniture. The walking body floats knee-high so that it can take kerbs and steps, which let it glide over a
+   * sofa's edge. So anything lower than a person also gets an unseen wall, which stops feet but not cameras or shots.
+   */
+  furniture(x: number, y: number, z: number, hx: number, hy: number, hz: number, rot = 0) { this.box(x, y, z, hx, hy, hz, rot); if (y + hy < 2.2) this.box(x, 1.3, z, hx, 1.3, hz, rot, 0.2, G_FENCE); }
   /** Distance along the ray to the first hit, or -1. */
   cast(ox: number, oy: number, oz: number, dx: number, dy: number, dz: number, max: number, mask = G_STATIC, exclude?: RAPIER.RigidBody) {
     const r = this.ray; r.origin.x = ox; r.origin.y = oy; r.origin.z = oz; r.dir.x = dx; r.dir.y = dy; r.dir.z = dz;

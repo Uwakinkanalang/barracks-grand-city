@@ -29,14 +29,14 @@ export const F = { glass: 0, darkGlass: 1, ribbon: 2, brick: 3, stucco: 4, deco:
 
 export interface Building {
   x: number; z: number; w: number; d: number; h: number; y: number; layer: number; ground: number; tint: string; seed: number;
-  roof: 'flat' | 'gable' | 'none' | 'parapet'; solid: boolean; block: number; ac: boolean;
+  roof: 'flat' | 'gable' | 'none' | 'parapet'; solid: boolean; block: number; ac: boolean; /** The wall with the shop's name on it: 0 faces +z, 1 faces -z. */ front?: 0 | 1;
 }
 export type PropType = 'lamp' | 'palm' | 'tree' | 'bush' | 'bench' | 'bin' | 'hydrant' | 'cone' | 'dumpster' | 'container' | 'tank' | 'pump' | 'barrel' | 'crate' | 'umbrella' | 'fence' | 'hedge' | 'barrier' | 'antenna' | 'watertower' | 'newsbox' | 'planter' | 'table' | 'lounger';
 export interface Prop { type: PropType; x: number; y: number; z: number; rot: number; s: number; c?: string; len?: number }
 export type PoiType = 'hq' | 'gun' | 'clothes' | 'food' | 'store' | 'dealer' | 'garage' | 'police' | 'hospital' | 'property' | 'atm' | 'mission' | 'npc' | 'home' | 'gym' | 'work' | 'court';
 export interface Poi { id: string; type: PoiType; name: string; x: number; z: number; rot: number }
 export interface Slot { x: number; z: number; rot: number; pool: 'street' | 'lot' | 'work' | 'lux' }
-export interface SignDef { text: string; x: number; y: number; z: number; rot: number; w: number; h: number; color: string; style: 'neon' | 'board' | 'road' | 'ad' }
+export interface SignDef { text: string; x: number; y: number; z: number; rot: number; w: number; h: number; color: string; style: 'neon' | 'board' | 'road' | 'ad'; /** Hangs out over the pavement and is read from both sides. */ blade?: boolean }
 export interface LampLight { x: number; y: number; z: number; color: string; size: number; reach: number }
 export interface GroundRect { x: number; z: number; w: number; d: number; y: number; type: 'walk' | 'grass' | 'tile' | 'yard' | 'asphalt' | 'sand' | 'wood' | 'pool' }
 export interface Ramp { x: number; z: number; rot: number; w: number; len: number; h: number }
@@ -154,6 +154,24 @@ const NEON = ['#ff3d81', '#25e0ff', '#ffb020', '#9b5cff', '#3dffa2', '#ff5a36'];
 const SHOP_NAMES = ['LUCKY LEDGER PAWN', 'TIDE POOL TATTOO', 'BRASS KEY LOANS', 'VINYL VAULT', 'THE DAILY GRIND', 'KOI & CO', 'ORBIT ELECTRONICS', 'MOONPIE BAKERY', 'GOLDEN HOUR SPA', 'SALT & EMBER', 'CORNER CUTS', 'NIGHTINGALE BOOKS', 'PRONTO PRINT', 'BIG AL HARDWARE', 'LOTUS MARKET', 'STEREO CITY', 'DOUBLE SCOOP', 'EASTSIDE OPTICAL', 'FIFTH ROUND GYM', 'PAPER CRANE', 'MIDNIGHT TAQUERIA', 'ATLAS TRAVEL'];
 const HOTELS = ['THE CORMORANT', 'SEAGLASS HOTEL', 'HOTEL MIRADOR', 'THE PELICAN', 'AZURE HOUSE', 'CORAL COURT'];
 
+/** How far a sign hangs in front of its wall: just clear of the ledge and the trim above every shop. */
+const PROUD = 0.38;
+/** Slide posts and trees along the pavement until none stands between the street and a shop's name. */
+function clearView(signs: SignDef[], props: Prop[], lights: LampLight[], pois: Poi[], slots: Slot[]) {
+  const wide: Partial<Record<PropType, number>> = { lamp: 0.25, palm: 0.45, tree: 2.1 }, shops = signs.filter((s) => s.style === 'neon' && s.y < 6 && !s.blade);
+  for (const s of shops) for (const q of shops) { const dx = q.x - s.x, over = (s.w + q.w) / 2 + 0.25 - Math.abs(dx); if (q !== s && s.w > q.w && Math.abs(s.z - q.z) < 0.6 && over > 0) { q.w -= over; q.x += (Math.sign(dx) * over) / 2; } } // a name next to a bigger one makes room
+  const hides = (p: Prop, x: number, z: number) => shops.some((s) => { const dx = x - s.x, dz = z - s.z, n = Math.sin(s.rot), c = Math.cos(s.rot), out = dx * n + dz * c; return out > 0 && out < 9 && Math.abs(dx * c - dz * n) < s.w / 2 + wide[p.type]! * p.s; });
+  const taken = (p: Prop, x: number, z: number) => props.some((q) => q !== p && Math.hypot(q.x - x, q.z - z) < (p.type === 'lamp' || q.type === 'lamp' ? 1.3 : 2)) || pois.some((q) => Math.hypot(q.x - x, q.z - z) < 1.8) || slots.some((q) => Math.hypot(q.x - x, q.z - z) < 1.7);
+  for (const p of [...props]) {
+    if (!wide[p.type] || !hides(p, p.x, p.z)) continue; const s = shops.find((q) => Math.hypot(q.x - p.x, q.z - p.z) < q.w / 2 + 11)!, ax = Math.abs(Math.cos(s.rot)), az = Math.abs(Math.sin(s.rot)); let to = 0;
+    for (let d = 0.5; d < 13 && !to; d += 0.5) for (const e of [d, -d]) if (!to && alongBlock(p.x + e * ax) < BLOCK_HALF - 4 && !hides(p, p.x + e * ax, p.z + e * az) && !taken(p, p.x + e * ax, p.z + e * az)) to = e;
+    if (!to) { if (p.type !== 'lamp') props.splice(props.indexOf(p), 1); continue; } // a street without that tree is better than a shop without a name
+    if (p.type === 'lamp') for (const l of lights) if (Math.abs(Math.hypot(l.x - p.x, l.z - p.z) - 2.4) < 0.1) { l.x += to * ax; l.z += to * az; } p.x += to * ax; p.z += to * az;
+  }
+}
+/** How far along its own block a spot on an east-west pavement lies from the middle. */
+const alongBlock = (x: number) => { let b = 99; for (let c = 0; c < 8; c++) if (Math.abs(x - blockX(c)) < Math.abs(b)) b = x - blockX(c); return Math.abs(b); };
+
 export function generateCity(seed = 7741): CityData {
   const rng = new Rng(seed), { nodes, edges } = buildRoads();
   const buildings: Building[] = [], props: Prop[] = [], pois: Poi[] = [], slots: Slot[] = [], signs: SignDef[] = [], lights: LampLight[] = [], ground: GroundRect[] = [], ramps: Ramp[] = [], yards: Yard[] = [];
@@ -165,8 +183,8 @@ export function generateCity(seed = 7741): CityData {
     return b;
   };
   const P = (type: PropType, x: number, z: number, rot = 0, s = 1, y = CURB, extra: Partial<Prop> = {}) => props.push({ type, x, z, y, rot, s, ...extra });
-  const sign = (text: string, x: number, y: number, z: number, rot: number, w: number, h: number, color: string, style: SignDef['style'] = 'neon') => {
-    signs.push({ text, x, y, z, rot, w, h, color, style });
+  const sign = (text: string, x: number, y: number, z: number, rot: number, w: number, h: number, color: string, style: SignDef['style'] = 'neon', blade = false) => {
+    signs.push({ text, x, y, z, rot, w, h, color, style, ...(blade ? { blade } : {}) });
     if (style === 'neon') lights.push({ x: x + Math.sin(rot) * 1.6, y, z: z + Math.cos(rot) * 1.6, color, size: Math.min(w * 0.5, 4), reach: 11 });
   };
   const poi = (id: string, type: PoiType, name: string, x: number, z: number, rot: number) => pois.push({ id, type, name, x, z, rot });
@@ -189,7 +207,7 @@ export function generateCity(seed = 7741): CityData {
           B(bx, bz, 26, 26, 42, F.ribbon, '#d8ccb0', { y: CURB + 106 });
           B(bx, bz, 15, 15, 20, F.deco, '#efe3c4', { y: CURB + 148 });
           P('antenna', bx, bz, 0, 2.2, CURB + 168);
-          sign('GRAND SPIRE', bx, 11, bz + 26.2, 0, 18, 2.6, '#ffce6b');
+          sign('GRAND SPIRE', bx, 11, bz + 26 + PROUD, 0, 18, 2.6, '#ffce6b');
         } else if (rng.chance(0.4)) {
           const h = rng.range(85, 140), la = rng.pick([F.glass, F.darkGlass, F.glass]), t = rng.pick(tints);
           B(bx, bz, 56, 54, rng.range(7, 11), F.stone, '#c4beb0', { ground: F.shop });
@@ -202,7 +220,7 @@ export function generateCity(seed = 7741): CityData {
             const x = bx + sx * (L - w / 2), z = bz + sz * (L - d / 2);
             B(x, z, w, d, h, la, rng.pick(tints), { ground: F.shop });
             if (h > 45 && rng.chance(0.6)) B(x, z, w * 0.62, d * 0.62, rng.range(8, 18), la, rng.pick(tints), { y: CURB + h });
-            if (rng.chance(0.7)) sign(rng.pick(SHOP_NAMES), x, 4.6, z + sz * (d / 2 + 0.2), sz > 0 ? 0 : Math.PI, 9, 1.3, rng.pick(NEON));
+            if (rng.chance(0.7)) sign(rng.pick(SHOP_NAMES), x, 4.6, z + sz * (d / 2 + PROUD), sz > 0 ? 0 : Math.PI, 9, 1.3, rng.pick(NEON));
           }
         }
         break;
@@ -215,10 +233,10 @@ export function generateCity(seed = 7741): CityData {
             const w = Math.min(rng.range(13, 19), E - x), h = rng.range(7.5, 17), d = rng.range(17, 21);
             const ww = E - (x + w) < 9 ? E - x : w;
             const la = rng.pick([F.brick, F.brick, F.stucco, F.stone]);
-            const cx = x + ww / 2, cz = bz + sz * (L - d / 2), face = bz + sz * (L + 0.18);
+            const cx = x + ww / 2, cz = bz + sz * (L - d / 2), face = bz + sz * (L + PROUD);
             B(cx, cz, ww - 0.2, d, h, la, la === F.stucco ? rng.pick(PASTEL) : la === F.stone ? '#c8bda6' : rng.pick(BRICKS), { ground: F.shop });
             sign(SHOP_NAMES[shopIdx++ % SHOP_NAMES.length], cx, 4.5, face, sz > 0 ? 0 : Math.PI, Math.min(ww - 2, 11), 1.35, rng.pick(NEON));
-            if (rng.chance(0.45)) sign(rng.pick(['OPEN', '24H', 'EATS', 'BAR', 'PIZZA', 'ARCADE', 'HOTEL', 'DELI']), cx + ww / 2 - 1.2, 7, face + sz * 0.9, sz > 0 ? Math.PI / 2 : -Math.PI / 2, 2.4, 1.2, rng.pick(NEON));
+            if (rng.chance(0.45)) sign(rng.pick(['OPEN', '24H', 'EATS', 'BAR', 'PIZZA', 'ARCADE', 'HOTEL', 'DELI']), cx + ww / 2 - 1.2, 7, face + sz * 1.25, sz > 0 ? Math.PI / 2 : -Math.PI / 2, 2.4, 1.2, rng.pick(NEON), 'neon', true);
             x += ww;
           }
         }
@@ -427,7 +445,7 @@ export function generateCity(seed = 7741): CityData {
   const shopfront = (id: string, type: PoiType, name: string, label: string, c: number, r: number, side: 1 | -1, off: number, color: string) => {
     const x = blockX(c) + off, z = blockZ(r) + side * (LOT_HALF + 1.4), rot = side > 0 ? 0 : Math.PI;
     for (let k = signs.length - 1; k >= 0; k--) if (signs[k].style === 'neon' && Math.abs(signs[k].x - x) < 11 && Math.abs(signs[k].z - z) < 3) signs.splice(k, 1);
-    sign(label, x, 4.6, blockZ(r) + side * (LOT_HALF + 0.35), rot, 12, 1.8, color);
+    sign(label, x, 4.6, blockZ(r) + side * (LOT_HALF + PROUD), rot, 12, 1.8, color);
     poi(id, type, name, x, z, rot);
   };
   shopfront('diner', 'food', "Odette's Kitchen", "ODETTE'S KITCHEN", 1, 3, 1, -8, '#ff3d81');
@@ -444,7 +462,7 @@ export function generateCity(seed = 7741): CityData {
   // Homes for sale, the gym and the freight yard.
   shopfront('lodge', 'home', 'Tidewater Lodge', 'TIDEWATER LODGE', 1, 3, -1, -6, '#3dffa2'); shopfront('gym', 'gym', 'Iron Tide Gym', 'IRON TIDE GYM', 2, 4, -1, -4, '#ffb020');
   const door = (id: string, type: PoiType, name: string, x: number, z: number, rot: number) => { const f = freeSpot(buildings, x, z, 0.5); poi(id, type, name, f.x, f.z, rot); };
-  door('loft', 'home', 'Foundry Lofts', blockX(3) - 22, blockZ(1) + LOT_HALF + 1.3, 0); sign('FOUNDRY LOFTS', blockX(3) - 22, 3.45, blockZ(1) + LOT_HALF + 0.35, 0, 5.6, 0.8, '#ffb020');
+  door('loft', 'home', 'Foundry Lofts', blockX(3) - 22, blockZ(1) + LOT_HALF + 1.3, 0); sign('FOUNDRY LOFTS', blockX(3) - 22, 5.4, blockZ(1) + LOT_HALF + PROUD, 0, 5.6, 0.8, '#ffb020');
   door('bungalow', 'home', 'Palmetto Bungalow', blockX(1) - LOT_HALF + 31, blockZ(2) + 25, 0); door('ridge', 'home', 'Marlin Ridge House', blockX(1) - LOT_HALF + 31, blockZ(0) + 25, 0);
   door('spire', 'home', 'Grand Spire', blockX(4) + 8, blockZ(3) + 27.4, 0); door('freight', 'work', 'Foundry Freight', blockX(4) + 6, blockZ(0) + 1.5, 0);
   // Cash machines sit against building fronts across the map.
@@ -499,6 +517,7 @@ export function generateCity(seed = 7741): CityData {
     const f = freeSpot(buildings, x, z, 0.8);
     return { x: f.x, y: groundHeight(f.x, f.z) + 1, z: f.z };
   });
+  clearView(signs, props, lights, pois, slots); for (const s of signs) if (s.style === 'neon' && s.y < 6 && !s.blade) { const b = buildings.find((q) => Math.abs(s.x - q.x) < q.w / 2 && Math.abs(Math.abs(s.z - q.z) - q.d / 2) < 0.7 && s.y > q.y && s.y < q.y + q.h); if (b) b.front = s.z > b.z ? 0 : 1; }
   return { yards, nodes, edges, types, buildings, props, pois, slots, signs, lights, ground, ramps, tags };
 }
 
