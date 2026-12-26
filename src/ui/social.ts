@@ -4,6 +4,7 @@ import { settings } from '../core/store';
 import type { Game } from '../game/game';
 import { crown } from '../render/characters';
 import { band } from '../game/tasks';
+import { onTap } from './touch';
 
 const el = (cls: string, p: HTMLElement, html = '') => { const e = document.createElement('div'); e.className = cls; e.innerHTML = html; p.append(e); return e; };
 /** Chat, name tags, requests from other players and the timing meter. Names and messages from others are only ever set as plain text. */
@@ -11,7 +12,7 @@ export class SocialHud {
   typing = false; private chat; private lines; private input; private card; private tags; private meter; private badge; private pool: HTMLElement[] = []; private shown = ''; private v = new THREE.Vector3();
   constructor(private g: Game, root: HTMLElement) {
     this.tags = el('tags', root); this.chat = el('chat', root, '<div></div><input maxlength="120" aria-label="Message to everyone" placeholder="Say something">'); this.lines = this.chat.firstElementChild as HTMLElement; this.input = this.chat.querySelector('input')!; this.badge = el('online', root); this.meter = el('meter cut', root, '<b></b><div class="track"><i></i><em></em></div><small></small>'); this.card = el('ask cut', root, '<b></b><div><button><kbd>Y</kbd>Accept</button><button><kbd>X</kbd>Refuse</button></div>');
-    const [y, n] = this.card.querySelectorAll('button'); y.onclick = () => this.reply(true); n.onclick = () => this.reply(false); this.meter.onpointerdown = (e) => { e.preventDefault(); e.stopPropagation(); this.g.tasks.tap(); }; this.input.onkeydown = (e) => { e.stopPropagation(); if (e.key === 'Enter') { const t = this.input.value.trim(); if (t) this.g.net.send({ t: 'chat', text: t }); this.close(); } else if (e.key === 'Escape') { e.preventDefault(); this.close(); } }; this.input.onblur = () => { if (this.typing) this.close(); };
+    const [y, n] = this.card.querySelectorAll('button'); onTap(y, () => this.reply(true)); onTap(n, () => this.reply(false)); this.meter.onpointerdown = (e) => { e.preventDefault(); e.stopPropagation(); this.g.tasks.tap(); }; this.input.onkeydown = (e) => { e.stopPropagation(); if (e.key === 'Enter') { const t = this.input.value.trim(); if (t) this.g.net.send({ t: 'chat', text: t }); this.close(); } else if (e.key === 'Escape') { e.preventDefault(); this.close(); } }; this.input.onblur = () => { if (this.typing) this.close(); };
   }
   /** One name with a health bar under it. Tags are reused, and only touched when something on them changed. */
   private tag(i: number, name: string, kind: string, hp: number, x: number, y: number, z: number) {

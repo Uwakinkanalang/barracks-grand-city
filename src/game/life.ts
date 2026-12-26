@@ -29,7 +29,7 @@ export class Life {
 
   // ------------------------------------------------------------ doors
   door(q: Poi, add: Add): boolean {
-    const g = this.g; if (q.type === 'home') { const h = homeOf(q.id)!, mine = !!profile.getState().homes[q.id], n = this.residents(q.id).length; add('interact', mine ? `Your ${h.kind.toLowerCase()}: ${h.name}` : n ? `${h.name}: visit or buy` : `${h.name}: ${money(h.price)}`, () => g.menus.panel(this.home(q.id))); return true; }
+    const g = this.g; if (q.type === 'home') { const h = homeOf(q.id)!, mine = !!profile.getState().homes[q.id], n = this.residents(q.id).length; add('interact', mine ? `Go into your ${h.kind.toLowerCase()}` : n ? `Visit or buy ${h.name}` : `Buy ${h.name}, ${money(h.price)}`, () => (mine && !n ? this.enterHome(q.id, 'me', profile.getState().homes[q.id]) : g.menus.panel(this.home(q.id)))); return true; }
     if (q.type === 'gym') { add('interact', g.wanted.stars ? 'Closed while you are wanted' : `Enter ${q.name}`, () => (g.wanted.stars ? g.audio.ui('bad') : g.enterRoom('gym', q, 'gym'))); return true; }
     if (q.type === 'work') { if (!g.jobs.now) add('interact', `Load freight, ${money(WORK.freight.pay)} a crate`, () => g.jobs.start('freight', '')); return true; }
     if (q.type === 'property' && !g.jobs.now) { const own = !!profile.getState().properties[q.id], boss = g.net.bosses(q.id)[0]; add('job', own ? 'Work in your business' : boss ? `Work for ${boss.ownerName}` : `Work a shift, ${money(wageAt(q.id as WorkId, 1, false))} a job`, () => g.jobs.start(q.id as WorkId, own ? 'me' : boss?.owner || '')); }
