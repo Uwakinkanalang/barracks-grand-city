@@ -1,22 +1,24 @@
 // Players who logged in: their progress, their money and what they own. Every change of money goes through here, once.
+import { randomInt } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { Away } from './bcash.mjs';
 import { HOMES, LIFE, SHOPS, cleanSave, own, word } from './clean.mjs';
+import { fromBot, play } from './wagers.mjs';
 
 const HOUR = 3600e3, B = LIFE.bank, whole = (n, max) => Number.isSafeInteger(n) && n > 0 && n <= max, usd = (n) => '$' + n.toLocaleString('en-US');
 const REASON = { spend: 'purchase', home: 'purchase', biz: 'purchase', up: 'purchase', in: 'deposit', out: 'withdrawal', sell: 'sale', wire: 'transfer_out' };
 /** What the business safe gains in one in-game hour. */
 const income = (id, level) => Math.round(SHOPS.get(id).income * (1 + (level - 1) * LIFE.incomeBonus));
-const blank = (id) => ({ v: 1, id, kind: 'new', cash: 250, bank: 0, wallet: 0, homes: {}, biz: {}, valve: { left: B.earnBurst, at: Date.now() }, ins: [], done: [], due: [], open: null, save: null });
+const blank = (id) => ({ v: 1, id, kind: 'new', cash: 250, bank: 0, wallet: 0, homes: {}, biz: {}, valve: { left: B.earnBurst, at: Date.now() }, ins: [], done: [], due: [], open: null, save: null, /** Bets with game money: the last answers and the mine round that is running. `mine` is any running round, also one the bot keeps. */ bets: [], round: null, mine: null });
 
 export class Accounts {
   /** `told` hears about every account whose money changed. `pause` is the wait before the bot is asked again. */
-  constructor(dir, bot, told, pause = 500) { this.dir = dir && path.join(dir, 'accounts'); this.bot = bot; this.told = told; this.pause = pause; this.all = new Map(); this.closed = false; if (this.dir) { fs.mkdirSync(this.dir, { recursive: true }); for (const f of fs.readdirSync(this.dir)) if (/^\d+\.json$/.test(f)) { const a = this.open(f.slice(0, -5)); if (a.d.open || a.d.due.length) this.line(a, () => this.finish(a)); else this.all.delete(a.d.id); } } }
+  constructor(dir, bot, told, pause = 500) { this.dir = dir && path.join(dir, 'accounts'); this.bot = bot; this.told = told; this.pause = pause; this.all = new Map(); this.closed = false; if (this.dir) { fs.mkdirSync(this.dir, { recursive: true }); for (const f of fs.readdirSync(this.dir)) if (/^\d+\.json$/.test(f)) { const a = this.open(f.slice(0, -5)); if (a.d.open || a.d.due.length || a.d.mine) this.line(a, async () => { await this.finish(a); await this.lapse(a); }); else this.all.delete(a.d.id); } } }
   open(id) {
-    let a = this.all.get(id); if (a) return a; let d = blank(id); const f = this.dir && path.join(this.dir, id + '.json');
+    let a = this.all.get(id); if (a) { a.idle = false; return a; } let d = blank(id); const f = this.dir && path.join(this.dir, id + '.json');
     if (f && fs.existsSync(f)) try { d = { ...d, ...JSON.parse(fs.readFileSync(f, 'utf8')) }; } catch { fs.copyFileSync(f, f + '.damaged'); console.error(`An account could not be read. A copy was kept as ${id}.json.damaged.`); }
-    a = { d, away: false, asked: 0, waiting: 0, tail: Promise.resolve(), timer: null }; this.all.set(id, a); return a;
+    a = { d, away: false, asked: 0, waiting: 0, tail: Promise.resolve(), timer: null, fuse: null, idle: false }; this.all.set(id, a); return a;
   }
   /** Written next to the old file and swapped in whole, so a crash cannot leave it half written. */
   keep(a) { clearTimeout(a.timer); a.timer = null; if (!this.dir || this.done) return; const f = path.join(this.dir, a.d.id + '.json'); fs.writeFileSync(f + '.new', JSON.stringify(a.d)); fs.renameSync(f + '.new', f); }
@@ -28,7 +30,7 @@ export class Accounts {
 
   // ---------------------------------------------------------------- balances
   /** Look up what the player has in Discord right now. */
-  refresh(id) { const a = this.open(id); return this.line(a, async () => { const d = a.d; await this.finish(a); if (!this.bot.on) { if (d.kind === 'new') this.game(d); a.away = d.kind === 'bcash'; return this.keep(a); } let r; try { r = await this.bot.balance(id); } catch (e) { if (!(e instanceof Away)) throw e; a.away = true; return; } a.away = false; if (r.member) { if (d.kind !== 'bcash') { d.cash += d.bank; d.bank = 0; } d.kind = 'bcash'; d.wallet = r.wallet; } else if (d.kind !== 'game') this.game(d); this.keep(a); }).then(() => a); }
+  refresh(id) { const a = this.open(id); return this.line(a, async () => { const d = a.d; await this.finish(a); await this.lapse(a); if (!this.bot.on) { if (d.kind === 'new') this.game(d); a.away = d.kind === 'bcash'; return this.keep(a); } let r; try { r = await this.bot.balance(id); } catch (e) { if (!(e instanceof Away)) throw e; a.away = true; return; } a.away = false; if (r.member) { if (d.kind !== 'bcash') { d.cash += d.bank; d.bank = 0; } d.kind = 'bcash'; d.wallet = r.wallet; } else if (d.kind !== 'game') this.game(d); this.keep(a); }).then(() => a); }
   game(d) { d.bank = d.kind === 'new' ? d.bank + 1200 : 0; d.kind = 'game'; d.wallet = 0; }
   /** How much Bcash playing may still add right now. Cash that was only taken out and put back does not count. */
   room(d) { const now = Date.now(); d.ins = d.ins.filter((q) => now - q.at < 24 * HOUR); const sum = (t) => d.ins.reduce((s, q) => s + (now - q.at < t ? q.n : 0), 0); return Math.max(0, Math.min(B.hour - sum(HOUR), B.day - sum(24 * HOUR))); }
@@ -76,10 +78,24 @@ export class Accounts {
     }
     const r = { id: p.id, ok: !why, why, n: p.n }; d.open = null; d.done.push(r); d.done = d.done.slice(-300); this.keep(a); return r;
   }
+  /** A bet on an arcade machine. Members bet Bcash: the bot rolls, pays and remembers. Everyone else bets game money, right here. */
+  wager(id, q) { const a = this.open(id); if (a.waiting > 200) return Promise.reject(new Away('too much at once')); return this.line(a, async () => { await this.finish(a); return this.bet(a, q); }); }
+  async bet(a, q) {
+    const d = a.d, had = d.bets.find((r) => r.id === q.id); if (had) return { ...had, again: true }; const no = (why, more) => ({ id: q.id, ok: false, why, game: q.game, action: q.action, bet: q.bet, payout: 0, ...more }); let r;
+    if (d.kind === 'bcash') {
+      let b = null; for (let i = 0; !b && i < 3 && this.bot.on && !this.closed; i++) try { b = await this.bot.wager(d.id, `gc:${d.id}:${q.id}`, q); } catch (e) { if (!(e instanceof Away)) throw e; await new Promise((ok) => setTimeout(ok, this.pause * 2 ** i)); }
+      if (!b) return no('The bank has not answered yet.', { unsure: true }); if (b.off) return no('These machines are out of order right now. Nothing was bet.'); if (Number.isSafeInteger(b.wallet) && b.wallet >= 0) d.wallet = b.wallet; r = fromBot(q, b, Date.now());
+    } else { const p = { have: d.bank, round: d.round }; r = play(p, q, randomInt, Date.now()); d.bank = p.have; d.round = p.round; if (r.ok) d.bets = [...d.bets.slice(-39), r]; }
+    if (r.round) { if (r.round.status !== 'active') d.mine = null; else if (r.round.left !== undefined) d.mine = { id: r.round.id, until: Date.now() + r.round.left }; this.watch(a); } this.keep(a); return r;
+  }
+  /** Come back when the time of a mine round is up, in case the player does not. */
+  watch(a) { clearTimeout(a.fuse); a.fuse = a.d.mine && !this.closed ? setTimeout(() => { a.fuse = null; this.line(a, () => this.lapse(a)).catch(() => {}); }, Math.max(0, a.d.mine.until - Date.now()) + 250) : null; a.fuse?.unref?.(); }
+  /** Pay out a mine round that ran out of time. */
+  async lapse(a) { const m = a.d.mine; if (!m) return; if (Date.now() < m.until) return this.watch(a); const r = await this.bet(a, { id: 'late-' + m.id, game: 'bmine', action: 'cashout', bet: 0, choice: '', betType: '', number: 0, tile: 0, roundId: m.id }); if (r.unsure) { m.until = Date.now() + 30000; return this.watch(a); } a.d.mine = null; this.keep(a); this.told(a.d.id); if (a.idle) this.rest(a.d.id); }
   /** Money from another player. Kept in writing until the bot has it. */
   credit(id, rid, n, real, note) { const t = this.open(id); if (!real) t.d.bank += n; else if (!t.d.due.some((q) => q.rid === rid)) t.d.due.push({ rid, n, note }); this.keep(t); if (real) this.line(t, () => this.finish(t)).catch(() => {}); else this.told(id); }
   async stop() { this.closed = true; await Promise.race([Promise.all([...this.all.values()].map((a) => a.tail)), new Promise((r) => setTimeout(r, 2000))]); for (const a of this.all.values()) this.keep(a); this.done = true; }
   /** Nobody is playing with it any more, so it can be read from its file again next time. */
-  rest(id) { const a = this.all.get(id); if (!a) return; this.keep(a); a.tail.then(() => { if (this.dir && !a.waiting && !a.timer && this.all.get(id) === a) this.all.delete(id); }); }
+  rest(id) { const a = this.all.get(id); if (!a) return; a.idle = true; this.keep(a); a.tail.then(() => { if (this.dir && !a.waiting && !a.timer && !a.fuse && a.idle && this.all.get(id) === a) this.all.delete(id); }); }
 }
 export const cleanOp = (o) => (o && word(o.id, 60).length >= 8 && typeof o.k === 'string' ? { id: word(o.id, 60), k: o.k, n: o.n, x: word(o.x, 24), what: o.what } : null);

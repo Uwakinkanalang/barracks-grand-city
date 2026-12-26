@@ -14,6 +14,7 @@ import { pipeline } from 'node:stream';
 import { fileURLToPath } from 'node:url';
 import { WebSocketServer } from 'ws';
 import { Accounts, cleanOp } from './accounts.mjs';
+import { cleanBet } from './wagers.mjs';
 import { Bcash } from './bcash.mjs';
 import { BIZ, LIFE, cleanBiz, cleanHomes, cleanLook, cleanState, own, text, word } from './clean.mjs';
 import { Login } from './discord.mjs';
@@ -74,6 +75,7 @@ export async function startServer({ port = 5179, host = 'localhost', dist = path
     // ---- players with an account
     op(c, m) { const o = cleanOp(m.op), me = D.people[c.id], acct = me.acct; if (!acct || !o) return; o.note = text(o.what, 40); if (o.k === 'wire' && !A.open(acct).d.done.some((q) => q.id === o.id) && A.open(acct).d.open?.id !== o.id && !c.ops.has(o.id)) { o.no = refuse(c.id, o.x, o.n); o.to = own(D.people, o.x)?.acct; o.note = `${me.name} to ${own(D.people, o.x)?.name || ''}`; } if (c.ops.has(o.id)) return; c.ops.add(o.id); A.run(acct, o).then((r) => { if (r.ok && !r.again) { if (o.k === 'wire') pay(o.x, r.n, 'gift', me.name, c.id); if (['home', 'sell', 'biz', 'up'].includes(o.k)) { me.homes = homesOf(me, me.homes); me.biz = bizOf(me, me.biz); world.touch(); show(c.id); } } cash(acct, r); }).catch(() => {}).finally(() => c.ops.delete(o.id)); },
     save(c, m) { const p = D.people[c.id]; if (p.acct) A.save(p.acct, m.s); },
+    wager(c, m) { const q = cleanBet(m.q), acct = D.people[c.id].acct; if (!acct || !q || c.ops.has(q.id)) return; c.ops.add(q.id); A.wager(acct, q).then((a) => { send(c.id, { t: 'wager', a }); cash(acct); }).catch(() => {}).finally(() => c.ops.delete(q.id)); },
     balance(c) { const p = D.people[c.id], a = p.acct && A.open(p.acct), now = Date.now(); if (!a || now - a.asked < 2500) return; a.asked = now; A.refresh(p.acct).then(() => cash(p.acct)).catch(() => {}); },
     state(c, m) { const s = cleanState(m.s); if (!s) return; if (!inside(c.id, s[9])) s[9] = 'hidden'; c.state = s; c.fresh = true; },
     me(c, m) { const p = D.people[c.id]; if (m.look) p.look = cleanLook(m.look); if (m.homes) { p.homes = homesOf(p, m.homes); for (const [g, q] of online) if (q.guest) { const [h, o] = q.guest.split(':'); if (o === c.id && (!p.homes[h] || p.homes[h].open === 'none')) { q.guest = ''; send(g, { t: 'out', text: `${p.name} asked everyone to leave.` }); } } } if (m.biz) { p.biz = bizOf(p, m.biz); for (const k of D.contracts.filter((q) => q.owner === c.id)) { const b = p.biz[k.biz]; if (!b) { note(k.worker, `${p.name} closed the business.`, 'warn'); endJob(k); } else if (b.share !== k.share) { k.share = b.share; note(k.worker, `${p.name} changed your cut to ${Math.round(b.share * 100)}%.`); papers(k.worker); papers(c.id); } } } world.touch(); show(c.id); },
