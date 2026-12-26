@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { clamp, clamp01, damp } from '../core/math';
 import { WATER_Y, groundHeight } from '../world/citymap';
 import { type VehicleKind, type VehicleSpec, type VehicleView } from '../render/vehicles';
+import type { Berth } from './seating';
 import { G_CAR, G_PLAYER, G_STATIC, Physics, RAPIER, STEP, groups } from './physics';
 
 const GRAV = 14.5, REACH = 0.35;
@@ -29,7 +30,7 @@ export class Vehicle implements VehicleView {
   x = 0; y = 0; z = 0; heading = 0; up = 1; vx = 0; vy = 0; vz = 0;
   private p0 = new THREE.Vector3(); private p1 = new THREE.Vector3(); private q0 = new THREE.Quaternion(); private q1 = new THREE.Quaternion(); private pre = new THREE.Vector3();
   private comp = [0, 0, 0, 0]; private spin = 0; private lean = 0; readonly springs: Springs; /** Weight moving on the springs: nose down and to the right are positive, each with its speed. */ private dip = { p: 0, pv: 0, r: 0, rv: 0, spd: 0, h: 0, a: 0, l: 0, who: '' }; private frame = new THREE.Matrix4();
-  matrix = new THREE.Matrix4(); wheels = [0, 1, 2, 3].map(() => new THREE.Matrix4()); paint = new THREE.Color(); head = 0; brake = 0; siren = 0; damage = 0; burnt = 0;
+  matrix = new THREE.Matrix4(); wheels = [0, 1, 2, 3].map(() => new THREE.Matrix4()); paint = new THREE.Color(); head = 0; brake = 0; siren = 0; damage = 0; burnt = 0; doors: [number, number] = [0, 0]; /** Someone getting in or out. */ berth: Berth | null = null; private ajar = [0, 0];
   readonly pos = new THREE.Vector3(); readonly quat = new THREE.Quaternion(); /** Set when another player is driving: their game decides where it goes. */ remote = '';
   onCrash: ((dv: number) => void) | null = null;
   constructor(private phys: Physics, readonly spec: VehicleSpec, public color: string, x: number, z: number, heading: number, y?: number) {
@@ -58,7 +59,13 @@ export class Vehicle implements VehicleView {
     d.pv += (k * (-d.a * s.give - d.p) - c * d.pv) * dt; d.p = clamp(d.p + d.pv * dt, -0.07, 0.07); d.rv += (k * (d.l * s.give - d.r) - c * d.rv) * dt; d.r = clamp(d.r + d.rv * dt, -0.08, 0.08);
   }
   get wheel() { return this.steerNow; }
+  get dials(): [number, number] { return this.on ? [Math.abs(this.speed) / (this.spec.top * 1.12), this.remote ? clamp01(0.15 + Math.abs(this.speed) / this.spec.top) : this.rpm] : [0, 0]; }
+  get on() { return this.driver !== 'none' && !this.dead; }
   get tilt() { return this.lean; }
+  /** Someone gets out by themselves: the door swings open and shut behind them. */
+  swing(side: 0 | 1) { if (this.spec.kind !== 'moto') this.ajar[side] = 0.75; }
+  /** Doors nobody is holding fall shut. Returns true at the moment one does. */
+  hinges(dt: number) { let shut = false; for (const i of [0, 1] as const) { if (this.berth && (this.berth.side > 0 ? 0 : 1) === i && this.berth.act !== 'over' && this.berth.act !== 'back') continue; this.ajar[i] -= dt; const was = this.doors[i], n = this.ajar[i] > 0 ? Math.min(1, was + dt * 4.5) : Math.max(0, was - dt * (2.6 + Math.abs(this.speed) * 0.3)); this.doors[i] = n; if (was > 0 && !n) shut = true; } return shut; }
   /** Hand the car over to another player's game. It still blocks the road, but no longer has physics of its own. */
   puppet(id: string) { this.remote = id; this.driver = 'ai'; this.brain = null; this.locked = this.persistent = true; this.body.setBodyType(RAPIER.RigidBodyType.KinematicPositionBased, true); }
   /** Place a car driven by another player for this frame. */

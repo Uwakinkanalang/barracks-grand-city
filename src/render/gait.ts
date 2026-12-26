@@ -33,7 +33,7 @@ export class Gait {
   private table: Stride[] = []; private f: Foot = { z: 0, y: 0, a: 0, up: 0 }; private g: Foot = { z: 0, y: 0, a: 0, up: 0 };
   constructor(readonly sole: Sole) { for (let i = 0; i <= 84; i++) this.table.push(this.measure(i / 10)); }
   private measure(v: number): Stride {
-    const run = ease((v - 2.1) / 0.9), slow = 0.72 + 0.47 * v, fast = 1.35 + 0.42 * v, length = mix(slow, fast, run), way = mix(slow * 0.605, 0.86, run), duty = way / length;
+    const run = ease((v - 2.65) / 0.85), slow = v < 2 ? 0.72 + 0.47 * v : 1.66 + 0.33 * (v - 2), fast = 1.35 + 0.42 * v, length = mix(slow, fast, run), way = mix(slow * 0.605, 0.86, run), duty = way / length;
     const s: Stride = { run, length, duty, front: 0, strike: mix(Math.min(0.32, 0.1 + v * 0.14), Math.max(0.02, 0.2 - v * 0.028), run), off: mix(Math.min(0.95, 0.5 + v * 0.27), 1.05, run), lift: mix(0.022 + v * 0.008, Math.max(0.05, v * 0.054 - 0.12), run), hips: 0, bob: mix(Math.min(0.017, v * 0.012), 0.027, run), dip: mix(duty - 0.5 > 0 ? (duty - 0.5) / 2 : 0, duty / 2, run) };
     // Put the foot down where the legs can carry the hips highest: far enough ahead, but no further than they reach.
     for (let k = 0.24; k <= 0.5; k += 0.01) { let h = STAND + s.bob; const f = s.front; s.front = way * k; for (let i = 0; i <= 40; i++) { const u = (i / 40) * duty, q = this.foot(s, u); h = Math.min(h, q.y + Math.sqrt(Math.max(0, REACH * REACH - q.z * q.z)) + s.bob * Math.cos(2 * TURN * (u - s.dip))); } if (h > s.hips) s.hips = h; else s.front = f; } return s;

@@ -101,7 +101,10 @@ export class PeopleMeshes {
       }));
     });
   }
-  begin() { for (const b of this.batches) for (const l of b) l.n = l.shade = 0; }
+  private dark: [number, number][] = [];
+  begin() { this.dark.length = 0; for (const b of this.batches) for (const l of b) l.n = l.shade = 0; }
+  /** Cast a shadow without being drawn. */
+  shadow(part: number, row: number) { this.dark.push([part, row]); }
   add(part: number, lod: number, row: number) { const b = this.batches[part][lod]; (b.row.array as Float32Array)[b.n++] = row; }
-  end() { for (const b of this.batches) { const near = b[0], s = b[1]; if (s.mesh.castShadow) for (let i = 0; i < near.n; i++) (s.row.array as Float32Array)[s.n + s.shade++] = (near.row.array as Float32Array)[i]; for (const l of b) { const n = l.n + l.shade; l.mesh.visible = n > 0; l.mesh.geometry.instanceCount = l.n; if (n) { l.row.clearUpdateRanges(); l.row.addUpdateRange(0, n); l.row.needsUpdate = true; } } } }
+  end() { for (const [k, b] of this.batches.entries()) { const near = b[0], s = b[1]; if (s.mesh.castShadow) { for (let i = 0; i < near.n; i++) (s.row.array as Float32Array)[s.n + s.shade++] = (near.row.array as Float32Array)[i]; for (const [p, r] of this.dark) if (p === k) (s.row.array as Float32Array)[s.n + s.shade++] = r; } for (const l of b) { const n = l.n + l.shade; l.mesh.visible = n > 0; l.mesh.geometry.instanceCount = l.n; if (n) { l.row.clearUpdateRanges(); l.row.addUpdateRange(0, n); l.row.needsUpdate = true; } } } }
 }

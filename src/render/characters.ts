@@ -3,6 +3,7 @@ import type { Appearance, WeaponId } from '../core/store';
 import { clamp01, pick, rand, wrapAngle } from '../core/math';
 import { Gait, HIP, STAND, Sole, TURN, bend } from './gait';
 import { patch } from './shared';
+import { settle, type Perch, type Place } from './boarding';
 import { FISTS_UP, GUARD, pose, type Clip, type Pose } from './moves';
 import { PARTS, PeopleMeshes, bindPose, sculpt, treads, type PartName } from './people';
 
@@ -77,7 +78,7 @@ export const CAST: Record<string, Look> = {
 export function wearCap(l: Look) { l.parts = l.parts.filter((p) => !PARTS[p].startsWith('hair') && PARTS[p] !== 'cap'); l.parts.push(bit('cap'), bit('hair2')); l.hair = 2; }
 
 // ---------------------------------------------------------------- posing
-export type Stance = 'move' | 'air' | 'swim' | 'sit' | 'ride' | 'dead' | 'down' | 'handsup' | 'cower' | 'phone' | 'talk' | 'arrest' | 'bench' | 'squat' | 'work' | 'dance' | 'lounge' | 'recline';
+export type Stance = 'move' | 'air' | 'swim' | 'sit' | 'ride' | 'dead' | 'down' | 'handsup' | 'cower' | 'phone' | 'talk' | 'arrest' | 'bench' | 'squat' | 'work' | 'dance' | 'lounge' | 'recline' | 'board' | 'haul';
 /** Lying flat, with the body turned about the heels. */
 const FLAT = new Set<Stance>(['dead', 'down', 'bench']);
 let soles: number[][][] | null = null;
@@ -99,30 +100,31 @@ function lowest(a: Float32Array, foot: 0 | 1) {
 const tops = new Map<Pose, Pose>(); /** Only the arms and torso of a pose, for guarding while on the move. */
 const upper = (p: Pose) => { let u = tops.get(p); if (!u) { const { h: _h, ll: _a, lk: _b, rl: _c, rk: _d, ...rest } = p; tops.set(p, (u = rest)); } return u; };
 /** Poses with no room for a weapon in the hand. In a car or on a bike it would stick out through the roof. */
-const STOWED: ReadonlySet<Stance> = new Set<Stance>(['sit', 'ride', 'lounge', 'recline', 'bench', 'squat', 'work', 'swim', 'down', 'dead']);
+const STOWED: ReadonlySet<Stance> = new Set<Stance>(['sit', 'ride', 'board', 'haul', 'lounge', 'recline', 'bench', 'squat', 'work', 'swim', 'down', 'dead']);
 export const showsWeapon = (r: Rig) => r.weapon !== 'fists' && !r.carry && !r.held && !STOWED.has(r.stance);
 
 /** Height at which to float a name so that it sits just above someone's head. */
 export const crown = (r: Rig, y: number, scale = 1) => y + (FLAT.has(r.stance) ? 0.6 : (0.95 + r.y) * scale + (r.stance === 'recline' ? 0.82 : r.stance === 'cower' ? 0.78 : 1.02) * scale);
 export class Rig {
   a = new Float32Array(BONES * 3); t = new Float32Array(BONES * 3); y = 0; pitch = 0; tp = 0; roll = 0; phase = Math.random() * 6; time = Math.random() * 10;
-  stance: Stance = 'move'; speed = 0; crouch = false; aim = 0; aimPitch = 0; weapon: WeaponId = 'fists'; punch = 0; punchSide = 1; recoil = 0; reload = 0; hit = 0; lean = 0; flail = 0; /** How far through a lift: 0 resting, 1 at full effort. */ effort = 0; carry = false; /** A phone in the right hand: 1 while reading it, 2 held out at arm's length. */ held: 0 | 1 | 2 = 0; /** Looking through that phone right now, so it cannot be in its own picture. */ filming = false;
+  stance: Stance = 'move'; speed = 0; crouch = false; aim = 0; aimPitch = 0; weapon: WeaponId = 'fists'; punch = 0; punchSide = 1; recoil = 0; reload = 0; hit = 0; lean = 0; flail = 0; /** How far through a lift: 0 resting, 1 at full effort. */ effort = 0; carry = false; /** A phone in the right hand: 1 while reading it, 2 held out at arm's length. */ held: 0 | 1 | 2 = 0; /** Looking through that phone right now, so it cannot be in its own picture. */ filming = false; /** Facing one way while walking another. */ strafe = false;
   /** A hand-to-hand move playing over the usual pose, and how far a fighting stance has taken over. */ clip: Clip | null = null; ct = 0; guard = 0; turn = 0; tilt = 0; private pace = 1; private ready = 0; private left = 0;
   /** How high the hips are above the floor while sitting, so the feet can reach it. */ seat = 0.56; private sat = false; private calm = 0; /** Height of the hips above the ground, as last drawn. */ private over = 0;
-  /** Counts footsteps as they land. */ steps = 0; private go = 0; private flow = 0; private low = 0; private was = 0; private surge = 0; private bank = 0; private back = 1; private twist = 0; private shuffle = 0; private fly = 0; private spot = { x: 0, z: 0, h: 0, on: false }; private last = { x: 0, z: 0, h: 0, on: false };
+  /** The vehicle someone sits in, or is getting into or out of. It decides where the hands and feet go. */ perch: Perch | null = null; /** Where in that vehicle the body is. */ place: Place = { x: 0, y: 0, z: 0, yaw: 0, door: 0, level: 1, fit: 1 }; private held2 = 0;
+  /** Counts footsteps as they land. */ steps = 0; private go = 0; private flow = 0; private low = 0; private was = 0; private surge = 0; private bank = 0; private back = 1; private twist = 0; private shuffle = 0; private fly = 0; /** The speed the steps are shaped for. It trails the real one, so a walk grows into a run over a step or two. */ private form = 0; private spot = { x: 0, z: 0, h: 0, on: false }; private last = { x: 0, z: 0, h: 0, on: false };
   /** Where someone stands and faces, so their legs can follow the way they really move. */
   stand(x: number, z: number, h: number) { const s = this.spot; s.x = x; s.z = z; s.h = h; s.on = true; }
   play(c: Clip, pace = 1) { this.left = wrapAngle(this.turn); this.clip = c; this.ct = 0; this.pace = pace; }
   snap = false; /** Height of the ground under the left and right foot, relative to where the body stands. */ under = [0, 0];
   /** Which way someone moves compared with where they face, and how fast they turn. */
   private travel(dt: number) {
-    const s = this.spot, l = this.last; let way = 0, spin = 0; if (s.on && l.on) { const dx = s.x - l.x, dz = s.z - l.z, d = Math.hypot(dx, dz) / dt; spin = wrapAngle(s.h - l.h) / dt; if (d > 0.4 && d < 12 && (this.aim > 0.5 || this.guard)) way = wrapAngle(Math.atan2(dx, dz) - s.h); } l.x = s.x; l.z = s.z; l.h = s.h; l.on = s.on; s.on = false; if (Math.abs(spin) > 25) spin = 0;
+    const s = this.spot, l = this.last; let way = 0, spin = 0; if (s.on && l.on) { const dx = s.x - l.x, dz = s.z - l.z, d = Math.hypot(dx, dz) / dt; spin = wrapAngle(s.h - l.h) / dt; if (d > 0.4 && d < 12 && (this.aim > 0.5 || this.guard || this.strafe)) way = wrapAngle(Math.atan2(dx, dz) - s.h); } l.x = s.x; l.z = s.z; l.h = s.h; l.on = s.on; s.on = false; if (Math.abs(spin) > 25) spin = 0;
     const flip = Math.abs(way) > (this.back < 0 ? 1.5 : 1.9), k = 1 - Math.exp(-10 * dt); this.back += ((flip ? -1 : 1) - this.back) * k; const w = Math.max(-1.25, Math.min(1.25, flip ? wrapAngle(way - Math.PI) : way)); this.twist += (w - this.twist) * k; return spin;
   }
   /** Standing, walking and running: feet first, then the hips over them, then the rest of the body. */
   private stride(dt: number, t: Float32Array) {
-    const G = walking(), v = this.speed, T = this.time, spin = this.travel(dt), acc = Math.max(-14, Math.min(14, (v - this.was) / Math.max(dt, 1e-3))), soft = (r: number) => 1 - Math.exp(-r * dt); this.was = v; if (this.snap) { this.low = this.crouch ? 1 : 0; this.surge = this.bank = 0; this.go = clamp01((v - 0.08) / 0.5); this.flow = 1; }
-    const to = clamp01((v - 0.08) / 0.5), s = G.at(v), half = 0.5; if (this.go < 0.04 && to > 0) this.phase = TURN * ((Math.floor(this.time * 7) % 2 ? half : 0) + s.duty + (1 - s.duty) * 0.3);
+    const G = walking(), v = this.speed, T = this.time, spin = this.travel(dt), acc = Math.max(-14, Math.min(14, (v - this.was) / Math.max(dt, 1e-3))), soft = (r: number) => 1 - Math.exp(-r * dt); this.was = v; if (this.snap) { this.low = this.crouch ? 1 : 0; this.surge = this.bank = 0; this.go = clamp01((v - 0.08) / 0.5); this.flow = 1; this.form = v; }
+    this.form += Math.max(-10 * dt, Math.min(5 * dt, v - this.form)); const to = clamp01((v - 0.08) / 0.5), s = G.at(this.form), half = 0.5; if (this.go < 0.04 && to > 0) this.phase = TURN * ((Math.floor(this.time * 7) % 2 ? half : 0) + s.duty + (1 - s.duty) * 0.3);
     const stopping = to < this.go; this.go += (to - this.go) * soft(stopping ? 9 : 13); if (this.go < 0.004) this.go = 0; this.low += ((this.crouch ? 1 : 0) - this.low) * soft(10); this.surge += (acc * 0.011 - this.surge) * soft(7); this.bank += (Math.max(-0.17, Math.min(0.17, -spin * v * 0.012)) - this.bank) * soft(7); this.shuffle += ((v < 0.4 && Math.abs(spin) > 1.2 ? 1 : 0) - this.shuffle) * soft(9);
     const old = this.phase / TURN, u = (this.phase += TURN * ((v * dt) / s.length + this.shuffle * 1.7 * dt)) / TURN, w = this.go, run = s.run * w; if (w > 0.4 && Math.floor(old * 2) !== Math.floor(u * 2)) this.steps++;
     const c = Math.cos(this.phase), sn = Math.sin(this.phase), hip = mix(STAND, G.hips(s, u % 1), w) - this.low * 0.2, lean = this.surge + run * 0.05, yaw = -c * w * mix(0.085, 0.11, s.run), sway = sn * w * mix(0.04, 0.03, s.run), tilt = this.bank + sway;
@@ -146,6 +148,9 @@ export class Rig {
     const t = this.t, set = (b: number, x: number, y = 0, z = 0) => { t[b * 3] = x; t[b * 3 + 1] = y; t[b * 3 + 2] = z; }; t.fill(0); this.time += dt; this.tp = 0;
     const T = this.time, v = this.speed, armed = this.weapon !== 'fists' && this.weapon !== 'bat' && this.weapon !== 'blade', long = this.weapon === 'rifle' || this.weapon === 'shotgun' || this.weapon === 'smg'; let auto = true, y = 0, rate = 16;
     this.punch = Math.max(0, this.punch - dt * 2.9); this.recoil = Math.max(0, this.recoil - dt * 7); this.hit = Math.max(0, this.hit - dt * 3.4);
+    if (this.perch && (this.stance === 'sit' || this.stance === 'ride' || this.stance === 'board')) { // hands and feet decide, the joints follow
+      this.place = settle(this.perch, t); this.held2 = this.snap ? 1 : Math.min(1, this.held2 + dt * 6); const a = this.a, k = this.held2 >= 1 ? 1 : 1 - Math.exp(-22 * dt); if (this.hit > 0) { t[3] += this.hit * 0.12; t[10] += this.hit * 0.3; } for (let i = 0; i < a.length; i++) a[i] += (t[i] - a[i]) * k; this.snap = false; this.y = -0.95; this.over = 0; this.pitch = this.turn = this.tilt = this.left = 0; this.clip = null; this.flow = 0; this.spot.on = this.last.on = false; return;
+    } this.held2 = 0;
     switch (this.stance) {
       case 'move': {
         this.stride(dt, t); if (this.flow > 0.5) rate = 26;
@@ -154,6 +159,7 @@ export class Rig {
       case 'air': set(10, -0.7); set(11, 1); set(13, 0.12); set(14, 0.6); set(4, -0.5, 0, 0.6); set(7, -0.4, 0, -0.6); set(5, -0.6); set(8, -0.6); set(1, 0.12); auto = false; break;
       case 'swim': { this.phase += dt * (2.2 + v * 1.1); const s = this.phase, k = v > 0.4 ? 1 : 0; this.tp = 1.25 * k; set(4, k ? -1.6 - Math.sin(s) * 1.5 : -0.6, 0, k ? 0.2 : 0.8 + Math.sin(s) * 0.3); set(7, k ? -1.6 + Math.sin(s) * 1.5 : -0.6, 0, k ? -0.2 : -0.8 - Math.sin(s) * 0.3); set(5, -0.4); set(8, -0.4); set(10, Math.sin(s * 2) * 0.35); set(13, -Math.sin(s * 2) * 0.35); set(11, 0.3); set(14, 0.3); set(3, -0.8 * k); y = k ? 0.1 : -1.3; auto = false; break; }
       case 'sit': case 'ride': { const r = this.stance === 'ride'; set(10, r ? -1.15 : -1.45, 0, r ? 0.3 : 0.1); set(13, r ? -1.15 : -1.45, 0, r ? -0.3 : -0.1); set(11, r ? 1.5 : 1.2); set(14, r ? 1.5 : 1.2); set(1, r ? 0.38 : -0.1); set(2, r ? 0.2 : 0, 0, this.lean * 0.3); set(3, r ? -0.4 : 0); set(4, r ? -1.2 : -0.95, 0, 0.1); set(7, r ? -1.2 : -0.95, 0, -0.1); set(5, r ? -0.35 : -0.55); set(8, r ? -0.35 : -0.55); y = -0.95; auto = false; break; }
+      case 'haul': this.tp = -1.45 * this.effort; set(1, 0.25); set(2, 0.15, 0.3 * Math.sin(T * 7)); set(3, 0.2); set(4, -1.5 + Math.sin(T * 13) * 0.4, 0, 0.7); set(7, -1.2 - Math.sin(T * 12) * 0.4, 0, -0.7); set(5, -0.9); set(8, -1.1); set(10, -0.75 + Math.sin(T * 11) * 0.3, 0, 0.14); set(13, -0.45 - Math.sin(T * 11) * 0.3, 0, -0.14); set(11, 0.95); set(14, 0.7); y = -0.95; auto = false; rate = 11; break;
       case 'lounge': { // feet flat on the floor, or on the ring of a tall stool
         const up = Math.max(0, this.seat - 0.62), G = walking(); for (const i of [0, 1]) { const o = 30 + i * 9, side = i ? -1 : 1, slip = i ? 0.06 : 0; bend(0.4 + slip - up * 0.4, this.seat - 0.02 - G.sole.height(0) - up, leg); t[o] = leg[0]; t[o + 2] = side * 0.12; t[o + 3] = leg[1]; t[o + 6] = -leg[0] - leg[1]; t[o + 8] = -side * 0.12; }
         set(1, -0.16); set(2, 0.04 + Math.sin(T * 1.6) * 0.012); set(3, 0.1, Math.sin(T * 0.4) * 0.25); set(4, -0.02, 0, 0.12); set(7, -0.06, 0, -0.12); set(5, -0.78, 0.22); set(8, -0.72, -0.22); set(6, 0.25); set(9, 0.25); y = -0.95; auto = false; break; }
@@ -194,7 +200,7 @@ export class Rig {
 }
 
 // ---------------------------------------------------------------- renderer
-export interface CharView { x: number; y: number; z: number; heading: number; rig: Rig; look: Look; visible?: boolean; /** Shrinks someone slightly so they fit under a low roof. */ fit?: number; /** Full orientation, for a rider who leans and pitches with the bike. */ quat?: THREE.Quaternion }
+export interface CharView { x: number; y: number; z: number; heading: number; rig: Rig; look: Look; visible?: boolean; /** Shrinks someone slightly so they fit under a low roof. */ fit?: number; /** Full orientation, for a rider who leans and pitches with the bike. */ quat?: THREE.Quaternion; /** Seen through their own eyes: the head is left out of the picture, but not out of the shadow. */ own?: boolean }
 const TW = 64, tmpW = new Float64Array(BONES * 12);
 /** The sculpts stand with arms and legs apart; this undoes that per limb so a zero pose hangs straight. */
 export function limbFix() { const { arm, leg } = bindPose(); return J.map((_, b) => { if (b < 4) return null; const left = b < 7 || (b > 9 && b < 13), isArm = b < 10, [, px, py] = J[isArm ? (left ? 4 : 7) : left ? 10 : 13], q = (left ? 1 : -1) * (isArm ? arm : leg), c = Math.cos(q), s = Math.sin(q); return [c, s, px - (c * px + s * py), py - (-s * px + c * py)]; }); }
@@ -213,6 +219,11 @@ export function skeleton(c: CharView, W: Float64Array, D: Float32Array, row: num
     const F = fix[b]; if (F) { const [k, q, ox, oy] = F; for (let e = d; e < d + 12; e += 4) { const u = D[e], v = D[e + 1]; D[e] = u * k - v * q; D[e + 1] = u * q + v * k; D[e + 3] += u * ox + v * oy; } }
   }
 }
+const seenW = new Float64Array(BONES * 12), seenD = new Float32Array(BONES * 12); let seenFix: (number[] | null)[] | null = null;
+/** Where someone's eyes are and which way their head points: position, then the directions that are right for them ahead and up. */
+export function eyesOf(c: CharView, at: THREE.Vector3, ahead: THREE.Vector3) { skeleton(c, seenW, seenD, 0, (seenFix ??= J.map(() => null))); const W = seenW, o = 36, y = 0.152, z = 0.085; at.set(W[o + 3] + W[o + 1] * y + W[o + 2] * z, W[o + 7] + W[o + 5] * y + W[o + 6] * z, W[o + 11] + W[o + 9] * y + W[o + 10] * z); ahead.set(W[o + 2], W[o + 6], W[o + 10]).normalize(); return at; }
+/** Everything worn or grown above the neck. */
+const ABOVE = new Set(PARTS.map((n, i) => (/^(head|eyes|hair\d|cap|officer|shades|bandana)$/.test(n) ? i : -1)).filter((i) => i >= 0));
 const GRIP = PARTS.indexOf('grip'), HANDS = PARTS.indexOf('hands'), JACKET = PARTS.indexOf('jacket');
 export class CharacterRenderer {
   readonly group = new THREE.Group(); private data: Float32Array; private tex: THREE.DataTexture; private meshes: PeopleMeshes; private fix = limbFix(); private n = 0; private guns = new Map<WeaponId, THREE.InstancedMesh>(); private phones = new THREE.InstancedMesh(handset(), new THREE.MeshBasicMaterial({ vertexColors: true }), 24); private M = new THREE.Matrix4(); private eye = new THREE.Vector3(); private zoom = 1;
@@ -227,7 +238,7 @@ export class CharacterRenderer {
     if (this.n >= this.max || c.visible === false) return;
     const slot = this.n++, row = slot * TW * 4, D = this.data, r = c.rig, W = tmpW; skeleton(c, W, D, row, this.fix);
     D.set(c.look.pal, row + 48 * 4); const L = c.look, e = row + 61 * 4; D[e] = L.gender; D[e + 1] = L.bulk; D[e + 2] = L.shape; D[e + 4] = L.hair + L.gender * 100; D[e + 5] = L.parts.includes(JACKET) ? 1 : 0; D[e + 7] = L.weave + L.print * 10;
-    const far = Math.hypot(c.x - this.eye.x, c.y + 1 - this.eye.y, c.z - this.eye.z) * this.zoom, lod = far < 7.5 ? 0 : far < 24 ? 1 : 2; for (const p of L.parts) if (lod < 2 || PARTS[p] !== 'eyes') this.meshes.add(p, lod, slot);
+    const far = Math.hypot(c.x - this.eye.x, c.y + 1 - this.eye.y, c.z - this.eye.z) * this.zoom, lod = far < 7.5 ? 0 : far < 24 ? 1 : 2; for (const p of L.parts) if (c.own && ABOVE.has(p)) this.meshes.shadow(p, slot); else if (lod < 2 || PARTS[p] !== 'eyes') this.meshes.add(p, lod, slot);
     this.meshes.add(r.weapon !== 'fists' || r.punch > 0 || r.clip || r.guard || r.carry || r.held || r.stance === 'bench' || r.stance === 'squat' || r.stance === 'work' || r.stance === 'sit' || r.stance === 'ride' || r.stance === 'phone' ? GRIP : HANDS, lod, slot);
     const phone = r.held && r.stance === 'move' && !r.carry && !r.filming, g = phone ? this.phones : showsWeapon(r) ? this.guns.get(r.weapon) : undefined; if (g && g.count < (phone ? 24 : 40)) {
       const o = 9 * 12, u = W[o + 1], v = W[o + 5], w = W[o + 9]; // hand joint, gripped just below the wrist

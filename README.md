@@ -102,7 +102,9 @@ Moves are plain data in `src/render/moves.ts`: body poses over time, when each b
 - **Buildings.** `src/world/modules.ts` is a kit of parts, such as bay windows, shutters, balconies, doorways and roof gardens, and the rules that combine them for each building. Only parts that face the camera and are in view are drawn.
 - **Light.** `src/world/bounce.ts` works out once what every spot in the city can see. While playing, sunlit walls and ground then hand their colour on to what is near them. Off at Low graphics.
 - **Glow.** Windows, shops and signs have maps of what gives light, drawn in `src/render/textures.ts` and `src/world/signs.ts`.
-- **Cars.** Each kind has its own springs, shock absorbers and anti-roll bar in `src/game/vehicle.ts`. Paint has a clear coat.
+- **Cars.** Each kind has its own springs, shock absorbers and anti-roll bar in `src/game/vehicle.ts`. Paint has a clear coat. The front doors, steering wheel and dial needles are separate parts, cut out by `tools/cars.mjs`.
+- **Getting in and out.** `src/render/boarding.ts` says where the hips, hands and feet are at every moment, and `src/render/limbs.ts` works out the joints from that, so hands stay on the handle and feet stay on the ground in every car. Players use the nearest free door, slide across from the passenger side, and pull drivers out. Other players see all of it.
+- **First person.** Press V until it says First person, or pick it under Settings, View. The game remembers it. The view steps back for a moment when you are knocked over.
 
 ## Controls
 
@@ -121,7 +123,8 @@ Moves are plain data in `src/render/moves.ts`: body poses over time, when each b
 | Reload | R | B |
 | Switch weapon | Mouse wheel, Q, 1 to 7 | LB, RB |
 | Map | M | Back |
-| Camera, lights, horn, radio | V, L, H, N | D-pad, right stick press |
+| Change view, also first person | V | D-pad right |
+| Lights, horn, radio | L, H, N | D-pad, right stick press |
 | Work or finish a shift | T | D-pad up |
 | Phone | B | D-pad left, on foot |
 | Players in the city | O | Menu |

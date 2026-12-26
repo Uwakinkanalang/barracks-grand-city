@@ -8,6 +8,6 @@ export function glide(v: { x: number; z: number }, tx: number, tz: number, dt: n
 
 export interface Going { crouch: boolean; aim: boolean; sprint: boolean; /** The run key is held, with or without breath left. */ push: boolean; /** A stick sets the pace itself; a key can only be up or down. */ stick: boolean; hurry: boolean }
 /** Top speed on foot, in metres per second. */
-export const paceOf = (o: Going) => (o.crouch ? 1.7 : o.aim ? 2.3 : o.sprint ? 6.9 : o.push || o.stick || o.hurry ? 4.3 : 1.9);
+export const paceOf = (o: Going) => (o.crouch ? 2.1 : o.aim ? 2.6 : o.sprint ? 7.2 : o.push || o.stick || o.hurry ? 4.6 : 2.6);
 /** Nobody strolls while they are chased, in a fight, just hurt or racing the clock. */
 export const hurried = (g: { wanted: { stars: number }; fight: { heat: number }; player: { sore: boolean }; objective: { timer: number } | null }) => g.wanted.stars > 0 || g.fight.heat > 0 || g.player.sore || (g.objective?.timer ?? -1) >= 0;

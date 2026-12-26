@@ -21,7 +21,7 @@ export class SocialHud {
   }
   /** What the player's own tag shows: their name, unless it would be in the way. */
   private mine(i: number) {
-    const g = this.g, p = g.player, v = p.vehicle; if (!settings.getState().tags || g.mode !== 'play' || !p.alive || p.aiming || g.phone.lens) return false; const name = g.net.people.get(g.net.me)?.name || settings.getState().name || 'You'; return this.tag(i, name, 'me', p.hp, p.pos.x, v && v.spec.kind !== 'moto' ? v.pos.y + v.spec.ht + 0.3 : crown(p.rig, p.pos.y, p.look.scale), p.pos.z);
+    const g = this.g, p = g.player, v = p.vehicle; if (!settings.getState().tags || g.mode !== 'play' || !p.alive || p.aiming || g.phone.lens || g.cam.first) return false; const name = g.net.people.get(g.net.me)?.name || settings.getState().name || 'You'; return this.tag(i, name, 'me', p.hp, p.pos.x, v && v.spec.kind !== 'moto' ? v.pos.y + v.spec.ht + 0.3 : crown(p.rig, p.pos.y, p.look.scale), p.pos.z);
   }
   reply(yes: boolean) { const a = this.g.net.asks[0]; if (a) this.g.net.answer(a, yes); }
   open() { const g = this.g; if (!g.net.on || this.typing) return; this.typing = true; g.input.clear(); g.input.enabled = false; this.chat.classList.add('on'); this.input.value = ''; g.input.unlock(); this.input.focus(); }

@@ -10,7 +10,7 @@ import { CUSHION, type Seat } from './seats';
 import type { Vehicle } from './vehicle';
 
 export type NpcKind = 'ped' | 'cop' | 'swat' | 'gang' | 'boss' | 'actor' | 'thief' | 'spar';
-export type NpcState = 'walk' | 'wander' | 'idle' | 'phone' | 'talk' | 'flee' | 'cower' | 'down' | 'dead' | 'guard' | 'fight' | 'board' | 'leave' | 'handsup' | 'follow' | 'sit' | 'dance' | 'reel' | 'spar' | 'toseat' | 'rest';
+export type NpcState = 'walk' | 'wander' | 'idle' | 'phone' | 'talk' | 'flee' | 'cower' | 'down' | 'dead' | 'guard' | 'fight' | 'board' | 'leave' | 'handsup' | 'follow' | 'sit' | 'dance' | 'reel' | 'spar' | 'toseat' | 'rest' | 'hauled';
 let ids = 1;
 
 /** Sparring partners shrug it off: they catch their breath instead of staying down. */
@@ -77,6 +77,7 @@ export class Npc implements CharView {
       case 'sit': r.stance = 'lounge'; r.speed = 0; this.y = 0.56; return void r.update(dt); case 'dance': r.stance = 'dance'; r.speed = 0; break;
       case 'follow': { const v = p.vehicle ? 0 : this.followSpeed; if (pd > 2.6) this.go(g, p.x, p.z, v, dt, 2.2); else this.face(p.x, p.z, dt); break; }
       case 'flee': { let ax = this.x - this.fx, az = this.z - this.fz; if (this.kind === 'thief') { ax = this.x - p.x; az = this.z - p.z; } const l = Math.hypot(ax, az) || 1, sp = this.kind === 'thief' ? 5.7 : 5.1; this.go(g, clamp(this.x + (ax / l) * 12, -CITY_X - 30, CITY_X + 30), clamp(this.z + (az / l) * 12, -360, 366), sp, dt, 0.4); if (this.kind === 'ped' && this.t < 0) { this.state = 'walk'; this.rejoin(); } break; }
+      case 'hauled': r.weapon = 'fists'; r.stance = 'haul'; r.speed = 0; return void r.update(dt); // whoever is pulling decides where they go
       case 'reel': { const f = Math.exp(-4.5 * dt); this.vx *= f; this.vz *= f; this.x += this.vx * dt; this.z += this.vz * dt; g.nav.pushOut(this, 0.38); r.speed = damp(r.speed, 0, 9, dt); if (this.t < 0) { this.state = this.next; if (this.state === 'flee' || this.state === 'cower') this.t = 7; } break; }
       case 'spar': if (Math.hypot(this.homeX - this.x, this.homeZ - this.z) > 0.7 && (this.t < 0 || r.speed > 0.4)) this.go(g, this.homeX, this.homeZ, 1.7, dt, 0.3); else if (pd < 9) this.face(p.x, p.z, dt, 6); else r.speed = damp(r.speed, 0, 8, dt); this.hp = Math.min(SPAR_HP, this.hp + dt * 30); break;
       case 'cower': r.stance = 'cower'; r.speed = 0; if (this.t < 0) { this.state = 'flee'; this.t = 4; } break;
