@@ -16,6 +16,9 @@ const AMBER: V3 = [6, 2.1, 0.55], BLUE: V3 = [1.3, 1.9, 7], ROSE: V3 = [6, 1.1, 
 /** Ready to fight: left foot forward, knees soft, weapon hand back. */
 export const GUARD: Pose = { h: [0.04, -0.3, 0], s: [0.1, -0.12, 0], c: [0.08, -0.16, 0], n: [-0.06, 0.5, 0], la: [-0.8, 0.25, 0.3], lf: [-1.25, 0, 0], lh: [0, 0, 0], ra: [-0.5, -0.45, -0.32], rf: [-1.05, 0, 0], rh: [0.3, 0, 0], ll: [-0.6, 0.12, 0.1], lk: [0.8, 0, 0], rl: [0.22, -0.2, -0.12], rk: [0.62, 0, 0] };
 export const FISTS_UP: Pose = { ...GUARD, la: [-1.0, 0.1, 0.12], lf: [-1.75, 0, 0], ra: [-0.75, -0.1, -0.16], rf: [-2.05, 0, 0], rh: [0, 0, 0] };
+const REACH: Pose = { c: [0.12, 0.1, 0], n: [0.12, 0, 0], ra: [-1.02, -0.12, -0.05], rf: [-0.5, 0, 0], rh: [-0.1, -1.2, 0] }, REST: Pose = { c: [0.03, 0, 0], n: [0, 0, 0], ra: [-0.05, 0, -0.09], rf: [-0.22, 0, 0], rh: [0, 0, 0] };
+/** Holding something out to someone, or taking it from them, with the right hand. */
+export const GIVE: Clip = { dur: 1.3, keys: [{ t: 0, p: REST }, { t: 0.4, p: REACH }, { t: 0.85, p: REACH }, { t: 1.3, p: REST }] };
 const TUCK: Pose = { ll: [-1.15, 0.1, 0.1], lk: [1.5, 0, 0], rl: [-0.1, -0.1, -0.1], rk: [1.25, 0, 0] };
 const keys = (base: Pose, ...k: (Key | [number, Pose, number?, number?])[]): Key[] => k.map((q) => (Array.isArray(q) ? { t: q[0], p: { ...base, ...q[1] }, turn: q[2] || 0, tilt: q[3] || 0 } : q));
 const blow = (t: number, dmg: number, o: Partial<Blow> = {}): Blow => ({ t, dmg, reach: 2.3, push: 2.2, stun: 0.55, stop: 0.055, ...o });

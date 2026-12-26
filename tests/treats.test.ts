@@ -1,0 +1,29 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { newProfile, profile } from '../src/core/store';
+import { Kitchen } from '../src/game/kitchen';
+import { Life } from '../src/game/life';
+import { Treats } from '../src/game/treats';
+import { Rig } from '../src/render/characters';
+import { GIVE } from '../src/render/moves';
+
+vi.stubGlobal('addEventListener', () => {}); beforeEach(() => profile.setState(newProfile(), true));
+/** The player next to Bruno, with a few things in the bag. `home` puts both into a house. */
+function meet(bag: Record<string, number>, home = false) {
+  profile.setState({ bag }); const quiet = () => new Proxy({}, { get: () => () => {} }) as any, sent: any[] = [], toasts: string[] = [], p: any = { x: 0, z: 0, heading: 0, hp: 100, stamina: 100, fed: 0, inst: home ? 'home:house:me' : '', interior: home ? 'house' : null, pin: null, alive: true, rig: new Rig(), heal(n: number) { p.hp = Math.min(100, p.hp + n); } }, bruno: any = { id: 'Bruno', name: 'Bruno', x: 0, z: 1.4, rig: new Rig() };
+  const g: any = { player: p, audio: quiet(), hud: { toast: (t: string) => toasts.push(t) }, menus: { close: vi.fn() }, tasks: { now: null }, rooms: { house: {} }, net: { on: true, me: 'me', people: new Map(), remotes: new Map([['Bruno', bruno]]), send: (m: any) => sent.push(m), nameOf: (id: string) => id } }; g.kitchen = new Kitchen(g); const T = (g.treats = new Treats(g)); return { g, p, bruno, T, sent, toasts, rows: () => (T.menu(bruno).rows as () => any[])(), bag: () => profile.getState().bag };
+}
+describe('giving someone food', () => {
+  it('offers what can be eaten straight away: the plate in the hands first, then the bag', () => { const s = meet({ eggs: 5, apples: 3, adobo: 1 }); s.p.rig.dish = 'pancit'; expect(s.rows().map((r) => r.label)).toEqual(['Pancit', 'Apples', 'Chicken adobo']); s.rows()[1].act(); expect(s.sent).toEqual([{ t: 'treat', to: 'Bruno', k: 'apples' }]); expect(s.g.menus.close).toHaveBeenCalled(); expect(s.bag().apples, 'nothing is gone before they say yes').toBe(3); });
+  it('says what to do with an empty bag', () => { const l = meet({ eggs: 5 }).rows(); expect(l).toHaveLength(1); expect(l[0].off).toBe(true); expect(l[0].note).toMatch(/Suki 24/); });
+  it('takes one portion once they accept, from the hands if it is there', () => { const s = meet({ apples: 3, pancit: 1 }); s.T.heard({ k: 'apples', id: 'g1', to: 'Bruno' }); expect(s.bag().apples).toBe(2); expect(s.sent).toEqual([{ t: 'handed', id: 'g1', ok: true }]); s.p.rig.dish = 'pancit'; s.T.heard({ k: 'pancit', id: 'g2', to: 'Bruno' }); expect(s.p.rig.dish).toBe(''); expect(s.bag().pancit).toBe(1); s.T.heard({ k: 'pancit', id: 'g3', to: 'Bruno' }); expect(s.bag().pancit).toBeUndefined(); s.T.heard({ k: 'pancit', id: 'g4', to: 'Bruno' }); expect(s.sent.at(-1)).toEqual({ t: 'handed', id: 'g4', ok: false }); });
+  it('never gives away what is still in the pan or already being eaten', () => { const s = meet({}, true); s.p.rig.dish = 'adobo'; s.p.rig.stance = 'cook'; expect(s.rows()[0].off).toBe(true); s.T.heard({ k: 'adobo', id: 'g1', to: 'Bruno' }); expect(s.sent.at(-1).ok).toBe(false); s.p.rig.stance = 'move'; s.g.kitchen.bite().act(); expect(s.rows()[0].off).toBe(true); s.T.heard({ k: 'adobo', id: 'g2', to: 'Bruno' }); expect(s.sent.at(-1).ok).toBe(false); expect(s.p.rig.dish).toBe('adobo'); });
+  it('puts it back when they left at the last moment, one portion and no more', () => { const s = meet({ apples: 3 }); s.T.heard({ k: 'apples', back: true }); expect(s.bag().apples).toBe(4); });
+});
+describe('getting food', () => {
+  it('puts a plate in the hands at home, and anything else in the bag', () => { const s = meet({}, true); s.T.heard({ k: 'adobo', from: 'Bruno' }); expect(s.p.rig.dish).toBe('adobo'); s.T.heard({ k: 'pancit', from: 'Bruno' }); expect(s.p.rig.dish).toBe('adobo'); expect(s.bag()).toEqual({ pancit: 1 }); s.T.heard({ k: 'apples', from: 'Bruno' }); expect(s.bag()).toEqual({ pancit: 1, apples: 1 }); expect(s.toasts.at(-1)).toMatch(/Bruno gave you.*bag/); });
+  it('is eaten on the spot by someone who is hurt', () => { const s = meet({}); s.p.hp = 50; s.T.heard({ k: 'adobo', from: 'Bruno' }); expect(s.p.hp).toBe(100); expect(s.p.fed).toBeGreaterThan(60); expect(s.bag()).toEqual({}); s.p.hp = 80; s.T.heard({ k: 'apples', from: 'Bruno' }); expect(s.p.hp).toBe(92); expect(s.toasts.at(-1)).toMatch(/Bruno.*apples.*\+12 health/i); });
+  it('is not lost when the bag is full', () => { const s = meet({ pancit: 12 }); s.T.heard({ k: 'cola', from: 'Bruno' }); expect(s.bag()).toEqual({ pancit: 12 }); expect(s.toasts.at(-1)).toMatch(/cola/i); expect(s.toasts.at(-1)).not.toMatch(/bag/); });
+  it('ignores things that do not exist', () => { const s = meet({}); s.T.heard({ k: 'gold', from: 'Bruno' }); s.T.heard({ k: 'constructor', from: 'Bruno' }); expect(s.bag()).toEqual({}); expect(s.toasts).toEqual([]); });
+  it('shows both people reaching out, and turns the player to the other one', () => { const s = meet({}); s.T.passed({ from: 'me', to: 'Bruno', k: 'apples' }); expect(s.p.rig.clip).toBe(GIVE); expect(s.bruno.rig.clip).toBe(GIVE); expect(s.p.heading).toBeCloseTo(0); s.bruno.z = -1.4; s.bruno.rig.stance = 'lounge'; s.bruno.rig.clip = null; s.T.passed({ from: 'Bruno', to: 'me', k: 'apples' }); expect(Math.abs(s.p.heading)).toBeCloseTo(Math.PI); expect(s.bruno.rig.clip).toBeNull(); });
+});
+describe('requests from other players', () => { it('say plainly what they are about', () => { const L = new Life({} as any), ask = (kind: string, o = {}) => L.asking({ kind, name: 'Bruno', ...o }); expect(ask('treat', { k: 'adobo' })).toBe('Bruno offers you chicken adobo'); expect(ask('treat', { k: 'cola' })).toBe('Bruno offers you Volta Cola'); expect(ask('bed')).toBe('Bruno wants to lie down next to you'); expect(ask('cuddle')).toBe('Bruno wants to cuddle with you'); }); });

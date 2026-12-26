@@ -145,7 +145,7 @@ Phones and tablets get on-screen controls.
 
 ## Start here
 
-Talk to Odette in the yard outside the Barracks. Her first job opens up deliveries, time trials, taxi shifts and the rest of the story. Sleep in the Barracks to save. The game also saves after every job and purchase.
+Talk to Odette in the yard outside the Barracks. Her first job opens up deliveries, time trials, taxi shifts and the rest of the story. The game saves by itself. Sleeping gives back your health, and it lasts until you get up.
 
 ## Desktop version
 

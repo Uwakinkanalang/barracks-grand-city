@@ -12,8 +12,10 @@ function keep(home: string, fridge: Stock, bag: Stock) { profile.setState((s) =>
 export function stow(home: string, k: string): number { if (!profile.getState().homes[home]) return 0; const f = fridgeOf(home), b = bagOf(), n = fits(f, k, b[k] || 0); if (n) keep(home, add(f, k, n), take(b, k, n)); return n; }
 /** Take one pack out of the fridge. */
 export function fetch(home: string, k: string): number { const f = fridgeOf(home), b = bagOf(), n = fits(b, k, Math.min(f[k] || 0, FOODS[k]?.n || 1)); if (n) keep(home, take(f, k, n), add(b, k, n)); return n; }
-/** Put a full pack from the store in the bag, or a plate of food. */
-export function pack(k: string): boolean { const b = bagOf(), n = FOODS[k]?.n || 1; if (fits(b, k, n) < n) return false; profile.setState({ bag: add(b, k, n) }); return true; }
+/** Take one portion out of the bag, to give it away. */
+export function hand(k: string): boolean { const b = bagOf(); if (!b[k]) return false; profile.setState({ bag: take(b, k, 1) }); return true; }
+/** Put a full pack from the store in the bag, a plate of food, or `n` portions. */
+export function pack(k: string, n = FOODS[k]?.n || 1): boolean { const b = bagOf(); if (fits(b, k, n) < n) return false; profile.setState({ bag: add(b, k, n) }); return true; }
 /** How well it has to be cooked for a second plate. */
 export const WELL = 0.7;
 /** Turn groceries into a meal. The first plate is for the cook; a second one, for cooking well, goes where there is room. */

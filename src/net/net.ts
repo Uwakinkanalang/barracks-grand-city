@@ -16,11 +16,12 @@ import { hoopOf, hoopWord } from '../render/ballplay';
 import { DODGE, MOVES, REEL, type Move } from '../render/moves';
 import { REPOSE, Rig, lookFrom, type Look, type Stance } from '../render/characters';
 import { VEHICLES } from '../render/vehicles';
+import { KEPT, spoken, type Said } from './chat';
 
 export interface Biz { level: number; hiring: boolean; share: number; staff: number }
 export interface Person { id: string; name: string; look: Appearance; homes: Record<string, HomeState>; biz: Record<string, Biz>; on: boolean; /** Keeps out of fights with other players. */ calm?: boolean }
 export interface Contract { owner: string; biz: string; worker: string; share: number; jobs: number; earned: number; made: number; ownerName: string; workerName: string }
-export interface Ask { id: string; kind: 'visit' | 'job' | 'apply' | 'meet' | 'hug' | 'kiss' | 'hands'; from: string; name: string; home?: string; biz?: string; share?: number; left: number }
+export interface Ask { id: string; kind: 'visit' | 'job' | 'apply' | 'meet' | 'hug' | 'kiss' | 'hands' | 'cuddle' | 'bed' | 'treat'; from: string; name: string; home?: string; biz?: string; /** The food that is offered. */ k?: string; share?: number; left: number }
 /** One private message. */
 export interface Text { from: string; text: string; at: number }
 /** What the city remembers for this player's phone. */
@@ -78,7 +79,7 @@ export class Remote {
 }
 
 export class Net {
-  on = false; me = ''; people = new Map<string, Person>(); remotes = new Map<string, Remote>(); staff: Contract[] = []; asks: Ask[] = []; status = ''; book = blank(); threads = new Map<string, Text[]>(); /** What has been said to everyone since joining. */ room: (Text & { name: string })[] = [];
+  on = false; me = ''; people = new Map<string, Person>(); remotes = new Map<string, Remote>(); staff: Contract[] = []; asks: Ask[] = []; status = ''; book = blank(); threads = new Map<string, Text[]>(); /** What has been said to everyone, also before the player joined. */ room: Said[] = []; /** The same, without the people the player has blocked. */ get spoken() { return spoken(this.room, this.book.blocked); }
   private ws: WebSocket | null = null; private url = ''; private sendT = 0; private meT = 0; private told = ''; private tries = 0; private retry = 0; private lastSent = ''; private fresh = false; private held: object | null = null; private keptAt = 0; private capped = 0;
   constructor(private g: Game) { setInterval(() => { if (this.on && document.hidden) this.state(); }, 1500); const away = () => { if (account.keep && this.on && g.mode !== 'title' && g.mode !== 'creator') { g.persist(); saveGame(); this.flush(); } }; addEventListener('pagehide', away); document.addEventListener('visibilitychange', () => { if (document.hidden) away(); }); }
   /** The room the player is in, named the way every player's game names it. */
@@ -131,13 +132,13 @@ export class Net {
   private saw(id: string, s: State) { const p = this.people.get(id); if (!p || id === this.me) return; let r = this.remotes.get(id); if (!r) this.remotes.set(id, (r = new Remote(this.g, id, p.name, p.look))); r.push(s); }
   private handle(m: any) {
     const g = this.g, H = g.hud; switch (m.t) {
-      case 'welcome': this.me = m.you; for (const p of m.people) this.who(p); for (const [id, s] of m.states) this.saw(id, s); g.tv.again(); g.syncClock(m.hour, true); this.tell(m.now); if (settings.getState().calm) this.send({ t: 'calm', on: true }); if (!teller.live) for (const w of pendingWires(this.city)) this.send({ t: 'wire', id: w.id, to: w.to, amount: w.amount }); break;
+      case 'welcome': this.me = m.you; this.room = m.room || []; for (const p of m.people) this.who(p); for (const [id, s] of m.states) this.saw(id, s); g.tv.again(); g.syncClock(m.hour, true); this.tell(m.now); if (settings.getState().calm) this.send({ t: 'calm', on: true }); if (!teller.live) for (const w of pendingWires(this.city)) this.send({ t: 'wire', id: w.id, to: w.to, amount: w.amount }); break;
       case 'person': { const old = this.people.get(m.p.id); this.who(m.p); if (m.p.id !== this.me && !!old?.on !== m.p.on) H.toast(m.p.on ? `${m.p.name} joined the city` : `${m.p.name} left the city`); break; }
-      case 'hit': g.company.hear(m); break; case 'greet': g.company.greet(m); break; case 'tie': g.company.tied(m); break;
+      case 'hit': g.company.hear(m); break; case 'greet': g.company.greet(m); break; case 'tie': g.company.tied(m); break; case 'bed': g.slumber.refused(); break; case 'treat': g.treats.heard(m); break; case 'passed': g.treats.passed(m); break;
       case 's': for (const [id, s] of m.s) this.saw(id, s); break;
       case 'hoop': g.hoops.hear(m); break;
       case 'clock': g.syncClock(m.hour); this.tell(m.now); break;
-      case 'chat': H.social.line(m.name, m.text, m.from === this.me); this.room = [...this.room.slice(-39), { from: m.from, name: m.name, text: m.text, at: Date.now() + cityClock.skew }]; g.phone.ui.draw(); break;
+      case 'chat': this.room = [...this.room.slice(1 - KEPT), { from: m.from, name: m.name, text: m.text, at: m.at || Date.now() + cityClock.skew }]; H.social.line(m.name, m.text, m.from === this.me); g.phone.ui.draw(); break;
       case 'book': this.book = { ...blank(), ...m }; g.phone.ui.draw(); break;
       case 'thread': this.threads.set(m.with, m.list); g.phone.ui.draw(); break;
       case 'dm': { const l = this.threads.get(m.with), B = this.book; if (l) l.push(m.m); B.last[m.with] = m.m; if (m.m.from !== this.me) B.unread[m.with] = (B.unread[m.with] || 0) + 1; g.phone.texted(m.with, m.m); break; }

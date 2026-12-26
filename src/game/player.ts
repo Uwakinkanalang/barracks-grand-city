@@ -28,7 +28,7 @@ export class Player implements CharView {
   constructor(private g: Game) {
     this.walk = new Walker(g.phys); this.look = lookFrom(profile.getState().look); this.refreshLook();
   }
-  refreshLook() { this.look = lookFrom(profile.getState().look); const f = profile.getState().fit.power; this.look.bulk = Math.max(this.look.bulk, f * 0.007); }
+  refreshLook() { const l = profile.getState().look, t = this.g.fitting?.trying; this.look = lookFrom(t ? { ...l, ...t } : l); const f = profile.getState().fit.power; this.look.bulk = Math.max(this.look.bulk, f * 0.007); }
   get weapon(): WeaponId { return profile.getState().weapon; }
   /** Owns something to fight with besides their fists. */
   get armed() { return Object.keys(profile.getState().weapons).some((w) => w !== 'fists'); }
@@ -40,7 +40,7 @@ export class Player implements CharView {
   get ride() { return this.vehicle || this.aboard || this.bound?.v || null; }
   place(x: number, z: number, heading = this.heading, y = x > 1500 ? 0 : groundHeight(x, z)) { this.x = x; this.y = y + 0.02; this.z = z; this.heading = heading; this.vx = this.vy = this.vz = 0; this.prev.set(x, this.y, z); this.pos.copy(this.prev); this.walk.place(x, this.y, z); this.rig.snap = true; }
   /** Get up from a seat and step to a free spot, without the jump that placing someone makes. */
-  getUp(x: number, z: number) { const r = this.raise, fx = this.pos.x, fz = this.pos.z; this.place(x, z, this.heading); this.rig.snap = false; this.raise = r; this.lag.set(fx - x, 0, fz - z); }
+  getUp(x: number, z: number, cut = false) { const r = this.raise, fx = this.pos.x, fz = this.pos.z; this.place(x, z, this.heading); if (cut) return; this.rig.snap = false; this.raise = r; this.lag.set(fx - x, 0, fz - z); }
   private lag = new THREE.Vector3();
   hurt(n: number, fx?: number, fz?: number) {
     if (!this.alive || this.g.mode !== 'play' || this.g.god || (this.g.fight.safe && fx !== undefined)) return; n *= toughness(); this.g.tasks?.cancel(); const a = Math.min(this.armor, n * 0.7); this.armor -= a; this.hp -= n - a; this.lastHit = 0; this.rig.hit = 1; this.g.hud.hurt(n, fx, fz); this.g.cam.shake(clamp01(n / 45)); if (this.hp <= 0) { this.hp = 0; this.alive = false; this.g.downed(); }

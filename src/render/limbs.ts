@@ -19,6 +19,10 @@ export const mul = (a: Mat, b: Mat): Mat => [a[0] * b[0] + a[1] * b[3] + a[2] * 
 export const apply = (m: Mat, v: Vec): Vec => [m[0] * v[0] + m[1] * v[1] + m[2] * v[2], m[3] * v[0] + m[4] * v[1] + m[5] * v[2], m[6] * v[0] + m[7] * v[1] + m[8] * v[2]];
 /** Undo a turn. */
 export const back = (m: Mat, v: Vec): Vec => [m[0] * v[0] + m[3] * v[1] + m[6] * v[2], m[1] * v[0] + m[4] * v[1] + m[7] * v[2], m[2] * v[0] + m[5] * v[1] + m[8] * v[2]];
+/** The same turn of bone `b`, described the way that is closest to how it is now, so that it does not swing round the long way to get there. */
+export function nearest(t: Float32Array, now: ArrayLike<number>, b: number) {
+  const o = b * 3, fit = (q: number[]) => q.map((v, i) => now[o + i] + round(v - now[o + i])), way = (q: number[]) => q.reduce((s, v, i) => s + Math.abs(v - now[o + i]), 0), one = fit([t[o], t[o + 1], t[o + 2]]), two = fit([Math.PI - t[o], t[o + 1] + Math.PI, t[o + 2] + Math.PI]), best = way(two) < way(one) ? two : one; for (const i of [0, 1, 2]) t[o + i] = best[i];
+}
 const flip = (m: Mat): Mat => [m[0], m[3], m[6], m[1], m[4], m[7], m[2], m[5], m[8]];
 const round = (a: number) => a - Math.PI * 2 * Math.round(a / (Math.PI * 2));
 /** The angles of a turn. Two sets of angles always describe the same turn; this gives the one that faces ahead, so a knee lifted past level still counts as lifted. */

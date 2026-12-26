@@ -79,3 +79,39 @@ describe('riding along', () => {
     const [a, b] = await crowd('Asha', 'Bruno'); const sit = async () => { await a.at(0, 0, { car: 'pip' }); await b.at(2, 0); b.send({ t: 'ride', of: a.id }); await b.get('tie', (m) => !!m.tie); }; await sit(); await a.at(1, 0); await b.get('tie', (m) => !m.tie); await sit(); a.send({ t: 'eject', who: b.id }); await b.get('tie', (m) => !m.tie); await sit(); a.punch(b); await b.none('hit'); await a.leave(); await b.get('tie', (m) => !m.tie); await b.leave();
   });
 });
+
+describe('sharing a bed', () => {
+  const HQ = { inst: 'hq' }, IN = { inst: 'hq', stance: 'asleep' };
+  /** Two people next to the same bed, the first one already in it. */
+  const start = async (...names: string[]) => { const l = await crowd(...names); await Promise.all(l.map((p, i) => p.at(1601, i * 0.4, HQ))); l[0].send({ t: 'bed' }); expect((await l[0].get('tie')).tie).toBe('bed:0'); await l[0].at(1601, 0, IN); return l; };
+  const share = async (a: Player, b: Player) => { b.send({ t: 'bed' }); const q = await a.get('ask'); expect(q).toMatchObject({ kind: 'bed', name: b.name }); a.send({ t: 'answer', id: q.id, yes: true }); expect((await a.get('tie')).tie).toBe('bed:1'); expect((await b.get('tie')).tie).toBe('bed:0'); await b.at(1601, 0.4, IN); };
+  it('gives the first one the bed, and asks them before anyone lies down beside them', async () => {
+    const [a, b, c] = await start('Asha', 'Bruno', 'Cora'); b.send({ t: 'bed' }); const q = await a.get('ask'); await b.none('tie', 60); a.send({ t: 'answer', id: q.id, yes: false }); expect((await b.get('note', (m) => m.kind === 'warn')).text).toContain('Asha'); await b.none('tie', 40);
+    await share(a, b); c.log = []; await b.at(1601, 0.41, IN); expect((await c.sees(b, (s) => !!s[15]))[15]).toBe('bed:0'); /* two is all it takes */ c.send({ t: 'bed' }); expect((await c.get('note', (m) => m.kind === 'warn')).text).toMatch(/taken/); await c.get('bed'); await c.none('tie', 40); await bye(a, b, c);
+  });
+  it('is free again when someone gets up, walks away from it or leaves', async () => {
+    const [a, b] = await start('Asha', 'Bruno'); await share(a, b); b.send({ t: 'loose' }); await b.get('tie', (m) => !m.tie); await share2(a, b); b.send({ t: 'state', s: [0, 0.15, 0, 0, 0, 'move', 'fists', 0, 0, '', 0, 0, 0, null, 100] }); await b.get('tie', (m) => !m.tie); await b.at(1601, 0.4, HQ); await share2(a, b); await a.leave(); await b.at(1601, 0.4, HQ); b.send({ t: 'loose' }); await b.get('tie', (m) => !m.tie); b.send({ t: 'bed' }); expect((await b.get('tie')).tie).toBe('bed:0'); await b.leave();
+    async function share2(p: Player, q: Player) { q.send({ t: 'bed' }); p.send({ t: 'answer', id: (await p.get('ask')).id, yes: true }); expect((await q.get('tie')).tie).toBe('bed:0'); await q.at(1601, 0.4, IN); }
+  });
+  it('only exists in homes and the Barracks, and never next to someone who blocked them', async () => {
+    const [a, b] = await start('Asha', 'Bruno'); for (const inst of ['', 'gym', 'biz:arcade', 'home:studio:nobody']) { await b.at(1601, 0.4, { inst }); b.send({ t: 'bed' }); } await a.none('ask'); await b.none('tie', 20); await b.at(1601, 0.4, HQ); a.send({ t: 'block', to: b.id, on: true }); await nap(25); b.send({ t: 'bed' }); await a.none('ask'); expect((await b.get('note', (m) => m.kind === 'warn')).text).toMatch(/taken/); a.send({ t: 'block', to: b.id, on: false }); await bye(a, b);
+  });
+  it('gives someone their place back after a short interruption without asking again', async () => { const [a, b] = await start('Asha', 'Bruno'); await b.at(1601, 0.4, IN); b.send({ t: 'bed', again: true }); expect((await b.get('tie')).tie).toBe('bed:0'); expect((await a.get('tie')).tie).toBe('bed:1'); await a.none('ask', 40); await bye(a, b); });
+  it('lets two people cuddle if both want to, until one of them lets go or gets up', async () => {
+    const [a, b, c] = await start('Asha', 'Bruno', 'Cora'); const up = () => b.send({ t: 'greet', to: a.id, kind: 'cuddle' }); up(); await a.none('ask'); /* not from beside the bed */ await share(a, b); const hold = async () => { up(); const q = await a.get('ask'); expect(q.kind).toBe('cuddle'); await a.none('tie', 40); a.send({ t: 'answer', id: q.id, yes: true }); expect((await a.get('tie')).tie).toBe('bed:1:' + b.id); expect((await b.get('tie')).tie).toBe('bed:0:' + a.id); };
+    await hold(); a.send({ t: 'apart' }); expect((await a.get('tie')).tie).toBe('bed:1'); expect((await b.get('tie')).tie).toBe('bed:0'); await hold(); b.send({ t: 'loose' }); expect((await a.get('tie')).tie).toBe('bed:1'); expect((await b.get('tie')).tie).toBe(''); await b.at(1601, 0.4, HQ); b.send({ t: 'bed' }); a.send({ t: 'answer', id: (await a.get('ask')).id, yes: true }); await b.get('tie'); await b.at(1601, 0.4, IN); await hold(); await b.leave(); expect((await a.get('tie')).tie).toBe('bed:1'); await bye(a, c);
+  });
+});
+
+describe('offering food', () => {
+  const near = async () => { const l = await crowd('Asha', 'Bruno', 'Cora'); await l[0].at(0, 0); await l[1].at(0, 1.5); await l[2].at(6, 0); return l; };
+  it('asks first, takes it from the giver, and only then hands it over', async () => {
+    const [a, b, c] = await near(); a.send({ t: 'treat', to: b.id, k: 'adobo' }); const q = await b.get('ask'); expect(q).toMatchObject({ kind: 'treat', k: 'adobo', name: 'Asha' }); await a.none('treat', 40); b.send({ t: 'answer', id: q.id, yes: true }); const h = await a.get('treat'); expect(h).toMatchObject({ k: 'adobo', to: b.id }); await b.none('treat', 40);
+    a.send({ t: 'handed', id: h.id, ok: true }); expect(await b.get('treat')).toMatchObject({ k: 'adobo', from: a.id }); expect(await c.get('passed')).toMatchObject({ from: a.id, to: b.id, k: 'adobo' }); expect(await a.get('passed')).toMatchObject({ k: 'adobo' }); /* once */ a.send({ t: 'handed', id: h.id, ok: true }); await b.none('treat', 60); await bye(a, b, c);
+  });
+  it('comes to nothing when they say no, are too far away, or the food is gone', async () => {
+    const [a, b, c] = await near(); const offer = (o: object = {}) => a.send({ t: 'treat', to: b.id, k: 'apples', ...o }); offer(); b.send({ t: 'answer', id: (await b.get('ask')).id, yes: false }); expect((await a.get('note', (m) => m.kind === 'warn')).text).toContain('Bruno'); await a.none('treat', 40); for (const bad of [{ k: 'gold' }, { k: 'constructor' }, { k: 7 }, { to: a.id }, { to: 'nobody' }]) offer(bad); await b.none('ask', 60);
+    offer(); b.send({ t: 'answer', id: (await b.get('ask')).id, yes: true }); const h = await a.get('treat'); a.send({ t: 'handed', id: h.id, ok: false }); expect((await b.get('note', (m) => m.kind === 'warn')).text).toContain('Asha'); await b.none('treat', 40); /* nobody else can answer for the giver */ offer(); b.send({ t: 'answer', id: (await b.get('ask')).id, yes: true }); const k = await a.get('treat'); c.send({ t: 'handed', id: k.id, ok: true }); await b.none('treat', 40); a.send({ t: 'handed', id: k.id, ok: true }); await b.get('treat'); await b.at(0, 40); offer(); await b.none('ask', 40); await bye(a, b, c);
+  });
+  it('also reaches someone sitting at the table, and comes back if they leave before getting it', async () => { const [a, b, c] = await near(); await b.at(0, 1.5, { stance: 'lounge' }); a.send({ t: 'treat', to: b.id, k: 'cola' }); b.send({ t: 'answer', id: (await b.get('ask')).id, yes: true }); const h = await a.get('treat'); await b.leave(); a.send({ t: 'handed', id: h.id, ok: true }); expect(await a.get('treat')).toMatchObject({ k: 'cola', back: true }); await bye(a, c); });
+});

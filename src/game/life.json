@@ -32,5 +32,5 @@
   "shares": [0.5, 0.6, 0.7, 0.8],
   "bank": { "hour": 10000, "day": 30000, "earnHour": 20000, "earnBurst": 15000, "earnMax": 12000 },
   "wire": { "max": 50000, "hour": 200000 },
-  "texts": 40
+  "texts": 40, "room": 100
 }

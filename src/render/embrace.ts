@@ -13,5 +13,15 @@ export function hugging(t: Float32Array, set: Set, time: number) {
 export function kissing(t: Float32Array, set: Set, time: number) {
   const b = Math.sin(time * 1.4) * 0.008; legs(set); set(1, 0.14 + b); set(2, 0.13); set(3, -0.1, 0.04, 0.2); grasp(t, 0, [0.2, 0.02 + b, 0.17], [0.7, -0.6, -0.6], [-0.5, 0, 0]); grasp(t, 1, [-0.2, 0.02 + b, 0.17], [-0.7, -0.6, -0.6], [-0.5, 0, 0]);
 }
+/** Asleep on the back with an arm around someone, whose head rests on that shoulder. They lie to the left (`side` 1) or right (-1). */
+export function cradling(t: Float32Array, set: Set, time: number, side: 1 | -1) {
+  const b = Math.sin(time * 1.15), i = side > 0 ? 0 : 1; set(10, -0.03, 0, 0.05); set(13, -0.06, 0, -0.05); set(11, 0.06); set(14, 0.12); set(12, 0.42); set(15, 0.36); set(1, 0.03); set(2, 0.05 + b * 0.014); set(3, 0.16 + b * 0.006, side * 0.42, -side * 0.12);
+  grasp(t, i, [side * 0.53, 0.24, 0.15 + b * 0.003], [side, 0.35, -0.5]); lay(t, i, [side * 0.1, -1, 0.15], [-side, 0, -0.35]); grasp(t, (1 - i) as 0 | 1, [side * 0.03, 0.1, 0.165 + b * 0.005], [-side, -0.35, 0.05]); lay(t, (1 - i) as 0 | 1, [side, 0.25, -0.05], [0, 0, -1]);
+}
+/** Asleep on one side, turned to someone, with the head on their shoulder and a hand on their ribs. */
+export function nestling(t: Float32Array, set: Set, time: number, side: 1 | -1) {
+  const b = Math.sin(time * 1.15 + 0.7), i = side > 0 ? 1 : 0; set(0, 0, side * 1.05); set(10, -0.3); set(13, -0.3); set(i ? 13 : 10, -0.42); set(i ? 14 : 11, 0.62); set(i ? 11 : 14, 0.5); set(12, 0.4); set(15, 0.4); set(1, 0.05); set(2, 0.06 + b * 0.014); set(3, 0.1, 0, side * 0.06);
+  grasp(t, i, [side * 0.36, 0.33, 0.07 + b * 0.004], [0, -0.6, 1]); lay(t, i, [side, 0.25, -0.05], [0, 0, -1]); grasp(t, (1 - i) as 0 | 1, [side * 0.2, 0.4, -0.02], [side * 0.7, -0.5, 1]);
+}
 /** One arm reaches out sideways to meet the other one's hand. `side` 1 is the left hand, -1 the right one. Both swing along with the same step. */
 export function clasping(t: Float32Array, side: 1 | -1, phase: number, moving: number) { grasp(t, side > 0 ? 0 : 1, [side * 0.262, 0.0, 0.03 + Math.sin(phase) * 0.07 * moving], [side * 0.5, -0.3, -1], [-0.05, 0, side * 0.32]); }

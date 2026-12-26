@@ -1,14 +1,15 @@
 import * as THREE from 'three';
-import { DISHES, lacking, nameOf, packs, type Stock } from '../../server/pantry.mjs';
+import { DISHES, FOODS, lacking, nameOf, packs, type Stock } from '../../server/pantry.mjs';
 import { clamp01, damp } from '../core/math';
 import { profile, saveGame } from '../core/store';
 import { BITE, PAN, lifted, stirAt } from '../render/chores';
 import { palmsOf, type CharView } from '../render/characters';
 import type { Room, RoomKind } from '../world/interiors';
 import { OPEN, finish, lamp, shape, spotOn, ware, type Appliance } from '../world/ware';
-import { bagOf, cook, eat, fridgeOf, needs, pack, stow, type Bite } from './food';
+import { bagOf, cook, eat, fridgeOf, hand, needs, pack, stow, type Bite } from './food';
 import type { Game } from './game';
 import type { Panel, Row } from './interact';
+import { dishName } from './treats';
 
 /** Three shelves with four places each: how high they are, and where on them things stand. */
 const SHELVES = [0.959, 1.219, 1.479], PLACES: [number, number][] = [[-0.155, -0.13], [0.155, -0.13], [-0.155, 0.115], [0.155, 0.115]];
@@ -49,6 +50,16 @@ export class Kitchen {
     const b = eat(k, from); if (!b) return this.no('That is gone'); this.good(b, nameOf(k)); saveGame();
   }
   private no(why: string) { this.g.audio.ui('bad'); this.g.hud.toast(why, 'warn'); }
+  // ------------------------------------------------------------ from one player to another
+  /** The plate in the hands, if it could go to someone else: cooked, and not started on. */
+  get spare() { const r = this.g.player.rig; return r.dish && r.stance !== 'cook' && !this.meal ? r.dish : ''; }
+  /** Give one portion away, from the hands or else out of the bag. False when there is none any more. */
+  part(k: string) { const r = this.g.player.rig, ok = this.spare === k ? !(r.dish = '') : hand(k); if (ok) saveGame(); return ok; }
+  /** Food from another player: on a plate at home, eaten straight away by someone who is hurt or whose bag is full, and otherwise into the bag. Without a name it is their own food coming back. */
+  receive(k: string, from: string) {
+    const g = this.g, p = g.player, r = p.rig, D = DISHES[k], F = FOODS[k], what = `${D ? 'a plate of ' : 'some '}${dishName(k)}`, hp = D?.hp || F?.hp || 0;
+    if (from && D && this.room && !r.dish && r.stance !== 'cook' && r.stance !== 'reach') { r.dish = k; g.hud.toast(`${from} gave you ${what}`, 'good'); } else if ((from && p.hp < 99.5 && hp) || !pack(k, 1)) { if (hp) this.good({ hp, pep: F?.pep || 0, drink: !!F?.drink, meal: !!D }, from ? `${from} gave you ${what}` : nameOf(k)); else g.hud.toast('Your bag is full', 'warn'); } else g.hud.toast(from ? `${from} gave you ${what}. It is in your bag` : `The ${dishName(k)} went back in your bag`, 'good'); saveGame();
+  }
   private good(b: Bite, name: string) { const p = this.g.player, was = p.hp; p.heal(b.hp); if (b.pep) p.stamina = Math.min(100, p.stamina + b.pep); if (b.meal) p.fed = FED; if (b.drink) this.g.audio.gulp(); else this.g.audio.munch(); const up = Math.round(p.hp - was); this.g.hud.toast(`${name}: ${up ? `+${up} health` : b.meal ? 'delicious' : b.drink ? 'refreshing' : 'tasty'}${b.meal ? '. You tire less for 3 minutes' : ''}`, 'good'); }
 
   // ------------------------------------------------------------ the stove

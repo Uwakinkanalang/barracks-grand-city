@@ -20,6 +20,8 @@ interface Meeting { kind: 'hug' | 'kiss'; with: string; x: number; z: number; h:
 const KINDS: { kind: Greeting; label: string; note: string }[] = [{ kind: 'hug', label: 'Hug', note: 'A warm one' }, { kind: 'kiss', label: 'Kiss', note: 'A quick one' }, { kind: 'hands', label: 'Hold hands', note: 'You lead, they walk along beside you' }];
 /** What someone can be doing and still be greeted. */
 const FREE = new Set(['move', 'phone', 'talk']);
+/** Sitting down, someone can only be offered food. */
+const AT_TABLE = new Set(['lounge', 'recline']);
 /** Someone walking at another one's side: which way that is, how far they fall in behind where it is narrow, and how far off they still are. */
 interface Beside { h: number; k: number; ox: number; oz: number; face: number }
 /** Whoever leads. */
@@ -33,7 +35,7 @@ export const BULLET = { push: 0, lift: 0, stun: 0, stop: 0 } as Blow;
 /** Everything the player does to and with other players. The city has the last word on all of it. */
 export class Company {
   private rivals = new Map<string, number>(); private told = 0; /** Who is knocking the player out at this very moment. */ felled = '';
-  /** Whose hand the player was taken by, or whose car they sit in: `hand:<id>` or `seat:<id>:<number>`. */ tie = ''; /** Who the player leads by the hand. */ led = ''; private meeting: Meeting | null = null; private sides = new Map<string, Beside>(); private hearts = 0;
+  /** Whose hand the player was taken by, whose car they sit in, or which half of a bed they have: `hand:<id>`, `seat:<id>:<number>` or `bed:<half>`. */ tie = ''; /** Who the player leads by the hand. */ led = ''; private meeting: Meeting | null = null; private sides = new Map<string, Beside>(); private hearts = 0;
   /** Where the player was last taken to by the hand. */ spot: { x: number; z: number; h: number; speed: number; near: boolean } | null = null;
   constructor(private g: Game) {}
   /** Other players on foot in the street, close enough to touch or aim at. */
@@ -62,14 +64,14 @@ export class Company {
   /** Hand in hand, whoever leads. */
   get linked() { return this.hand || !!this.led; }
   /** The nearest other player who could be greeted. */
-  private close() {
+  private close(seated = false) {
     const g = this.g, p = g.player; if (!g.net.on || p.vehicle || p.stance !== 'ground' || p.busy || p.pin || p.carry || this.meeting) return null; let b: Remote | null = null, bd = 2.2;
-    for (const r of g.net.remotes.values()) { const d = Math.hypot(r.x - p.x, r.z - p.z); if (d < bd && !r.car && r.hp !== 0 && r.inst === g.net.here && FREE.has(r.rig.stance) && !r.tie.startsWith('seat:') && !this.foe(r) && Math.abs(r.y - p.y) < 1.5) { bd = d; b = r; } } return b;
+    for (const r of g.net.remotes.values()) { const d = Math.hypot(r.x - p.x, r.z - p.z); if (d < bd && !r.car && r.hp !== 0 && r.inst === g.net.here && (FREE.has(r.rig.stance) || (seated && AT_TABLE.has(r.rig.stance))) && !r.tie.startsWith('seat:') && !this.foe(r) && Math.abs(r.y - p.y) < 1.5) { bd = d; b = r; } } return b;
   }
   prompts(add: (key: Prompt['key'], text: string, act: () => void) => void, taken: (k: 'interact' | 'job') => boolean) {
-    const g = this.g, key = !taken('interact') ? 'interact' : !taken('job') ? 'job' : null; if (!key) return; if (this.linked) return add(key, `Let go of ${g.net.nameOf(this.led || this.tie.slice(5))}`, () => this.loose()); const r = this.close(); if (r) add(key, `Greet ${r.name}`, () => g.menus.panel(this.options(r)));
+    const g = this.g, key = !taken('interact') ? 'interact' : !taken('job') ? 'job' : null; if (!key) return; if (this.linked) return add(key, `Let go of ${g.net.nameOf(this.led || this.tie.slice(5))}`, () => this.loose()); const r = this.close(true); if (r) AT_TABLE.has(r.rig.stance) ? add(key, `Offer ${r.name} food`, () => g.menus.panel(g.treats.menu(r))) : add(key, `Greet ${r.name}`, () => g.menus.panel(this.options(r)));
   }
-  private options(r: Remote): Panel { const g = this.g; return { title: `Greet ${r.name}`, sub: 'It only happens if they accept.', rows: () => KINDS.map((k) => ({ label: k.label, note: k.note, act: () => { g.net.send({ t: 'greet', to: r.id, kind: k.kind }); g.menus.close(); } })) }; }
+  private options(r: Remote): Panel { const g = this.g; return { title: `Greet ${r.name}`, sub: 'It only happens if they accept.', rows: () => KINDS.map((k) => ({ label: k.label, note: k.note, act: () => { g.net.send({ t: 'greet', to: r.id, kind: k.kind }); g.menus.close(); } })).concat({ label: 'Offer food', note: 'From your bag, or the plate in your hands', act: () => g.menus.panel(g.treats.menu(r)) }) }; }
   /** Both said yes: walk up to each other. */
   greet(m: Meeting) { const p = this.g.player; if (!p.alive || p.vehicle) return; this.g.tasks.cancel(); this.meeting = { ...m }; p.stroll = { x: m.x, z: m.z, h: m.h }; }
   private met(q: Meeting) {
@@ -78,7 +80,7 @@ export class Company {
   }
   /** The city says who holds whose hand, or who sits where. */
   tied(m: { tie?: string; led?: string }) {
-    const g = this.g, N = g.net; if (m.tie !== undefined && m.tie !== this.tie) { const was = this.tie; this.tie = m.tie; this.spot = null; this.sides.delete(''); if (was.startsWith('hand:') && !m.tie) g.hud.toast(`${N.nameOf(was.slice(5))} let go`); if (this.hand) { g.tasks.cancel(); g.hud.toast(`You are holding hands with ${N.nameOf(m.tie.slice(5))}`, 'good'); } if (m.tie.startsWith('seat:')) this.seated(m.tie); else if (was.startsWith('seat:')) g.player.alight(); }
+    const g = this.g, N = g.net; if (m.tie !== undefined && m.tie !== this.tie) { const was = this.tie; this.tie = m.tie; this.spot = null; this.sides.delete(''); if (was.startsWith('hand:') && !m.tie) g.hud.toast(`${N.nameOf(was.slice(5))} let go`); if (this.hand) { g.tasks.cancel(); g.hud.toast(`You are holding hands with ${N.nameOf(m.tie.slice(5))}`, 'good'); } if (m.tie.startsWith('seat:')) this.seated(m.tie); else if (was.startsWith('seat:')) g.player.alight(); if (m.tie.startsWith('bed:')) g.slumber.tied(was); }
     if (m.led !== undefined && m.led !== this.led) { const was = this.led; this.led = m.led; if (was && !m.led) g.hud.toast(`${N.nameOf(was)} let go`); if (m.led) g.hud.toast(`You are holding hands with ${N.nameOf(m.led)}. Lead the way`, 'good'); }
   }
   /** The city found the player a seat. */
