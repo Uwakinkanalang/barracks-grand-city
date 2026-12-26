@@ -101,7 +101,7 @@ const PLAYER_KEY = 'barracks-grand-city/player';
 export function playerToken(): string { let t = ''; try { t = localStorage.getItem(PLAYER_KEY) || ''; } catch { /* storage blocked */ } if (t.length < 16) { t = [...crypto.getRandomValues(new Uint8Array(24))].map((b) => b.toString(16).padStart(2, '0')).join(''); try { localStorage.setItem(PLAYER_KEY, t); } catch { /* a new player next time */ } } return t; }
 
 /** Whether this city keeps its players' progress, and who is logged in. While it does, the save in this browser is left alone. */
-export const account = { on: false, in: false, bcash: false, name: '', started: false, failed: false, keep: null as null | ((p: Profile) => void) };
+export const account = { on: false, in: false, bcash: false, name: '', /** The name comes from the Barracks server, so it is not chosen here. */ named: false, started: false, failed: false, keep: null as null | ((p: Profile) => void) };
 
 const canStore = () => typeof localStorage !== 'undefined';
 function read<T>(key: string): Partial<T> | null {

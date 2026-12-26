@@ -16,7 +16,7 @@ const income = (id, level) => Math.round(SHOPS.get(id).income * (1 + (level - 1)
  * Barracks members carry their Bcash: `wallet` and `vault` are their wallet and bank in Discord as last seen, and the bot has the last word.
  * Their `cash` is pay that is not Bcash yet, or a debt when it is below zero. `paying` is the part that is on its way to the bot.
  */
-const blank = (id) => ({ v: 1, id, kind: 'new', cash: 250, bank: 0, wallet: 0, vault: 0, vaultMax: 0, paying: null, homes: {}, biz: {}, valve: { left: B.earnBurst, at: Date.now() }, ins: [], done: [], due: [], open: null, save: null, /** Bets with game money: the last answers and the mine round that is running. `mine` is any running round, also one the bot keeps. */ bets: [], round: null, mine: null });
+const blank = (id) => ({ v: 1, id, kind: 'new', /** What a member is called in the Barracks server. */ nick: '', cash: 250, bank: 0, wallet: 0, vault: 0, vaultMax: 0, paying: null, homes: {}, biz: {}, valve: { left: B.earnBurst, at: Date.now() }, ins: [], done: [], due: [], open: null, save: null, /** Bets with game money: the last answers and the mine round that is running. `mine` is any running round, also one the bot keeps. */ bets: [], round: null, mine: null });
 
 export class Accounts {
   /** `told` hears about every account whose money changed. `pause` is the wait before the bot is asked again. */
@@ -36,7 +36,7 @@ export class Accounts {
 
   // ---------------------------------------------------------------- balances
   /** Look up what the player has in Discord right now. */
-  refresh(id) { const a = this.open(id); return this.line(a, async () => { const d = a.d; await this.finish(a); await this.lapse(a); if (!this.bot.on) { if (d.kind === 'new') this.game(d); a.away = d.kind === 'bcash'; return this.keep(a); } let r; try { r = await this.bot.balance(id); } catch (e) { if (!(e instanceof Away)) throw e; a.away = true; return; } a.away = false; if (r.member) { if (d.kind !== 'bcash') { d.cash += d.bank; d.bank = 0; } d.kind = 'bcash'; this.seen(d, r); } else if (d.kind !== 'game') this.game(d); this.keep(a); await this.payday(a); }).then(() => a); }
+  refresh(id) { const a = this.open(id); return this.line(a, async () => { const d = a.d; await this.finish(a); await this.lapse(a); if (!this.bot.on) { if (d.kind === 'new') this.game(d); a.away = d.kind === 'bcash'; return this.keep(a); } let r; try { r = await this.bot.balance(id); } catch (e) { if (!(e instanceof Away)) throw e; a.away = true; return; } a.away = false; d.nick = r.name; if (r.member) { if (d.kind !== 'bcash') { d.cash += d.bank; d.bank = 0; } d.kind = 'bcash'; this.seen(d, r); } else if (d.kind !== 'game') this.game(d); this.keep(a); await this.payday(a); }).then(() => a); }
   game(d) { d.bank = d.kind === 'new' ? d.bank + 1200 : 0; d.kind = 'game'; d.wallet = d.vault = d.vaultMax = 0; d.paying = null; }
   /** What the bot just said a member has. */
   seen(d, r) { if (r.wallet !== null && r.wallet !== undefined) d.wallet = r.wallet; if (r.bank !== undefined) { d.vault = r.bank; d.vaultMax = r.bankMax; } }

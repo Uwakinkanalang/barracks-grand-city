@@ -96,7 +96,7 @@ export class Net {
   /** The city handed over the player's progress and money. After a short interruption the game carries on with what it has. */
   private unpack(m: any, again: boolean) {
     const key = `${m.you}@${this.city}`; let save = m.acct.save as Partial<Profile> | null; try { const u = JSON.parse(localStorage.getItem(UNSENT) || 'null'); if (u?.key === key && u.at > (m.acct.at || 0)) { save = u.s; this.held = u.s; } localStorage.removeItem(UNSENT); } catch { /* nothing was left over */ }
-    this.me = m.you; if (!again) profile.setState(save ? mergeProfile(save) : { ...newProfile(), look: profile.getState().look }, true); teller.open(key, m.acct, (op) => this.send({ t: 'op', op }), (o, a) => this.heard(o, a)); account.keep = (p) => this.keep(p); this.told = ' '; if (again) saveGame();
+    this.me = m.you; account.named = m.acct.named === true; if (!again) profile.setState(save ? mergeProfile(save) : { ...newProfile(), look: profile.getState().look }, true); teller.open(key, m.acct, (op) => this.send({ t: 'op', op }), (o, a) => this.heard(o, a)); account.keep = (p) => this.keep(p); this.told = ' '; if (again) saveGame();
   }
   /** Progress goes to the city, at most every two seconds. Money and property are left out: the city already knows. */
   private keep(p: Profile) { const { cash: _c, bank: _b, properties: _p, paid: _d, wires: _w, ...s } = p; this.held = s; if (!this.on) { try { localStorage.setItem(UNSENT, JSON.stringify({ key: `${this.me}@${this.city}`, at: Date.now() + cityClock.skew, s })); } catch { /* storage blocked */ } } else if (clock() - this.keptAt > 2) this.flush(); }
@@ -119,7 +119,7 @@ export class Net {
   wager(q: Bet, ms = 9000): Promise<Settled | null> { return new Promise((r) => { const done = (a: Settled | null) => { clearTimeout(t); this.bets.delete(q.id); r(a); }, t = setTimeout(() => done(null), ms); this.bets.set(q.id, done); this.send({ t: 'wager', q }); }); }
   send(m: object) { if (this.on && this.ws?.readyState === 1) this.ws.send(JSON.stringify(m)); }
   private biz() { const s = profile.getState(), o: Record<string, object> = {}; for (const p of PROPERTIES) { const q = s.properties[p.id]; if (q) { const h = hiringOf(p.id); o[p.id] = { level: q.level, hiring: h.on, share: h.share }; } } return o; }
-  private who(p: Person) { this.people.set(p.id, p); if (p.id === this.me) return; const r = this.remotes.get(p.id); if (!p.on) { r?.gone(); this.remotes.delete(p.id); } else if (r) { r.name = p.name; r.wear(p.look); } }
+  private who(p: Person) { this.people.set(p.id, p); if (p.id === this.me) { if (account.in) account.name = p.name; return; } const r = this.remotes.get(p.id); if (!p.on) { r?.gone(); this.remotes.delete(p.id); } else if (r) { r.name = p.name; r.wear(p.look); } }
   private saw(id: string, s: State) { const p = this.people.get(id); if (!p || id === this.me) return; let r = this.remotes.get(id); if (!r) this.remotes.set(id, (r = new Remote(this.g, id, p.name, p.look))); r.push(s); }
   private handle(m: any) {
     const g = this.g, H = g.hud; switch (m.t) {

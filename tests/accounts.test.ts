@@ -103,3 +103,23 @@ describe('the arcade machines', () => {
   it('finishes it after a restart too, also for game money', async () => { const p = gigi(); await p.join(); rich(GUEST, 3000); const had = srv.accounts.view(GUEST).cash; await bet(p, { game: 'bmine', action: 'start' }); expect(srv.accounts.view(GUEST).cash).toBe(had - 1000); await p.leave(); await srv.stop(); const f = path.join(dir, 'accounts', GUEST + '.json'), d = JSON.parse(fs.readFileSync(f, 'utf8')); d.round.until = d.mine.until = Date.now() - 1; fs.writeFileSync(f, JSON.stringify(d)); await boot(); await wait(60); expect(srv.accounts.view(GUEST).cash).toBe(had); });
   it('takes no notice of nonsense', async () => { const p = await ready(); for (const q of [null, 5, {}, { id: 'x' }, { id: 'long-enough-id', game: '__proto__', action: 'play', bet: 100 }]) p.send({ t: 'wager', q }); expect(await bet(p, { ...flip, bet: 1.5 })).toMatchObject({ ok: false }); expect(wallet(ASHA)).toBe(5000); await p.leave(); });
 });
+
+describe('names of Barracks members', () => {
+  const me = async (p) => (await go('/api/me', p.cookie)).json(), seenBy = (w, id) => w.people.find((q) => q.id === id)?.name;
+  it('are the ones they have in the server, clan tag included', async () => {
+    bot.nicks[ASHA] = '🐈‍⬛ BRK Asha'; const a = new Player(ASHA, 'Someone else'), b = new Player(BRUNO, 'Bruno'); await a.join(); const w = await b.join(); expect(seenBy(w, a.id)).toBe('🐈‍⬛ BRK Asha'); a.send({ t: 'chat', text: 'hi' }); expect((await b.get('chat')).name).toBe('🐈‍⬛ BRK Asha');
+  });
+  it('are known before the first game, and only then fixed', async () => {
+    bot.nicks[ASHA] = 'BRK Asha'; const a = new Player(ASHA, ''), g = new Player(GUEST, 'Gigi'); a.cookie = await login(ASHA); g.cookie = await login(GUEST); expect(await me(a)).toMatchObject({ in: true, name: 'BRK Asha', named: true }); expect(await me(g)).toMatchObject({ in: true, name: 'Gigi', named: false });
+  });
+  it('may be shared, or a single letter', async () => { bot.nicks[ASHA] = bot.nicks[BRUNO] = 'K'; const a = new Player(ASHA, 'K'), b = new Player(BRUNO, 'K'); await a.join(); const w = await b.join(); expect(seenBy(w, a.id)).toBe('K'); });
+  it('cannot be taken by somebody who is not a member', async () => { bot.nicks[ASHA] = 'BRK Asha'; const a = new Player(ASHA, ''), g = new Player(GUEST, 'brk asha'); await a.join(); await expect(g.join()).rejects.toThrow(/already uses that name/); });
+  it('follow a change in Discord while playing', async () => {
+    bot.nicks[ASHA] = 'BRK Asha'; const a = new Player(ASHA, ''), b = new Player(BRUNO, 'Bruno'); await a.join(); await b.join(); await wait(60); b.log = []; bot.nicks[ASHA] = 'NEW Asha'; a.send({ t: 'balance' }); expect((await b.get('person', (m) => m.p.id === a.id)).p.name).toBe('NEW Asha'); expect((await a.get('person', (m) => m.p.id === a.id && m.p.name === 'NEW Asha')).p.on).toBe(true);
+  });
+  it('are remembered while the bot is away', async () => { bot.nicks[ASHA] = 'BRK Asha'; const a = new Player(ASHA, 'Asha'); await a.join(); await a.leave(); bot.down = true; const w = await (async () => { const b = new Player(BRUNO, 'Bruno'); await b.join(); await a.join(); return b.get('person', (m) => m.p.id === a.id && m.p.on); })(); expect(w.p.name).toBe('BRK Asha'); });
+  it('are chosen in the game with an older bot, by guests, and after leaving Barracks', async () => {
+    const a = new Player(ASHA, 'Asha the First'), b = new Player(BRUNO, 'Bruno'); await a.join(); let w = await b.join(); expect(seenBy(w, a.id)).toBe('Asha the First'); await a.leave(); await b.leave();
+    bot.nicks[ASHA] = 'BRK Asha'; await a.join(); w = await b.join(); expect(seenBy(w, a.id)).toBe('BRK Asha'); await a.leave(); await b.leave(); bot.wallets.delete(ASHA); a.name = 'Solo'; await a.join(); w = await b.join(); expect(seenBy(w, a.id)).toBe('Solo');
+  });
+});

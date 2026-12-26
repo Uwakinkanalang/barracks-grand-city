@@ -7,13 +7,19 @@ export const HOMES = new Map(LIFE.homes.map((h) => [h.id, h])), SHOPS = new Map(
 const HEX = /^#[0-9a-f]{6}$/i, GUNS = ['fists', 'bat', 'blade', 'pistol', 'smg', 'shotgun', 'rifle'];
 export const num = (v, a, b, d = 0) => (typeof v === 'number' && Number.isFinite(v) ? Math.min(b, Math.max(a, v)) : d), int = (v, a, b, d = 0) => Math.round(num(v, a, b, d));
 export const text = (v, max) => (typeof v === 'string' ? v.replace(/[\p{C}\p{Zl}\p{Zp}]/gu, '').replace(/\s+/g, ' ').trim().slice(0, max) : '');
+const UNSEEN = /[\u115f\u1160\u2800\u3164\uffa0]/g, SIGNS = new Intl.Segmenter('en', { granularity: 'grapheme' });
+/** A name as it is in the Barracks server. Clan marks stay whole, also emoji that are joined from several; what cannot be seen goes. */
+export const nick = (v, max = 64) => {
+  if (typeof v !== 'string') return ''; const s = v.replace(/^\s*\[AFK\]\s*/i, '').replace(UNSEEN, ' ').replace(/(?<!\p{Extended_Pictographic}[\ufe0f\u{1f3fb}-\u{1f3ff}]?)\u200d|\u200d(?!\p{Extended_Pictographic})/gu, '').replace(/(?!\u200d)[\p{C}\p{Zl}\p{Zp}]/gu, (c) => (/\s/.test(c) ? ' ' : '')).replace(/(\p{M}{3})\p{M}+/gu, '$1').replace(/\s+/g, ' ').trim();
+  let out = ''; for (const { segment } of SIGNS.segment(s)) { if (out.length + segment.length > max) break; out += segment; } return out.trim();
+};
 export const word = (v, max = 24) => (typeof v === 'string' && /^[a-z0-9:_-]*$/i.test(v) ? v.slice(0, max) : '');
 /** Look up a name a client sent. Plain o[k] would also find things every object has, such as "constructor". */
 export const own = (o, k) => (o && typeof k === 'string' && Object.hasOwn(o, k) ? o[k] : undefined);
 const near = (v) => LIFE.shares.reduce((a, b) => (Math.abs(b - v) < Math.abs(a - v) ? b : a)), entries = (o, max = 60) => Object.entries(o && typeof o === 'object' ? o : {}).slice(0, max);
 const words = (l, max) => [...new Set((Array.isArray(l) ? l : []).map((w) => word(w)).filter(Boolean))].slice(0, max);
 
-export const cleanLook = (l) => ({ gender: l?.gender === 1 ? 1 : 0, skin: HEX.test(l?.skin) ? l.skin : '#a9744f', hair: int(l?.hair, 0, 6, 1), hairColor: HEX.test(l?.hairColor) ? l.hairColor : '#1b1512', outfit: word(l?.outfit) || 'fatigue', accessory: int(l?.accessory, 0, 31) });
+export const cleanLook = (l) => ({ gender: l?.gender === 1 ? 1 : 0, skin: HEX.test(l?.skin) ? l.skin : '#a9744f', hair: int(l?.hair, 0, 6, 1), hairColor: HEX.test(l?.hairColor) ? l.hairColor : '#1b1512', outfit: word(l?.outfit) || 'fatigue', accessory: int(l?.accessory, 0, 127) });
 export const cleanHomes = (o) => { const r = {}; for (const [id, h] of entries(o)) if (HOMES.has(id)) { const fridge = stock(h?.fridge); r[id] = { wall: int(h?.wall, 0, 11), accent: int(h?.accent, 0, 11), open: ['all', 'ask', 'none'].includes(h?.open) ? h.open : 'ask', ...(Object.keys(fridge).length ? { fridge } : {}) }; } return r; };
 export const cleanBiz = (o) => { const r = {}; for (const [id, b] of entries(o)) if (BIZ.has(id)) r[id] = { level: int(b?.level, 1, 3, 1), hiring: b?.hiring === true, share: near(num(b?.share, 0, 1, 0.5)) }; return r; };
 export function cleanState(s) {

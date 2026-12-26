@@ -5,7 +5,7 @@ export async function whoAmI(): Promise<void> {
   if (typeof location === 'undefined' || !/^https?:$/.test(location.protocol)) return;
   try {
     const q = await (await fetch('/api/me', { signal: AbortSignal.timeout(6000) })).json(); if (typeof q?.login !== 'boolean') return;
-    Object.assign(account, { on: q.login, in: q.login && q.in === true, bcash: q.bcash === true, name: q.name || '', started: q.started === true }); if (!account.on) return;
+    Object.assign(account, { on: q.login, in: q.login && q.in === true, bcash: q.bcash === true, name: q.name || '', named: q.named === true, started: q.started === true }); if (!account.on) return;
     settings.setState({ server: '', ...(account.in ? { name: account.name } : {}) }); if (account.in) profile.setState({ ...newProfile(), ...(q.look ? { look: q.look } : {}), started: account.started }, true);
   } catch { /* an older city, or no server at all */ }
 }

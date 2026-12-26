@@ -105,14 +105,20 @@ Every machine has all five games. Players who are not in the Barracks server bet
 - If Bcash was spent in Discord at the same moment, a small purchase can turn into a debt. Earned or withdrawn cash pays it back.
 - A bot command and a purchase in the game at the very same moment both count. Since 26 December 2026 the bot saves only what a command changed, to the account as it is at that moment (`src/utils/economyMerge.js` in the bot).
 
+## Names
+
+Members of the Barracks server go by the name they have there, with their clan tag and any emoji in front. The bot sends the name along with the balance, so a new nickname or clan shows the next time someone joins or opens a cash machine, and everyone around sees it change. `[AFK]` is left out, and so are characters that nobody can see. Everyone else picks a name when they create their character, and members do too while the bot cannot be reached.
+
+This needs the bot from the branch `grand-city-names` or later. With an older bot, members keep the name they picked.
+
 ## What is stored
 
 In the data folder of the server (`DATA_DIR`):
 
-- `accounts/<Discord ID>.json`: cash, homes, businesses, progress and the last 300 changes.
+- `accounts/<Discord ID>.json`: cash, the name in the Barracks server, homes, businesses, progress and the last 300 changes.
 - `world.json`: names, looks, friends, messages and logins. A login lasts 30 days, and only a fingerprint of it is stored.
 
-The game never sees a player's Discord password, email or servers. It asks Discord for the name and ID and forgets the key right after.
+The game never sees a player's Discord password, email or other servers. It asks Discord for the name and ID and forgets the key right after.
 
 ## For developers
 

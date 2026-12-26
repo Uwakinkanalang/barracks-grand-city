@@ -109,6 +109,7 @@ Moves are plain data in `src/render/moves.ts`: body poses over time, when each b
 - **Cars.** Each kind has its own springs, shock absorbers and anti-roll bar in `src/game/vehicle.ts`. Paint has a clear coat. The front doors, steering wheel and dial needles are separate parts, cut out by `tools/cars.mjs`.
 - **Getting in and out.** `src/render/boarding.ts` says where the hips, hands and feet are at every moment, and `src/render/limbs.ts` works out the joints from that, so hands stay on the handle and feet stay on the ground in every car. Players use the nearest free door, slide across from the passenger side, and pull drivers out. Other players see all of it.
 - **Map symbols.** `src/ui/marks.ts` holds one drawing for each kind of place, mission and person. The minimap, the big map, its legend and the phone all use the same ones.
+- **Outfits.** `OUTFITS` in `src/render/characters.ts` lists them all; `with` names the hat, glasses or gear that comes with one. New players start in a random free outfit. The models are sculpted by `tools/people.mjs`.
 - **First person.** Press V until it says First person, or pick it under Settings, View. The game remembers it. The view steps back for a moment when you are knocked over.
 
 ## Controls
