@@ -1,9 +1,8 @@
 import { int, num, own } from './clean.mjs';
+import { SEATS } from './rides.mjs';
 
 /** What players do to and with each other: blows, hugs, walking hand in hand and sharing a car. The server decides, so nobody can be hit from across town, hugged against their will or squeezed into a full car. */
 
-/** Seats for passengers in each vehicle, besides the driver's. */
-export const SEATS = { marlowe: 3, taxi: 3, cruiser: 3, pip: 3, brawler: 3, ridgeback: 3, vanta: 1, haulmark: 1, parcel: 1, medic: 1, bulwark: 1, wasp: 1, jeepney: 11, tricycle: 2 };
 /** The most one blow does, and how far it carries. The distances leave room for the moment it takes to hear where someone is. */
 export const BLOWS = { fists: { most: 40, reach: 7 }, bat: { most: 45, reach: 7.5 }, blade: { most: 45, reach: 7.5 }, pistol: { most: 30, reach: 100 }, smg: { most: 18, reach: 85 }, shotgun: { most: 60, reach: 42 }, rifle: { most: 36, reach: 170 } };
 /** Damage somebody can deal in one go, and how much of that comes back each second. */

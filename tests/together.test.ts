@@ -3,7 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { startServer } from '../server/server.mjs';
-import { SEATS } from '../server/together.mjs';
+import { SEATS } from '../server/rides.mjs';
 
 interface Msg { t: string; [k: string]: any }
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'barracks-')); let srv: any;
@@ -11,7 +11,7 @@ const LOOK = { gender: 1, skin: '#7f5338', hair: 3, hairColor: '#1b1512', outfit
 class Player {
   log: Msg[] = []; ws!: WebSocket; id = '';
   constructor(readonly name: string) {}
-  async join() { this.ws = new WebSocket(`ws://127.0.0.1:${srv.port}/play`); this.ws.onmessage = (e) => this.log.push(JSON.parse(e.data)); await new Promise((r) => { this.ws.onopen = r; }); this.send({ t: 'hello', v: 1, name: this.name, token: this.name.toLowerCase() + '-secret-token-000', look: LOOK, homes: {}, biz: {} }); this.id = (await this.get('welcome')).you; return this; }
+  async join(port = srv.port) { this.ws = new WebSocket(`ws://127.0.0.1:${port}/play`); this.ws.onmessage = (e) => this.log.push(JSON.parse(e.data)); await new Promise((r) => { this.ws.onopen = r; }); this.send({ t: 'hello', v: 1, name: this.name, token: this.name.toLowerCase() + '-secret-token-000', look: LOOK, homes: {}, biz: {} }); this.id = (await this.get('welcome')).you; return this; }
   send(m: object) { this.ws.send(JSON.stringify(m)); }
   async get(t: string, ok: (m: Msg) => boolean = () => true, ms = 2000) { for (const end = Date.now() + ms; Date.now() < end; await nap(8)) { const i = this.log.findIndex((m) => m.t === t && ok(m)); if (i >= 0) return this.log.splice(i, 1)[0]; } throw new Error(`${this.name} never got "${t}" (${this.log.map((m) => m.t).join()})`); }
   async none(t: string, ms = 150) { await nap(ms); expect(this.log.filter((m) => m.t === t)).toEqual([]); }
@@ -30,7 +30,7 @@ describe('hitting another player', () => {
     const [a, b, c] = await crowd('Asha', 'Bruno', 'Cora'); await a.at(0, 0); await b.at(0, 1.5); await c.at(8, 0); a.punch(b); expect(await b.get('hit')).toMatchObject({ from: a.id, to: b.id, d: 12, x: 0, z: 1, w: 'fists' }); expect(await c.get('hit')).toMatchObject({ to: b.id }); await a.none('hit'); await bye(a, b, c);
   });
   it('leaves someone who has only just arrived alone', async () => {
-    const [a] = await crowd('Asha'), b = await new Player('Bruno').join(); await a.at(0, 0); await b.at(0, 1.5); a.punch(b); await b.none('hit', 40); await nap(130); a.punch(b); await b.get('hit'); await bye(a, b);
+    /* a longer truce, so a busy computer cannot use it up before the first blow */ const own = fs.mkdtempSync(path.join(os.tmpdir(), 'barracks-')), slow = await startServer({ port: 0, host: '127.0.0.1', data: own, dist: own, quiet: true, truce: 1200 }), a = await new Player('Asha').join(slow.port); await nap(700); const b = await new Player('Bruno').join(slow.port); await a.at(0, 0); await b.at(0, 1.5); a.punch(b); await b.none('hit', 60); await nap(1300); a.punch(b); await b.get('hit'); await bye(a, b); await slow.stop(); fs.rmSync(own, { recursive: true, force: true });
   });
   it('does not reach far, through walls of a building, or into a car', async () => {
     const [a, b] = await crowd('Asha', 'Bruno'); await a.at(0, 0); await b.at(0, 30); a.punch(b); await b.none('hit'); a.punch(b, { w: 'pistol' }); await b.get('hit'); a.punch(b, { w: 'pistol', to: 'nobody' }); a.punch(a);

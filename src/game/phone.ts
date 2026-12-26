@@ -80,7 +80,7 @@ export class Phone {
   }
   nearest(t: Poi['type']) { const p = this.g.player.interior ? this.g.returnTo : this.g.player; return this.g.city.pois.filter((q) => q.type === t).map((q) => ({ q, d: Math.hypot(q.x - p.x, q.z - p.z) })).sort((a, b) => a.d - b.d)[0]; }
   /** Why a car or a cab cannot come right now, or nothing if it can. */
-  busy(): string { const g = this.g, p = g.player; return g.wanted.stars ? 'Not while the police are after you' : g.missions.active ? 'Finish your mission first' : g.jobs.now ? 'Finish your shift first' : p.interior ? 'Step outside first' : g.tasks.now || p.busy || (!p.vehicle && p.stance !== 'ground') ? 'Not right now' : ''; }
+  busy(): string { const g = this.g, p = g.player; return g.wanted.stars ? 'Not while the police are after you' : g.missions.active ? 'Finish your mission first' : g.jobs.now ? 'Finish your shift first' : p.interior ? 'Step outside first' : p.guest ? 'Get out of the vehicle first' : g.tasks.now || p.busy || (!p.vehicle && p.stance !== 'ground') ? 'Not right now' : ''; }
   fare(q: { x: number; z: number }) { return rideFare(Math.hypot(q.x - this.g.player.x, q.z - this.g.player.z)); }
   /** A cab across town. The trip itself is skipped. */
   ride(q: Place): string {
@@ -89,8 +89,8 @@ export class Phone {
   }
   /** Have one of your own vehicles driven to where you are. */
   valet(i: number): string { const g = this.g, p = g.player, c = profile.getState().garage[i], no = this.busy(); if (!c) return ''; if (no) return this.no(no); if (p.vehicle && p.vehicle === g.lastOwned && g.ownedSlot === i) return this.no('You are sitting in it'); const s = curb(g.nav, p.x, p.z); if (s.far > 70) return this.no('No road close enough'); if (!spend(VALET, 'Valet')) return this.no('Not enough money'); g.deliver(i, s.x, s.z, s.h); g.audio.ui('buy'); g.waypoint = null; saveGame(); return `Parked at the curb, ${Math.max(5, Math.round(Math.hypot(s.x - p.x, s.z - p.z) / 5) * 5)} m away`; }
-  repairCost() { const v = this.g.player.vehicle; return v ? Math.round(90 + (1 - v.health) * 700) : 0; }
-  repair(): string { const g = this.g, v = g.player.vehicle; if (!v || v.dead) return this.no('Get in the vehicle first'); if (g.wanted.stars) return this.no('Not while the police are after you'); if (Math.abs(v.speed) > 2) return this.no('Stop the vehicle first'); if (v.health > 0.99) return this.no('Nothing to repair'); if (!spend(this.repairCost(), 'Roadside help')) return this.no('Not enough money'); v.hp = v.maxHp; v.damage = 0; v.fire = 0; g.audio.ui('buy'); return 'Good as new'; }
+  repairCost() { const v = this.g.player.wheel; return v ? Math.round(90 + (1 - v.health) * 700) : 0; }
+  repair(): string { const g = this.g, v = g.player.wheel; if (!v || v.dead) return this.no('Get in the vehicle first'); if (g.wanted.stars) return this.no('Not while the police are after you'); if (Math.abs(v.speed) > 2) return this.no('Stop the vehicle first'); if (v.health > 0.99) return this.no('Nothing to repair'); if (!spend(this.repairCost(), 'Roadside help')) return this.no('Not enough money'); v.hp = v.maxHp; v.damage = 0; v.fire = 0; g.audio.ui('buy'); return 'Good as new'; }
   medic(): string { const g = this.g, p = g.player; if (g.wanted.stars) return this.no('Not while the police are after you'); if (p.hp >= 99) return this.no('You are in good health'); if (p.sore) return this.no('Get somewhere safe first'); if (!spend(MEDIC, 'San Brano')) return this.no('Not enough money'); p.heal(100); g.audio.ui('buy'); return `Patched up for ${money(MEDIC)}`; }
   readonly prices = { medic: MEDIC, valet: VALET };
   no(m: string) { this.g.audio.ui('bad'); return m; }

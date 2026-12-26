@@ -7,6 +7,7 @@ import { HANDS_APART } from '../render/embrace';
 import { WEAPONS } from './combat';
 import type { Game } from './game';
 import type { Panel, Prompt } from './interact';
+import { seatFor } from './lifts';
 
 export { HANDS_APART };
 
@@ -38,7 +39,7 @@ export class Company {
   /** Other players on foot in the street, close enough to touch or aim at. */
   near(m = 8) { const g = this.g; return g.net.on && !g.player.interior ? [...g.net.remotes.values()].filter((r) => this.open(r) && Math.abs(r.x - g.player.x) < m && Math.abs(r.z - g.player.z) < m) : []; }
   /** Out in the open and still standing. */
-  open(r: Remote) { return !r.car && r.hp !== 0 && r.inst === '' && this.g.net.here === ''; }
+  open(r: Remote) { return !r.car && !r.tie.startsWith('seat:') && !this.g.lifts?.has(r.id) && r.hp !== 0 && r.inst === '' && this.g.net.here === ''; }
   foe(r: Remote) { return this.rivals.has(r.id); }
   /** Someone the player is fighting is within this many metres. */
   hot(m: number) { const p = this.g.player; return this.near(m).some((r) => this.foe(r) && Math.hypot(r.x - p.x, r.z - p.z) < m); }
@@ -77,9 +78,11 @@ export class Company {
   }
   /** The city says who holds whose hand, or who sits where. */
   tied(m: { tie?: string; led?: string }) {
-    const g = this.g, N = g.net; if (m.tie !== undefined && m.tie !== this.tie) { const was = this.tie; this.tie = m.tie; this.spot = null; this.sides.delete(''); if (was.startsWith('hand:') && !m.tie) g.hud.toast(`${N.nameOf(was.slice(5))} let go`); if (this.hand) { g.tasks.cancel(); g.hud.toast(`You are holding hands with ${N.nameOf(m.tie.slice(5))}`, 'good'); } }
+    const g = this.g, N = g.net; if (m.tie !== undefined && m.tie !== this.tie) { const was = this.tie; this.tie = m.tie; this.spot = null; this.sides.delete(''); if (was.startsWith('hand:') && !m.tie) g.hud.toast(`${N.nameOf(was.slice(5))} let go`); if (this.hand) { g.tasks.cancel(); g.hud.toast(`You are holding hands with ${N.nameOf(m.tie.slice(5))}`, 'good'); } if (m.tie.startsWith('seat:')) this.seated(m.tie); else if (was.startsWith('seat:')) g.player.alight(); }
     if (m.led !== undefined && m.led !== this.led) { const was = this.led; this.led = m.led; if (was && !m.led) g.hud.toast(`${N.nameOf(was)} let go`); if (m.led) g.hud.toast(`You are holding hands with ${N.nameOf(m.led)}. Lead the way`, 'good'); }
   }
+  /** The city found the player a seat. */
+  private seated(tie: string) { const g = this.g, p = g.player, [, of, n] = tie.split(':'), v = g.lifts.carOf(of); if (!v || p.vehicle || p.aboard || p.interior || !p.alive || !seatFor(v.spec.id, Number(n))) return this.loose(); p.climb(v, Number(n)); }
   /** Let go of whatever holds the player to someone else. */
   loose() { if (!this.tie && !this.led) return; this.tie = this.led = ''; this.spot = null; this.sides.delete(''); this.g.net.send({ t: 'loose' }); }
   /** Nobody is around any more. */

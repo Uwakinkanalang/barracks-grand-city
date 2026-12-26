@@ -57,7 +57,7 @@ export class Remote {
     }
     if (this.car) this.leave(); if (this.left && Math.hypot(this.left.x - this.x, this.left.z - this.z) > 140) this.clearLeft(); const r = this.rig, st = S[5] === 'crouch' || S[5] === 'eat' ? 'move' : S[5] === 'dine' ? 'lounge' : S[5]; r.dish = served(S[6]); r.eating = S[5] === 'eat' || S[5] === 'dine'; r.speed = mix(a.s[4], b.s[4], k); r.crouch = S[5] === 'crouch'; r.strafe = st === 'face'; r.held = st === 'phone' ? 1 : st === 'selfie' ? 2 : 0; const fm = moveOf(st), ho = hoopOf(st); if (ho !== this.act) { this.act = ho; r.hoop = ho; } r.stance = (fm || ho ? (this.x < 1500 && this.y > g.surface(this.x, this.z, this.y + 0.5) + 0.35 ? 'air' : 'move') : STANCES.has(st) ? st : 'move') as Stance; r.guard = (this.hot -= dt) > 0 ? 1 : 0; r.weapon = (S[6] in WEAPONS ? S[6] : 'fists') as WeaponId; r.aim = S[7]; r.aimPitch = S[8]; r.carry = false; if (r.stance === 'bench' || r.stance === 'squat') r.effort = 0.5 - 0.5 * Math.cos(clock() * 3);
     if (this.acts >= 0 && S[10] !== this.acts) { const w = WEAPONS[r.weapon]; if (fm) { r.play(fm); this.move = fm === DODGE ? null : (fm as Move); this.arc = 0; this.hot = 4; } else if (w.mag) { r.recoil = 1; if (this.near(60)) { const s = Math.sin(this.heading), c = Math.cos(this.heading); g.fx.muzzle(this.x + s * 0.75 - c * 0.15, this.y + 1.42, this.z + c * 0.75 + s * 0.15); g.audio.shot(w.id, this.x, this.z); } } else { r.punch = 1; r.punchSide = -r.punchSide; } } this.acts = S[10];
-    if (!this.tie.startsWith('hand:')) this.settle(dt);
+    if (!this.tie.startsWith('hand:') && !this.tie.startsWith('seat:') && !g.lifts?.has(this.id)) this.settle(dt);
   }
   /** Feet on the ground, wherever they ended up. */
   settle(dt: number) {
@@ -68,11 +68,13 @@ export class Remote {
   flinch(lift: number, stun: number) { const r = this.rig; if (this.car) return; r.hit = 1; if (lift < 2.5 && stun > 0 && r.stance === 'move') r.play(REEL[Math.random() < 0.5 ? 0 : 1], 0.5 / Math.max(0.3, stun)); this.hot = 4; this.move = null; }
   near(m: number) { return this.g.net.here === this.inst && Math.hypot(this.x - this.g.player.x, this.z - this.g.player.z) < m; }
   /** The car this player got out of last. It stays where they left it. */ private left: Vehicle | null = null;
-  private clearLeft() { const v = this.left; this.left = null; if (v) { v.remote = ''; this.g.removeVehicle(v); } }
+  private clearLeft() { const v = this.left; this.left = null; if (v) this.discard(v); }
+  /** Nobody can stay in a car that goes away. */
+  private discard(v: Vehicle) { const p = this.g.player; if (p.ride === v) p.exit(true); v.remote = ''; this.g.removeVehicle(v); }
   private leave() { this.clearLeft(); const v = this.car!; this.car = null; this.left = v; v.driver = 'none'; v.berth = null; v.speed = v.vx = v.vz = 0; v.head = v.brake = v.siren = 0; this.rig.snap = true; }
   /** Gone from the city, and so is their car. */
   gone() { this.dropCar(); this.clearLeft(); }
-  dropCar() { if (this.car) { const v = this.car; this.car = null; v.remote = ''; this.g.removeVehicle(v); this.rig.snap = true; } }
+  dropCar() { if (this.car) { const v = this.car; this.car = null; this.discard(v); this.rig.snap = true; } }
 }
 
 export class Net {
@@ -157,7 +159,7 @@ export class Net {
   private tell(now: unknown) { if (typeof now === 'number' && Number.isFinite(now)) cityClock.skew = now - Date.now(); }
   answer(a: Ask, yes: boolean) { this.asks = this.asks.filter((q) => q !== a); this.send({ t: 'answer', id: a.id, yes }); this.g.audio.ui(yes ? 'ok' : 'back'); }
   private state() {
-    const p = this.g.player, F = this.g.fight, v = p.vehicle || p.aboard, r = p.rig, n = (x: number, d = 100) => Math.round(x * d) / d, out = p.interior ? this.g.returnTo : p, s: State = [n(p.x), n(v ? v.pos.y : p.pos.y, 1000), n(p.z), n(p.heading, 1000), n(v ? Math.abs(v.speed) : r.speed), F.move ? 'm:' + F.move.id : F.dodging ? 'm:dodge' : r.hoop && (r.stance === 'move' || r.stance === 'air') ? hoopWord(r.hoop) : r.eating && r.dish && (r.stance === 'move' || r.stance === 'lounge') ? (r.stance === 'move' ? 'eat' : 'dine') : r.stance === 'move' && r.held ? (r.held === 2 ? 'selfie' : 'phone') : r.stance === 'move' && r.crouch ? 'crouch' : r.stance === 'move' && r.strafe && r.aim < 0.5 ? 'face' : r.stance, r.dish ? carried(r.dish) : r.weapon, r.aim > 0.5 ? 1 : 0, n(r.aimPitch), this.here, p.acts & 255, n(out.x), n(out.z)];
+    const p = this.g.player, F = this.g.fight, v = p.guest ? null : p.vehicle || p.aboard, r = p.rig, n = (x: number, d = 100) => Math.round(x * d) / d, out = p.interior ? this.g.returnTo : p, s: State = [n(p.x), n(v ? v.pos.y : p.pos.y, 1000), n(p.z), n(p.heading, 1000), n(v ? Math.abs(v.speed) : r.speed), F.move ? 'm:' + F.move.id : F.dodging ? 'm:dodge' : r.hoop && (r.stance === 'move' || r.stance === 'air') ? hoopWord(r.hoop) : r.eating && r.dish && (r.stance === 'move' || r.stance === 'lounge') ? (r.stance === 'move' ? 'eat' : 'dine') : r.stance === 'move' && r.held ? (r.held === 2 ? 'selfie' : 'phone') : r.stance === 'move' && r.crouch ? 'crouch' : r.stance === 'move' && r.strafe && r.aim < 0.5 ? 'face' : r.stance, r.dish ? carried(r.dish) : r.weapon, r.aim > 0.5 ? 1 : 0, n(r.aimPitch), this.here, p.acts & 255, n(out.x), n(out.z)];
     if (v) { const q = v.quat; s[0] = n(v.pos.x); s[2] = n(v.pos.z); s.push([v.spec.id, v.color, n(q.x, 1e4), n(q.y, 1e4), n(q.z, 1e4), n(q.w, 1e4), n(v.speed), n(v.wheel), v.head ? 1 : 0, v.brake ? 1 : 0, v.siren ? 1 : 0, n(v.damage), packAct(v.berth)]); } else s.push(null); s.push(Math.ceil(this.g.player.hp)); const j = JSON.stringify(s); if (j === this.lastSent && this.idle++ < 18) return; this.idle = 0; this.lastSent = j; this.send({ t: 'state', s });
   }
   private idle = 0;
@@ -167,5 +169,5 @@ export class Net {
     for (const a of [...this.asks]) if ((a.left -= dt) < 0) this.asks.splice(this.asks.indexOf(a), 1); for (const r of this.remotes.values()) r.update(dt);
   }
   /** Everyone on foot in the same place as the player. */
-  draw(seen: (x: number, z: number, r: number, m: number) => boolean) { if (!this.on) return; const here = this.here; for (const r of this.remotes.values()) if (!r.car && r.inst === here && seen(r.x, r.z, 2, 150)) this.g.chars.add({ x: r.x, y: r.y, z: r.z, heading: r.heading, rig: r.rig, look: r.look }); }
+  draw(seen: (x: number, z: number, r: number, m: number) => boolean) { if (!this.on) return; const here = this.here; for (const r of this.remotes.values()) if (!r.car && r.inst === here && !r.tie.startsWith('seat:') && !this.g.lifts.has(r.id) && seen(r.x, r.z, 2, 150)) this.g.chars.add({ x: r.x, y: r.y, z: r.z, heading: r.heading, rig: r.rig, look: r.look }); }
 }

@@ -1,4 +1,6 @@
+import * as THREE from 'three';
 import { BIKE, spot, type Act, type Perch } from '../render/boarding';
+import type { CharView, Look, Rig } from '../render/characters';
 import { astride, rigOf, seatOf } from '../render/vehicles';
 import { groundHeight } from '../world/citymap';
 import type { Game } from './game';
@@ -6,6 +8,9 @@ import type { Vehicle } from './vehicle';
 
 /** Someone on their way into or out of a vehicle. */
 export interface Berth { act: Act; t: number; side: 1 | -1; off: { x: number; z: number; yaw: number } }
+const UP = new THREE.Vector3(0, 1, 0);
+/** Someone in, on or half out of a vehicle. They tilt along with it as far as they are part of it. */
+export function seatedIn(v: Vehicle, rig: Rig, look: Look, s = rig.place): CharView { const q = v.point(s.x, s.y, s.z), h = v.heading + s.yaw, t = new THREE.Quaternion().setFromAxisAngle(UP, s.yaw).premultiply(v.quat); return { x: q.x, y: q.y, z: q.z, heading: h, rig, look, quat: s.level < 1 ? new THREE.Quaternion().setFromAxisAngle(UP, h).slerp(t, s.level) : t, fit: s.fit }; }
 const STILL = { x: 0, z: 0, yaw: 0 };
 /** How someone of this height sits in a vehicle right now, or gets in or out of it. */
 export function perchIn(v: Vehicle, size: number, was: Perch | null, boarding = true): Perch {
