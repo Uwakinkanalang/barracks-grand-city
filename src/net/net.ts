@@ -13,12 +13,12 @@ import { teller, type Answer, type Op } from '../game/teller';
 import type { Vehicle } from '../game/vehicle';
 import { packAct, unpackAct } from '../render/boarding';
 import { hoopOf, hoopWord } from '../render/ballplay';
-import { DODGE, MOVES, type Move } from '../render/moves';
+import { DODGE, MOVES, REEL, type Move } from '../render/moves';
 import { REPOSE, Rig, lookFrom, type Look, type Stance } from '../render/characters';
 import { VEHICLES } from '../render/vehicles';
 
 export interface Biz { level: number; hiring: boolean; share: number; staff: number }
-export interface Person { id: string; name: string; look: Appearance; homes: Record<string, HomeState>; biz: Record<string, Biz>; on: boolean }
+export interface Person { id: string; name: string; look: Appearance; homes: Record<string, HomeState>; biz: Record<string, Biz>; on: boolean; /** Keeps out of fights with other players. */ calm?: boolean }
 export interface Contract { owner: string; biz: string; worker: string; share: number; jobs: number; earned: number; made: number; ownerName: string; workerName: string }
 export interface Ask { id: string; kind: 'visit' | 'job' | 'apply' | 'meet'; from: string; name: string; home?: string; biz?: string; share?: number; left: number }
 /** One private message. */
@@ -60,6 +60,8 @@ export class Remote {
     const floor = this.x > 1500 ? 0 : g.surface(this.x, this.z, this.y + 0.3); r.seat = this.y - floor; if ((this.x > 1500 && this.y > 0.1) || REPOSE.has(r.stance)) r.under = [floor - this.y, floor - this.y]; else if (this.near(30)) footing(r, this.x, this.y, this.z, this.heading, g.surface); r.update(dt);
     const m = this.move; if (m) { while (this.arc < m.blows.length && r.ct >= m.blows[this.arc].t - 0.05) { if (this.near(60)) g.slashes.swing(this.x, this.y, this.z, this.heading, m, this.arc); this.arc++; } if (r.clip !== m || this.arc >= m.blows.length) this.move = null; }
   }
+  /** Take a blow, before their own game says how it went. */
+  flinch(lift: number, stun: number) { const r = this.rig; if (this.car) return; r.hit = 1; if (lift < 2.5 && stun > 0 && r.stance === 'move') r.play(REEL[Math.random() < 0.5 ? 0 : 1], 0.5 / Math.max(0.3, stun)); this.hot = 4; this.move = null; }
   near(m: number) { return this.g.net.here === this.inst && Math.hypot(this.x - this.g.player.x, this.z - this.g.player.z) < m; }
   /** The car this player got out of last. It stays where they left it. */ private left: Vehicle | null = null;
   private clearLeft() { const v = this.left; this.left = null; if (v) { v.remote = ''; this.g.removeVehicle(v); } }
@@ -123,8 +125,9 @@ export class Net {
   private saw(id: string, s: State) { const p = this.people.get(id); if (!p || id === this.me) return; let r = this.remotes.get(id); if (!r) this.remotes.set(id, (r = new Remote(this.g, id, p.name, p.look))); r.push(s); }
   private handle(m: any) {
     const g = this.g, H = g.hud; switch (m.t) {
-      case 'welcome': this.me = m.you; for (const p of m.people) this.who(p); for (const [id, s] of m.states) this.saw(id, s); g.tv.again(); g.syncClock(m.hour, true); this.tell(m.now); if (!teller.live) for (const w of pendingWires(this.city)) this.send({ t: 'wire', id: w.id, to: w.to, amount: w.amount }); break;
+      case 'welcome': this.me = m.you; for (const p of m.people) this.who(p); for (const [id, s] of m.states) this.saw(id, s); g.tv.again(); g.syncClock(m.hour, true); this.tell(m.now); if (settings.getState().calm) this.send({ t: 'calm', on: true }); if (!teller.live) for (const w of pendingWires(this.city)) this.send({ t: 'wire', id: w.id, to: w.to, amount: w.amount }); break;
       case 'person': { const old = this.people.get(m.p.id); this.who(m.p); if (m.p.id !== this.me && !!old?.on !== m.p.on) H.toast(m.p.on ? `${m.p.name} joined the city` : `${m.p.name} left the city`); break; }
+      case 'hit': g.company.hear(m); break;
       case 's': for (const [id, s] of m.s) this.saw(id, s); break;
       case 'hoop': g.hoops.hear(m); break;
       case 'clock': g.syncClock(m.hour); this.tell(m.now); break;

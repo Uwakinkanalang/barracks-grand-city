@@ -55,6 +55,7 @@ export interface Profile {
 }
 export interface Settings {
   /** Show the player's own name and health above their head. */ tags: boolean;
+  /** Keep out of fights with other players: they cannot hit this player, who cannot hit them. */ calm: boolean;
   /** Which camera: 0 behind, 1 further back, 2 close up, 3 through the player's own eyes. */ view: number;
   quality: Quality;
   autoScale: boolean;
@@ -87,7 +88,7 @@ export const newProfile = (): Profile => ({
   stats: { distance: 0, stolen: 0, knockouts: 0, evaded: 0, busted: 0, downed: 0, fares: 0, jobs: 0, wages: 0, walked: 0 },
 });
 export const defaultSettings = (): Settings => ({
-  quality: 'medium', autoScale: true, master: 0.8, music: 0.6, sfx: 0.9, sens: 1, invertY: false, touch: 'auto', fps: false, shake: true, tags: true, view: 0, name: '', server: '',
+  quality: 'medium', autoScale: true, master: 0.8, music: 0.6, sfx: 0.9, sens: 1, invertY: false, touch: 'auto', fps: false, shake: true, tags: true, calm: false, view: 0, name: '', server: '',
   phone: { wall: 0, photo: '', ring: 0, quiet: false, plugins: { weather: true, nearby: true, fitness: false, torch: true, alerts: true, large: false } },
   tv: { volume: 0.7, guests: true, recent: [] },
 });

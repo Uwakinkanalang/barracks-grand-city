@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { newProfile, profile } from '../src/core/store';
+import { Company } from '../src/game/company';
 import { Fight } from '../src/game/fight';
 import { Npc } from '../src/game/npc';
 import { MOVES, SETS, type Move, type Pose } from '../src/render/moves';
@@ -11,7 +12,7 @@ function ring(...foes: Npc[]) {
   const quiet = () => new Proxy({}, { get: () => () => {} }) as any, crimes: string[] = [];
   const p: any = { x: X, y: G, z: Z, heading: 0, speed: 0, vy: 0, hp: 100, alive: true, stance: 'ground', vehicle: null, interior: null, inst: '', acts: 0, weapon: 'blade', rig: { play() {}, clip: null, guard: 0 }, crouch: false, hurt: vi.fn() };
   const g: any = { player: p, npcs: foes, vehicles: [], cam: { yaw: 0, shake() {}, punch() {} }, fx: quiet(), audio: quiet(), slashes: quiet(), hud: { toast() {}, strikes: { number() {}, combo() {}, shout() {} } }, pickups: quiet(), net: { on: false, remotes: new Map() }, nav: { pushOut: (q: any) => q, inside: () => false, clear: () => true }, combat: { melee() {} }, surface: groundHeight, crime: (k: string) => crimes.push(k), stat() {}, freeze() {}, slow() {}, after: (_: number, f: () => void) => f(), city: { pois: [] }, god: false, time: 0 };
-  let off = 0; const F = (g.fight = new Fight(g)); g.crimes = crimes;
+  let off = 0; const F = (g.fight = new Fight(g)); g.company = new Company(g); g.crimes = crimes;
   const run = (s: number, each?: (t: number) => void) => { for (let t = 0; t < s; t += DT) { each?.(t); F.update(DT, true, 0, 0); if (F.busy) { p.x += F.vx * DT; p.z += F.vz * DT; } if (F.hang > 0) p.vy = F.vy; else p.vy -= 21 * DT; p.y = Math.max(G, p.y + p.vy * DT); if (p.y <= G) p.vy = Math.max(0, p.vy); off = p.y > G + 0.05 ? off + DT : 0; p.stance = off > 0.13 ? 'air' : 'ground'; /* the real player also counts as grounded for a moment after leaving it */ for (const n of g.npcs) n.update(g, DT); } };
   return { g, p, F, run };
 }

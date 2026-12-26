@@ -1,7 +1,9 @@
 import { clamp, clamp01, rand } from '../core/math';
 import type { WeaponId } from '../core/store';
 import { punchPower } from './economy';
+import { BULLET } from './company';
 import type { Game } from './game';
+import type { Remote } from '../net/net';
 import type { Npc } from './npc';
 import type { Vehicle } from './vehicle';
 
@@ -17,7 +19,7 @@ export const WEAPONS: Record<WeaponId, WeaponDef> = {
   rifle: { id: 'rifle', name: 'Longhaul', dmg: 33, rate: 0.12, mag: 28, reload: 1.9, spread: 0.013, range: 160, pellets: 1, auto: true, price: 5400, ammoPrice: 120, pack: 84, kick: 0.016, blurb: 'For conversations across the street.' },
 };
 export const WEAPON_ORDER: WeaponId[] = ['fists', 'bat', 'pistol', 'smg', 'shotgun', 'rifle', 'blade'];
-export interface Hit { t: number; x: number; y: number; z: number; npc?: Npc; player?: boolean; vehicle?: Vehicle; world?: boolean }
+export interface Hit { t: number; x: number; y: number; z: number; npc?: Npc; player?: boolean; /** Another player. */ other?: Remote; vehicle?: Vehicle; world?: boolean }
 
 export class Combat {
   constructor(private g: Game) {}
@@ -26,20 +28,21 @@ export class Combat {
     const g = this.g; let best: Hit | null = null; const put = (t: number, o: Partial<Hit>) => { if (t > 0 && t < range && (!best || t < best.t)) best = { t, x: ox + dx * t, y: oy + dy * t, z: oz + dz * t, ...o }; };
     put(g.phys.cast(ox, oy, oz, dx, dy, dz, range), { world: true }); const c = g.phys.castCar(ox, oy, oz, dx, dy, dz, range, skip?.body); if (c) put(c.t, { vehicle: g.vehicles.find((v) => v.body.handle === c.body) });
     const person = (x: number, y: number, z: number, low: boolean, o: Partial<Hit>) => { const px = x - ox, pz = z - oz, h2 = dx * dx + dz * dz; if (h2 < 1e-6) return; const t = (px * dx + pz * dz) / h2; if (t < 0) return; const cx = ox + dx * t - x, cz = oz + dz * t - z, d2 = cx * cx + cz * cz, r = 0.34; if (d2 > r * r) return; const tt = t - Math.sqrt((r * r - d2) / h2) * 0.6, hy = oy + dy * tt; if (hy > y - 0.05 && hy < y + (low ? 1.25 : 1.85)) put(tt, o); };
-    for (const n of g.npcs) if (n !== from && n.state !== 'dead') person(n.x, n.y, n.z, n.state === 'cower' || n.state === 'down', { npc: n }); if (from !== 'player' && !g.player.vehicle && g.player.alive) person(g.player.x, g.player.y, g.player.z, g.player.crouch, { player: true });
+    for (const n of g.npcs) if (n !== from && n.state !== 'dead') person(n.x, n.y, n.z, n.state === 'cower' || n.state === 'down', { npc: n }); if (from !== 'player' && !g.player.vehicle && g.player.alive) person(g.player.x, g.player.y, g.player.z, g.player.crouch, { player: true }); if (from === 'player') for (const r of g.company.near(range)) person(r.x, r.y, r.z, r.rig.crouch || r.rig.stance === 'down', { other: r });
     return best;
   }
   fire(from: 'player' | Npc, w: WeaponDef, ox: number, oy: number, oz: number, dx: number, dy: number, dz: number, spread: number, dmgScale = 1, skip?: Vehicle | null) {
-    const g = this.g; g.fx.muzzle(ox, oy, oz); g.audio.shot(w.id, ox, oz); g.flash(ox, oy, oz);
+    const g = this.g, shot = new Map<Remote, number>(); g.fx.muzzle(ox, oy, oz); g.audio.shot(w.id, ox, oz); g.flash(ox, oy, oz);
     for (let i = 0; i < w.pellets; i++) {
       const a = Math.random() * 6.283, s = Math.sqrt(Math.random()) * spread, ux = -dz, uz = dx, ul = Math.hypot(ux, uz) || 1, X = dx + (ux / ul) * Math.cos(a) * s, Y = dy + Math.sin(a) * s, Z = dz + (uz / ul) * Math.cos(a) * s, l = Math.hypot(X, Y, Z), h = this.hitscan(ox, oy, oz, X / l, Y / l, Z / l, w.range, from, skip), T = h ? h.t : w.range;
       if (i % 2 === 0) g.fx.tracer(ox, oy, oz, ox + (X / l) * T, oy + (Y / l) * T, oz + (Z / l) * T); if (!h) continue; const fall = clamp(1.15 - h.t / w.range, 0.35, 1), dmg = w.dmg * fall * dmgScale;
       if (h.npc) { const head = h.y > h.npc.y + 1.5 && h.npc.state !== 'cower'; g.fx.dust(h.x, h.y, h.z, 4, [0.42, 0.08, 0.07], 1.2, 0.28); h.npc.hurt(g, dmg * (head ? 2.2 : 1), from, X / l, Z / l); if (from === 'player') g.hud.hitmark(h.npc.state === 'dead'); }
+      else if (h.other) { const r = h.other; g.fx.dust(h.x, h.y, h.z, 4, [0.42, 0.08, 0.07], 1.2, 0.28); shot.set(r, (shot.get(r) || 0) + dmg * (h.y > r.y + 1.5 ? 1.6 : 1)); }
       else if (h.player) { g.fx.dust(h.x, h.y, h.z, 3, [0.42, 0.08, 0.07], 1, 0.25); g.player.hurt(dmg, ox, oz); }
       else if (h.vehicle) { h.vehicle.hurt(dmg * 0.34); g.fx.sparks(h.x, h.y, h.z, 5, 4); if (from === 'player') g.onVehicleShot(h.vehicle); if (g.player.vehicle === h.vehicle && from !== 'player') g.player.hurt(dmg * 0.22, ox, oz); }
       else { g.fx.dust(h.x, h.y, h.z, 4, [0.6, 0.57, 0.52], 1.3, 0.4); if (Math.random() < 0.4) g.fx.sparks(h.x, h.y, h.z, 3, 3); }
     }
-    g.alarm(ox, oz, 48, from === 'player' ? 'player' : 'other');
+    for (const [r, d] of shot) if (g.company.strike(r, d, dx, dz, BULLET, w.id)) g.hud.hitmark(false); g.alarm(ox, oz, 48, from === 'player' ? 'player' : 'other');
   }
   melee(from: 'player' | Npc, w: WeaponDef, x: number, y: number, z: number, heading: number) {
     const g = this.g, s = Math.sin(heading), c = Math.cos(heading); let hit = false; const inArc = (px: number, pz: number, r: number) => { const dx = px - x, dz = pz - z, d = Math.hypot(dx, dz); return d < r && (d < 0.7 || (dx * s + dz * c) / d > 0.35); };
