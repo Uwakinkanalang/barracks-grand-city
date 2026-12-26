@@ -1,4 +1,4 @@
-import { DISHES, FOODS, type Stock, add, fits, take, use } from '../../server/pantry.mjs';
+import { DISHES, FOODS, type Stock, add, fits, lacking, swap, take, use } from '../../server/pantry.mjs';
 import { profile } from '../core/store';
 
 export { fits };
@@ -12,8 +12,14 @@ function keep(home: string, fridge: Stock, bag: Stock) { profile.setState((s) =>
 export function stow(home: string, k: string): number { if (!profile.getState().homes[home]) return 0; const f = fridgeOf(home), b = bagOf(), n = fits(f, k, b[k] || 0); if (n) keep(home, add(f, k, n), take(b, k, n)); return n; }
 /** Take one pack out of the fridge. */
 export function fetch(home: string, k: string): number { const f = fridgeOf(home), b = bagOf(), n = fits(b, k, Math.min(f[k] || 0, FOODS[k]?.n || 1)); if (n) keep(home, take(f, k, n), add(b, k, n)); return n; }
+/** Take food out of the bag, all of it or none. */
+export function unpack(s: Stock): boolean { let b = bagOf(); for (const [k, n] of Object.entries(s)) { if ((b[k] || 0) < n) return false; b = take(b, k, n); } profile.setState({ bag: b }); return true; }
 /** Take one portion out of the bag, to give it away. */
-export function hand(k: string): boolean { const b = bagOf(); if (!b[k]) return false; profile.setState({ bag: take(b, k, 1) }); return true; }
+export const hand = (k: string) => unpack({ [k]: 1 });
+/** A guest takes something out of the fridge, or puts something in. */
+export function serve(home: string, out: Stock, put: Stock, all = false): { took: Stock; kept: Stock } { const H = profile.getState().homes[home]; if (!H || H.keep) return { took: {}, kept: {} }; const { fridge, took, kept } = swap(H.fridge || {}, out, put, all); keep(home, fridge, bagOf()); return { took, kept }; }
+/** Where everything for a dish comes from when the fridge is someone else's: out of it while it lasts, and then out of the bag. */
+export function split(dish: string, fridge: Stock, bag: Stock): { fridge: Stock; bag: Stock } | null { if (Object.keys(lacking(dish, fridge, bag)).length) return null; const r = { fridge: {} as Stock, bag: {} as Stock }; for (const [k, n] of Object.entries(DISHES[dish].uses)) { const m = Math.min(n, fridge[k] || 0); if (m) r.fridge[k] = m; if (n > m) r.bag[k] = n - m; } return r; }
 /** Put a full pack from the store in the bag, a plate of food, or `n` portions. */
 export function pack(k: string, n = FOODS[k]?.n || 1): boolean { const b = bagOf(); if (fits(b, k, n) < n) return false; profile.setState({ bag: add(b, k, n) }); return true; }
 /** How well it has to be cooked for a second plate. */
@@ -29,8 +35,10 @@ export function needs(dish: string, missing: string[] = []): string {
   const uses = DISHES[dish].uses, word = (k: string) => (k === 'eggs' ? (uses[k] > 1 ? `${uses[k]} eggs` : 'an egg') : PLAIN[k]), list = (a: string[]) => (a.length > 1 ? `${a.slice(0, -1).join(', ')} and ${a.at(-1)}` : a[0]); return missing.length ? `You need ${list(missing.map(word))}. Suki 24 sells ${missing.length > 2 ? 'them all' : missing.length > 1 ? 'both' : missing[0] === 'eggs' ? 'them' : 'it'}` : `Uses ${list(Object.keys(uses).map(word))}`;
 }
 export interface Bite { hp: number; pep: number; drink: boolean; meal: boolean }
+/** What one portion does for whoever has it, or null if it has to be cooked first. */
+export function biteOf(k: string): Bite | null { const F = FOODS[k], D = DISHES[k], hp = F?.hp || D?.hp || 0; return hp ? { hp, pep: F?.pep || 0, drink: !!F?.drink, meal: !!D } : null; }
 /** Eat or drink one portion out of the fridge of a home, or out of the bag. */
 export function eat(k: string, home = ''): Bite | null {
-  const s = home ? fridgeOf(home) : bagOf(), F = FOODS[k], D = DISHES[k], hp = F?.hp || D?.hp || 0; if (!hp || !s[k]) return null;
-  if (home) keep(home, take(s, k, 1), bagOf()); else profile.setState({ bag: take(s, k, 1) }); return { hp, pep: F?.pep || 0, drink: !!F?.drink, meal: !!D };
+  const s = home ? fridgeOf(home) : bagOf(), b = biteOf(k); if (!b || !s[k]) return null;
+  if (home) keep(home, take(s, k, 1), bagOf()); else profile.setState({ bag: take(s, k, 1) }); return b;
 }

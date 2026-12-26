@@ -120,7 +120,7 @@ export class Net {
     if (m.kind === 'gift') { H.toast(`${m.why} sent you ${n}`, 'cash'); g.phone.received(`${n} from ${m.why}`, 'You have it now.'); } else if (m.kind === 'wage') { profile.setState((s) => ({ stats: { ...s.stats, wages: s.stats.wages + m.amount } })); H.toast(`${m.why} paid you ${n}`, 'cash'); g.jobs.paid(m.amount); } else H.toast(m.n > 1 ? `Your staff finished ${m.n} jobs at ${biz} and brought you ${n}` : `${m.why} earned you ${n} at ${biz}`, 'cash');
   }
   leave() { this.flush(); const ws = this.ws; this.ws = null; this.tries = 0; this.retry = 0; this.status = ''; ws?.close(); this.clear(); teller.close(); account.keep = null; }
-  private clear() { this.on = false; for (const r of this.remotes.values()) r.gone(); this.remotes.clear(); this.people.clear(); this.staff = []; this.asks = []; this.book = blank(); this.threads.clear(); this.lastSent = ''; this.g.company?.reset(); }
+  private clear() { this.on = false; for (const r of this.remotes.values()) r.gone(); this.remotes.clear(); this.people.clear(); this.staff = []; this.asks = []; this.book = blank(); this.threads.clear(); this.lastSent = ''; this.g.company?.reset(); this.g.hosts?.reset(); }
   /** When the player last heard that pay has to wait. */
   private waits = -999;
   private bets = new Map<string, (a: Settled | null) => void>();
@@ -134,7 +134,7 @@ export class Net {
     const g = this.g, H = g.hud; switch (m.t) {
       case 'welcome': this.me = m.you; this.room = m.room || []; for (const p of m.people) this.who(p); for (const [id, s] of m.states) this.saw(id, s); g.tv.again(); g.syncClock(m.hour, true); this.tell(m.now); if (settings.getState().calm) this.send({ t: 'calm', on: true }); if (!teller.live) for (const w of pendingWires(this.city)) this.send({ t: 'wire', id: w.id, to: w.to, amount: w.amount }); break;
       case 'person': { const old = this.people.get(m.p.id); this.who(m.p); if (m.p.id !== this.me && !!old?.on !== m.p.on) H.toast(m.p.on ? `${m.p.name} joined the city` : `${m.p.name} left the city`); break; }
-      case 'hit': g.company.hear(m); break; case 'greet': g.company.greet(m); break; case 'tie': g.company.tied(m); break; case 'bed': g.slumber.refused(); break; case 'treat': g.treats.heard(m); break; case 'passed': g.treats.passed(m); break;
+      case 'hit': g.company.hear(m); break; case 'greet': g.company.greet(m); break; case 'tie': g.company.tied(m); break; case 'bed': g.slumber.refused(); break; case 'treat': g.treats.heard(m); break; case 'passed': g.treats.passed(m); break; case 'pantry': g.hosts.asked(m); break; case 'served': g.hosts.served(m); break;
       case 's': for (const [id, s] of m.s) this.saw(id, s); break;
       case 'hoop': g.hoops.hear(m); break;
       case 'clock': g.syncClock(m.hour); this.tell(m.now); break;

@@ -1,12 +1,12 @@
 import * as THREE from 'three';
-import { DISHES, FOODS, lacking, nameOf, packs, type Stock } from '../../server/pantry.mjs';
+import { DISHES, FOODS, ROOM, lacking, nameOf, packs, type Stock } from '../../server/pantry.mjs';
 import { clamp01, damp } from '../core/math';
 import { profile, saveGame } from '../core/store';
 import { BITE, PAN, lifted, stirAt } from '../render/chores';
 import { palmsOf, type CharView } from '../render/characters';
 import type { Room, RoomKind } from '../world/interiors';
 import { OPEN, finish, lamp, shape, spotOn, ware, type Appliance } from '../world/ware';
-import { bagOf, cook, eat, fridgeOf, hand, needs, pack, stow, type Bite } from './food';
+import { WELL, bagOf, biteOf, cook, eat, fetch, fits, fridgeOf, hand, needs, pack, split, stow, unpack, type Bite } from './food';
 import type { Game } from './game';
 import type { Panel, Row } from './interact';
 import { dishName } from './treats';
@@ -31,11 +31,12 @@ export class Kitchen {
   private get room(): Room | null { const p = this.g.player; return p.inst.startsWith('home:') && p.interior ? this.g.rooms[p.interior as RoomKind] : null; }
   /** Whose home this is, and which one. */
   private get home() { const [, id, who] = this.g.player.inst.split(':'); return { id, mine: who === 'me' }; }
-  private get stock(): Stock { const { id, mine } = this.home; return mine ? fridgeOf(id) : (this.g.net.people.get(this.g.player.inst.split(':')[2])?.homes[id]?.fridge || {}); }
+  /** What is in the fridge here, the player's own or their host's. */
+  get stock(): Stock { const { id, mine } = this.home; return mine ? fridgeOf(id) : (this.g.net.people.get(this.g.player.inst.split(':')[2])?.homes[id]?.fridge || {}); }
 
   // ------------------------------------------------------------ the fridge
   look(id: string, S: { x: number; z: number; h: number }) {
-    const g = this.g, c = g.cam.cam; if (this.open) return; this.from.copy(c.position); this.turn.copy(c.quaternion); this.glide = 0; this.open = true; document.body.classList.add('peeking'); g.cam.yaw = S.h; g.cam.pitch = -0.15; const end = () => { this.leave(); if (g.menus.open === 'fridge') g.menus.close(); };
+    const g = this.g, c = g.cam.cam; if (this.open || this.queue('reach', 'at the fridge')) return; this.from.copy(c.position); this.turn.copy(c.quaternion); this.glide = 0; this.open = true; document.body.classList.add('peeking'); g.cam.yaw = S.h; g.cam.pitch = -0.15; const end = () => { this.leave(); if (g.menus.open === 'fridge') g.menus.close(); };
     g.tasks.start({ label: 'Close the fridge', pin: { x: S.x, z: S.z, h: S.h, stance: 'reach' }, done: end, quit: end }); g.menus.fridge(id);
   }
   leave() { if (!this.open) return; this.open = false; this.draw = null; document.body.classList.remove('peeking'); this.g.cam.cam.clearViewOffset(); this.g.tasks.cancel(); (document.activeElement as HTMLElement | null)?.blur?.(); this.g.cam.swap(); }
@@ -44,11 +45,17 @@ export class Kitchen {
     const g = this.g, c = g.cam.cam, f = this.room?.fridge; if (!f) { g.menus.close(); return; } this.glide = Math.min(1, this.glide + dt * 2); const e = this.glide * this.glide * (3 - 2 * this.glide), el = document.querySelector('.panel.side') as HTMLElement | null, wide = innerWidth / innerHeight > 1, list = el ? (wide ? (innerWidth - el.offsetLeft) / innerWidth : el.offsetHeight / innerHeight) : 0, tan = Math.tan((FOV * Math.PI) / 360), d = wide ? 1.72 : Math.min(2.3, Math.max(1.72, 0.95 / (2 * tan * c.aspect))), [x, z] = spotOn(f, 0, d), y = 1.27, W = innerWidth, H = innerHeight;
     c.position.set(x, y + 0.12, z).lerp(this.from, 1 - e); Q.setFromEuler(new THREE.Euler(-0.07, f.rot, 0, 'YXZ')); c.quaternion.copy(this.turn).slerp(Q, e); c.fov = FOV; c.setViewOffset(W, H, wide ? (list / 2) * W * e : 0, wide ? 0 : (list / 2) * H * e, W, H); g.cam.pos.copy(c.position); // the picture moves aside, not the camera: there may be a wall
   }
+  /** Someone else is there already. */
+  private queue(stance: 'reach' | 'cook', where: string) { const N = this.g.net, r = [...N.remotes.values()].find((q) => q.inst === N.here && q.rig.stance === stance); if (r) this.no(`${r.name} is ${where}`); return !!r; }
   /** Eat or drink something straight away, or take a plate into the hands. */
-  have(k: string, from: string) {
-    const g = this.g; if (DISHES[k]) { if (g.player.rig.dish) return this.no('Your hands are full'); if (!eat(k, from)) return this.no('That is gone'); g.player.rig.dish = k; g.audio.ui('ok'); saveGame(); g.menus.close(); return; }
-    const b = eat(k, from); if (!b) return this.no('That is gone'); this.good(b, nameOf(k)); saveGame();
+  async have(k: string, from: string) {
+    const g = this.g, r = g.player.rig, plate = !!DISHES[k]; if (plate && r.dish) return this.no('Your hands are full'); if (from && !this.home.mine) { const q = await g.hosts.swap({ [k]: 1 }, {}); if (!q.took[k]) return this.no(q.why || 'That is gone'); } else if (!eat(k, from)) return this.no('That is gone');
+    if (!plate) this.good(biteOf(k)!, nameOf(k)); else if (this.room && !r.dish) { r.dish = k; g.audio.ui('ok'); if (g.menus.open === 'fridge') g.menus.close(); } else pack(k); saveGame();
   }
+  /** Put all of one thing from the bag in the fridge, as far as it fits. Says how many portions went in. */
+  async store(id: string, k: string): Promise<number> { if (this.home.mine) return stow(id, k); const n = fits(this.stock, k, bagOf()[k] || 0); if (!n || !unpack({ [k]: n })) return 0; saveGame(); const q = await this.g.hosts.swap({}, { [k]: n }), m = q.kept[k] || 0; if (m < n) pack(k, n - m); if (q.why) this.no(q.why); return m; }
+  /** Take one pack out of the fridge, into the bag. */
+  async grab(id: string, k: string): Promise<number> { if (this.home.mine) return fetch(id, k); const n = fits(bagOf(), k, Math.min(this.stock[k] || 0, FOODS[k]?.n || 1)); if (!n) return 0; const q = await this.g.hosts.swap({ [k]: n }, {}), m = q.took[k] || 0; if (m) pack(k, m); else this.no(q.why || 'That is gone'); return m; }
   private no(why: string) { this.g.audio.ui('bad'); this.g.hud.toast(why, 'warn'); }
   // ------------------------------------------------------------ from one player to another
   /** The plate in the hands, if it could go to someone else: cooked, and not started on. */
@@ -64,13 +71,20 @@ export class Kitchen {
 
   // ------------------------------------------------------------ the stove
   recipes(id: string, S: { x: number; z: number; h: number }): Panel {
-    const g = this.g; return { title: 'Cook something', sub: 'Uses what is in your fridge and your bag. Stir in time and you get a second plate.', rows: () => Object.entries(DISHES).map(([k, d]): Row => { const miss = Object.keys(lacking(k, fridgeOf(id), bagOf())); return { label: d.name, note: needs(k, miss), price: `+${d.hp} health`, off: miss.length > 0, act: () => { g.menus.close(); this.start(id, k, S); } }; }) };
+    const g = this.g; return { title: 'Cook something', sub: `Uses what is in ${this.home.mine ? 'your' : 'the'} fridge and your bag. Stir in time and you get a second plate.`, rows: () => Object.entries(DISHES).map(([k, d]): Row => { const miss = Object.keys(lacking(k, this.stock, bagOf())); return { label: d.name, note: needs(k, miss), price: `+${d.hp} health`, off: miss.length > 0, act: () => { g.menus.close(); this.start(id, k, S); } }; }) };
   }
   start(id: string, dish: string, S: { x: number; z: number; h: number }) {
-    const g = this.g, p = g.player, off = () => { this.pan.dish = ''; if (p.rig.stance === 'cook') p.rig.dish = ''; }; if (Object.keys(lacking(dish, fridgeOf(id), bagOf())).length || p.rig.dish) return; p.rig.dish = dish; Object.assign(this.pan, { dish, t: 0, toss: 9, done: 0 }); g.audio.clack();
+    const g = this.g, p = g.player, off = () => { this.pan.dish = ''; if (p.rig.stance === 'cook') p.rig.dish = ''; }; if (Object.keys(lacking(dish, this.stock, bagOf())).length || p.rig.dish || this.queue('cook', 'at the stove')) return; p.rig.dish = dish; Object.assign(this.pan, { dish, t: 0, toss: 9, done: 0 }); g.audio.clack();
     g.tasks.start({ label: `Cooking ${DISHES[dish].name.toLowerCase()}`, taps: STIRS, pace: 0.5, pin: { x: S.x, z: S.z, h: S.h, stance: 'cook' }, view: 1.1, beat: (good) => { this.pan.done += 1 / STIRS; if (good) { this.pan.toss = 0; g.audio.toss(); } else g.audio.clack(); }, quit: off, done: (form) => {
-      off(); const q = cook(id, dish, form); if (!q.plates) return this.no('Something is missing'); p.rig.dish = dish; g.audio.ui('pass'); g.hud.toast(q.spare ? `${DISHES[dish].name}, cooked well. A second plate is in your ${q.spare}` : `${DISHES[dish].name} is ready`, 'good'); saveGame();
+      off(); if (!this.home.mine) { this.share(dish, form); return; } const q = cook(id, dish, form); if (!q.plates) return this.no('Something is missing'); this.dished(dish, q.spare && `your ${q.spare}`);
     } }); g.cam.pitch = -0.42;
+  }
+  /** The food is done: a plate in the hands, and maybe a second one somewhere. */
+  private dished(dish: string, spare: string) { const g = this.g, r = g.player.rig; if (this.room && !r.dish) r.dish = dish; else pack(dish); g.audio.ui('pass'); g.hud.toast(spare ? `${DISHES[dish].name}, cooked well. A second plate is in ${spare}` : `${DISHES[dish].name} is ready`, 'good'); saveGame(); }
+  /** Cooked in someone else's kitchen: the groceries come out of their fridge first. */
+  private async share(dish: string, form: number) {
+    const s = split(dish, this.stock, bagOf()), more = form >= WELL, gone = 'Something is missing'; if (!s || !unpack(s.bag)) return this.no(gone); const all = Object.entries(s.fridge), q = all.length || more ? await this.g.hosts.swap(s.fridge, more ? { [dish]: 1 } : {}, true) : null;
+    if (all.some(([k, n]) => q!.took[k] !== n)) { for (const [k, n] of Object.entries(s.bag)) pack(k, n); saveGame(); return this.no(q!.why || gone); } this.dished(dish, !more ? '' : q!.kept[dish] ? 'the fridge' : pack(dish, 1) ? 'your bag' : '');
   }
 
   // ------------------------------------------------------------ a plate in the hands
@@ -79,7 +93,7 @@ export class Kitchen {
   /** Put the plate away, in the bag. */
   packUp() { const g = this.g, r = g.player.rig, d = r.dish; r.dish = ''; r.eating = false; this.meal = null; if (d && g.tasks.now?.pin.stance !== 'cook') g.hud.toast(pack(d) ? `${DISHES[d].name} is packed in your bag` : `Your bag is full, so the ${DISHES[d].name.toLowerCase()} stays behind`, 'good'); if (d) saveGame(); }
   /** Everything in the bag that fits. Also the plate in the hands. */
-  stowAll(id: string) { const r = this.g.player.rig; if (r.dish && pack(r.dish)) { r.dish = ''; r.eating = false; this.meal = null; } let n = 0; for (const k of Object.keys(bagOf())) n += stow(id, k); this.g.audio.ui(n ? 'move' : 'bad'); saveGame(); return n; }
+  async stowAll(id: string) { const r = this.g.player.rig; if (r.dish && pack(r.dish)) { r.dish = ''; r.eating = false; this.meal = null; } let n = 0; for (const k of Object.keys(bagOf())) n += await this.store(id, k); this.g.audio.ui(n ? 'move' : 'bad'); saveGame(); return n; }
   private dine(dt: number) {
     const g = this.g, m = this.meal, r = g.player.rig; if (!m) return; if (!r.dish) { this.meal = null; r.eating = false; return; } const now = lifted(r.time); m.t += dt; r.eating = true; if (m.last < 0.98 && now >= 0.98) g.audio.munch(); m.last = now; if (m.t < BITE * MOUTHFULS) return;
     const d = r.dish; r.dish = ''; r.eating = false; this.meal = null; this.good({ hp: DISHES[d].hp, pep: 0, drink: false, meal: true }, DISHES[d].name);
@@ -97,7 +111,7 @@ export class Kitchen {
   update(dt: number) {
     const g = this.g, p = g.player, k = this.room; if (p.rig.dish && !k) this.packUp(); if (this.open && (!k || !p.alive || g.menus.open !== 'fridge')) this.leave(); this.dine(dt); if (this.set) this.set.group.visible = !!k; if (!k?.stove || !k.fridge) { g.audio.fry(0); lamp.on.value = 0; this.ajar = 0; this.shut = true; return; } const s = (this.set ??= this.build()); if (!s) return;
     const folk: CharView[] = [g.me(), ...[...g.net.remotes.values()].filter((r) => r.inst === g.net.here)]; this.fridge(dt, s, k.fridge, folk.some((c) => c.rig.stance === 'reach')); this.stove(dt, s, k.stove, folk.find((c) => c.rig.stance === 'cook')); let i = 0, j = 0;
-    for (const c of folk) { const r = c.rig; if (!r.dish || r.stance === 'cook' || r.stance === 'reach' || (r === p.rig && (this.open || g.tv.watching)) || i >= s.plates.length) continue; const geo = shape(r.dish); if (!geo) continue; const m = s.plates[i++], sn = Math.sin(c.heading), cs = Math.cos(c.heading); palmsOf(c, R, L, nR, nL); m.geometry = geo; m.visible = true; m.position.set(L.x + sn * 0.07 - cs * 0.02, L.y + 0.022, L.z + cs * 0.07 + sn * 0.02); m.rotation.set(0, c.heading, 0); if (r.eating && j < s.spoons.length) { const q = s.spoons[j++]; q.visible = true; q.position.copy(R); V.copy(m.position).addScaledVector(UP, 0.03); V.lerp(V.clone().set(c.x + sn * 0.12, R.y + 0.1, c.z + cs * 0.12), lifted(r.time)); q.lookAt(V); } }
+    for (const c of folk) { const r = c.rig; if (!r.dish || r.stance === 'cook' || r.stance === 'reach' || (r === p.rig ? this.open || g.tv.watching : g.tv.blocks(c.x, c.z)) || i >= s.plates.length) continue; const geo = shape(r.dish); if (!geo) continue; const m = s.plates[i++], sn = Math.sin(c.heading), cs = Math.cos(c.heading); palmsOf(c, R, L, nR, nL); m.geometry = geo; m.visible = true; m.position.set(L.x + sn * 0.07 - cs * 0.02, L.y + 0.022, L.z + cs * 0.07 + sn * 0.02); m.rotation.set(0, c.heading, 0); if (r.eating && j < s.spoons.length) { const q = s.spoons[j++]; q.visible = true; q.position.copy(R); V.copy(m.position).addScaledVector(UP, 0.03); V.lerp(V.clone().set(c.x + sn * 0.12, R.y + 0.1, c.z + cs * 0.12), lifted(r.time)); q.lookAt(V); } }
     for (; i < s.plates.length; i++) s.plates[i].visible = false; for (; j < s.spoons.length; j++) s.spoons[j].visible = false;
   }
   private fridge(dt: number, s: NonNullable<Kitchen['set']>, f: Appliance, open: boolean) {

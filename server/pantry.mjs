@@ -40,6 +40,13 @@ export function use(d, a, b) {
   if (Object.keys(lacking(d, a, b)).length) return null;
   for (const [k, n] of Object.entries(DISHES[d].uses)) { const m = Math.min(n, a[k] || 0); if (m) a = take(a, k, m); if (n > m) b = take(b, k, n - m); } return [a, b];
 }
+/** No more of anything than `b` has. */
+export const least = (a, b) => Object.fromEntries(Object.entries(b).map(([k, n]) => [k, Math.min(n, a[k] || 0)]).filter(([, n]) => n > 0));
+/** Take some food out of a fridge and then put some in: what is there, and what fits. With `all` it is everything or nothing at all. */
+export function swap(f, out, put = {}, all = false) {
+  const took = least(f, out), kept = {}; if (all && Object.keys(out).some((k) => (took[k] || 0) < out[k])) return { fridge: f, took: {}, kept }; let fridge = f;
+  for (const [k, n] of Object.entries(took)) fridge = take(fridge, k, n); for (const [k, n] of Object.entries(put)) { const m = fits(fridge, k, n); if (m > 0) { fridge = add(fridge, k, m); kept[k] = m; } } return { fridge, took, kept };
+}
 /** Food as someone's game describes it, with anything unreal left out. */
 export function stock(o) {
   let r = {}; if (!o || typeof o !== 'object') return r;

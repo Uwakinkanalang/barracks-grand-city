@@ -20,7 +20,7 @@ const near = (v) => LIFE.shares.reduce((a, b) => (Math.abs(b - v) < Math.abs(a -
 const words = (l, max) => [...new Set((Array.isArray(l) ? l : []).map((w) => word(w)).filter(Boolean))].slice(0, max);
 
 export const cleanLook = (l) => ({ gender: l?.gender === 1 ? 1 : 0, skin: HEX.test(l?.skin) ? l.skin : '#a9744f', hair: int(l?.hair, 0, 6, 1), hairColor: HEX.test(l?.hairColor) ? l.hairColor : '#1b1512', outfit: word(l?.outfit) || 'fatigue', accessory: int(l?.accessory, 0, 127) });
-export const cleanHomes = (o) => { const r = {}; for (const [id, h] of entries(o)) if (HOMES.has(id)) { const fridge = stock(h?.fridge); r[id] = { wall: int(h?.wall, 0, 11), accent: int(h?.accent, 0, 11), open: ['all', 'ask', 'none'].includes(h?.open) ? h.open : 'ask', ...(Object.keys(fridge).length ? { fridge } : {}) }; } return r; };
+export const cleanHomes = (o) => { const r = {}; for (const [id, h] of entries(o)) if (HOMES.has(id)) { const fridge = stock(h?.fridge); r[id] = { wall: int(h?.wall, 0, 11), accent: int(h?.accent, 0, 11), open: ['all', 'ask', 'none'].includes(h?.open) ? h.open : 'ask', ...(h?.keep === true ? { keep: true } : {}), ...(Object.keys(fridge).length ? { fridge } : {}) }; } return r; };
 export const cleanBiz = (o) => { const r = {}; for (const [id, b] of entries(o)) if (BIZ.has(id)) r[id] = { level: int(b?.level, 1, 3, 1), hiring: b?.hiring === true, share: near(num(b?.share, 0, 1, 0.5)) }; return r; };
 export function cleanState(s) {
   if (!Array.isArray(s) || s.length < 13) return null; const v = s[13];

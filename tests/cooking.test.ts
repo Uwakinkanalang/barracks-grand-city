@@ -4,7 +4,7 @@ import { cleanHomes, cleanState } from '../server/clean.mjs';
 import { DISHES, FOODS, ROOM, packs } from '../server/pantry.mjs';
 import { newProfile, profile } from '../src/core/store';
 import { STANCES } from '../src/net/net';
-import { bagOf, carried, cook, eat, fetch as out, fridgeOf, needs, pack, served, stow } from '../src/game/food';
+import { bagOf, carried, cook, eat, fetch as out, fridgeOf, needs, pack, serve, served, split, stow, unpack } from '../src/game/food';
 import { LEAF, OPEN, hinge } from '../src/world/ware';
 import { PAN, STIR } from '../src/render/chores';
 import { Rig } from '../src/render/characters';
@@ -44,6 +44,14 @@ describe('food at home', () => {
   it('puts the second plate in the bag when the fridge is full, and does not lose count when both are', () => { own({ adobo: ROOM }, { chicken: 2, ricebag: 5 }); expect(cook('lodge', 'adobo', 1)).toEqual({ plates: 2, spare: 'bag' }); expect(bagOf()).toEqual({ chicken: 1, ricebag: 4, adobo: 1 }); own({ bangus: ROOM - 1, cola: 1 }, { cola: ROOM - 2, chicken: 2, ricebag: 2 }); expect(cook('lodge', 'adobo', 1)).toEqual({ plates: 1, spare: '' }); });
   it('cooks nothing when something is missing', () => { own({ chicken: 2 }); expect(cook('lodge', 'adobo', 1)).toEqual({ plates: 0, spare: '' }); expect(fridgeOf('lodge')).toEqual({ chicken: 2 }); });
   it('eats one portion of what can be eaten as it is', () => { own({ apples: 4, eggs: 5 }, { cola: 1 }); expect(eat('apples', 'lodge')).toMatchObject({ hp: FOODS.apples.hp }); expect(fridgeOf('lodge').apples).toBe(3); expect(eat('cola')).toMatchObject({ pep: 100 }); expect(bagOf()).toEqual({}); expect(eat('eggs', 'lodge')).toBeNull(); expect(eat('cola')).toBeNull(); expect(fridgeOf('lodge').eggs).toBe(5); });
+});
+
+describe('food in a home with guests', () => {
+  const own = (fridge: Record<string, number>, bag: Record<string, number>, more = {}) => profile.setState({ ...newProfile(), homes: { lodge: { wall: 0, accent: 0, open: 'all', fridge, ...more } }, bag });
+  it('hands a guest what is there and keeps what they bring', () => { own({ eggs: 3 }, { cola: 1 }); expect(serve('lodge', { eggs: 2 }, { milk: 3 })).toEqual({ took: { eggs: 2 }, kept: { milk: 3 } }); expect(fridgeOf('lodge')).toEqual({ eggs: 1, milk: 3 }); expect(bagOf()).toEqual({ cola: 1 }); });
+  it('hands out nothing when the owner keeps the kitchen to themselves, or has no such home', () => { own({ eggs: 3 }, {}, { keep: true }); expect(serve('lodge', { eggs: 1 }, { milk: 1 })).toEqual({ took: {}, kept: {} }); expect(serve('spire', { eggs: 1 }, {})).toEqual({ took: {}, kept: {} }); expect(fridgeOf('lodge')).toEqual({ eggs: 3 }); });
+  it('knows what a guest takes from the fridge and what from their own bag', () => { expect(split('tapsilog', { beef: 1, eggs: 4 }, { ricebag: 2, eggs: 2 })).toEqual({ fridge: { beef: 1, eggs: 1 }, bag: { ricebag: 1 } }); expect(split('eggtoast', { eggs: 1, bread: 2 }, { eggs: 1 })).toEqual({ fridge: { eggs: 1, bread: 2 }, bag: { eggs: 1 } }); expect(split('adobo', { chicken: 1 }, {})).toBeNull(); });
+  it('takes several portions out of the bag, or none', () => { own({}, { eggs: 5 }); expect(unpack({ eggs: 3 })).toBe(true); expect(bagOf()).toEqual({ eggs: 2 }); expect(unpack({ eggs: 1, milk: 1 })).toBe(false); expect(bagOf()).toEqual({ eggs: 2 }); });
 });
 
 describe('recipes in words', () => {

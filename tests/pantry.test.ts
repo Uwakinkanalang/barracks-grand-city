@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { cleanHomes, cleanSave } from '../server/clean.mjs';
-import { DISHES, FOODS, ROOM, add, fits, lacking, nameOf, packs, stock, take, use } from '../server/pantry.mjs';
+import { DISHES, FOODS, ROOM, add, fits, lacking, least, nameOf, packs, stock, swap, take, use } from '../server/pantry.mjs';
 
 describe('groceries', () => {
   it('sells everything a recipe asks for', () => { for (const d of Object.values(DISHES)) for (const k of Object.keys(d.uses)) expect(FOODS[k], k).toBeTruthy(); });
@@ -12,6 +12,14 @@ describe('a fridge', () => {
   it('gives every pack that is not empty a place of its own', () => { expect(packs({ eggs: 5 })).toEqual(['eggs']); expect(packs({ eggs: 6 })).toEqual(['eggs', 'eggs']); expect(packs({ eggs: 1, adobo: 2 })).toEqual(['eggs', 'adobo', 'adobo']); expect(packs({})).toEqual([]); });
   it('takes no more than fits', () => { const full = { adobo: ROOM - 1 }; expect(fits(full, 'eggs', 20)).toBe(5); expect(fits({ ...full, eggs: 3 }, 'eggs', 20)).toBe(2); expect(fits({ adobo: ROOM }, 'cola', 1)).toBe(0); });
   it('adds and removes without changing the original', () => { const a = { eggs: 5 }, b = add(a, 'eggs', 5), c = take(b, 'eggs', 10); expect(a).toEqual({ eggs: 5 }); expect(b).toEqual({ eggs: 10 }); expect(c).toEqual({}); expect(take({ eggs: 2 }, 'eggs', 9)).toEqual({}); });
+});
+
+describe('someone else at the fridge', () => {
+  it('hands over what is there and stores what fits', () => { expect(swap({ eggs: 3 }, { eggs: 5 }, { milk: 2 })).toEqual({ fridge: { milk: 2 }, took: { eggs: 3 }, kept: { milk: 2 } }); expect(swap({ adobo: ROOM }, {}, { milk: 3 })).toEqual({ fridge: { adobo: ROOM }, took: {}, kept: {} }); });
+  it('makes room first, so a plate can go where the ingredients were', () => { expect(swap({ adobo: ROOM - 1, chicken: 1 }, { chicken: 1 }, { pancit: 1 }).kept).toEqual({ pancit: 1 }); });
+  it('changes nothing when all of it is needed and something is gone', () => { const f = { eggs: 1, bread: 5 }; expect(swap(f, { eggs: 2, bread: 2 }, { eggtoast: 1 }, true)).toEqual({ fridge: f, took: {}, kept: {} }); expect(swap(f, { bread: 2 }, {}, true)).toEqual({ fridge: { eggs: 1, bread: 3 }, took: { bread: 2 }, kept: {} }); });
+  it('never makes food out of nothing', () => { for (const [t, p] of [[{ eggs: 9 }, { cola: 2 }], [{}, { fish: 9 }], [{ milk: 1, eggs: 2 }, { milk: 5 }]] as [Record<string, number>, Record<string, number>][]) { const f = { eggs: 4, milk: 2 }, r = swap(f, t, p), sum = (s: Record<string, number>, k: string) => s[k] || 0; for (const k of ['eggs', 'milk', 'cola', 'fish']) expect(sum(r.fridge, k)).toBe(sum(f, k) - sum(r.took, k) + sum(r.kept, k)); } });
+  it('believes no answer that is larger than the question', () => { expect(least({ eggs: 9, milk: 1 }, { eggs: 2 })).toEqual({ eggs: 2 }); expect(least({}, { eggs: 2 })).toEqual({}); });
 });
 
 describe('a recipe', () => {
