@@ -1,7 +1,8 @@
 // Digital clay: signed-distance shapes, a surface-nets mesher, ambient occlusion, level-of-detail and packing.
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { MeshoptSimplifier } from 'meshoptimizer';
+import { MeshoptEncoder, MeshoptSimplifier } from 'meshoptimizer';
+import { unsqueeze } from '../src/render/squeeze.ts';
 const { sqrt, abs, max, min, floor } = Math;
 export const clamp = (v, a = 0, b = 1) => (v < a ? a : v > b ? b : v);
 export const smooth = (a, b, v) => { const t = clamp((v - a) / (b - a)); return t * t * (3 - 2 * t); };
@@ -69,4 +70,15 @@ export function pack(entries, extra = {}) {
 }
 
 /** Write to a side file, flush it to disk, then swap it in, so a crash can never leave a half-written model file. */
-export function save(url, data) { const path = fileURLToPath(url), side = path + '.new', h = fs.openSync(side, 'w'); try { fs.writeSync(h, data, 0, data.length); fs.fsyncSync(h); } finally { fs.closeSync(h); } fs.renameSync(side, path); }
+export function save(url, data) { const path = fileURLToPath(url), side = path + '.new', h = fs.openSync(side, 'w'); try { fs.writeSync(h, data, 0, data.length); fs.fsyncSync(h); } finally { fs.closeSync(h); } for (let go = 0; ; go++) try { return fs.renameSync(side, path); } catch (e) { if (go > 40 || e.code !== 'EPERM' && e.code !== 'EBUSY') throw e; Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 250); } /* a running game may be reading it: wait a moment */ }
+
+/** Renumber the corners in the order the triangles use them, which squeezes better and draws faster. */
+export async function tidy(l) { await MeshoptEncoder.ready; const idx = new Uint32Array(l.idx), [map, count] = MeshoptEncoder.reorderMesh(idx, true, true), attrs = {}; for (const [k, a] of Object.entries(l.attrs)) { const w = a.length / l.count, o = new a.constructor(count * w); for (let v = 0; v < l.count; v++) if (map[v] < count) for (let c = 0; c < w; c++) o[map[v] * w + c] = a[v * w + c]; attrs[k] = o; } return { count, idx, attrs }; }
+/** Shrink a packed file for the trip over the internet, without losing a single bit. `unsqueeze` in the game opens it again. */
+export async function squeeze(plain) {
+  await MeshoptEncoder.ready; const n = plain.readUInt32LE(0), head = JSON.parse(plain.toString('utf8', 4, 4 + n)), body = plain.subarray(4 + n), all = []; for (const lods of Object.values(head.items)) for (const l of lods) for (const [k, to] of Object.entries(l)) if (!['n', 'i', 'w'].includes(k)) all.push({ l, k, to }); all.sort((a, b) => a.to - b.to);
+  const streams = [], data = []; all.forEach(({ l, k, to }, q) => { const end = all[q + 1]?.to ?? body.length, tri = k === 'idx', count = tri ? l.i : l.n, stride = tri ? l.w : Math.floor((end - to) / count) & ~3, kind = tri ? 'TRIANGLES' : 'ATTRIBUTES', out = Buffer.from(MeshoptEncoder.encodeGltfBuffer(new Uint8Array(body.subarray(to, to + count * stride)), count, stride, kind)); streams.push({ to, count, stride, kind, size: out.length }); data.push(out); });
+  const json = Buffer.from(JSON.stringify({ head, size: body.length, streams })), lead = Buffer.alloc(8); lead.write('GCZ1', 0, 'latin1'); lead.writeUInt32LE(json.length, 4); return Buffer.concat([lead, json, ...data]);
+}
+/** Read a file back into its chunks. */
+export async function unpack(url) { const b = fs.readFileSync(url), { head, body } = await unsqueeze(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)), out = {}, kind = (name) => (name.startsWith('gun-') ? { p: Float32Array, q: Int8Array } : { p: Int16Array, q: Int8Array, m: Int8Array, s: Uint8Array, t: Int8Array }); for (const [name, lods] of Object.entries(head.items)) out[name] = lods.map((l) => ({ count: l.n, idx: new Uint32Array(l.w === 2 ? new Uint16Array(body, l.idx, l.i) : new Uint32Array(body, l.idx, l.i)), attrs: Object.fromEntries(Object.entries(kind(name)).filter(([k]) => l[k] !== undefined).map(([k, T]) => [k, new T(body, l[k], l.n * 4)])) })); return out; }

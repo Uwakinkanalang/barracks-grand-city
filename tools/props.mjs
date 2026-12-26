@@ -1,6 +1,6 @@
 // Sculpts street furniture. Each prop has its own small palette; the shape's region function picks from it. Bakes src/assets/props.bin.
 import fs from 'node:fs';
-import { box, clamp, el, keep, mesh, mix, occlusion, pack, rc, simplify, smax, smin, smooth, save } from './sdf.mjs';
+import { box, clamp, el, keep, mesh, mix, occlusion, pack, rc, simplify, smax, smin, smooth, save, squeeze } from './sdf.mjs';
 const { abs, max, min, sin, cos, atan2, sqrt, PI, round } = Math, len = (a, b) => sqrt(a * a + b * b);
 const cyl = (x, y, z, r, y0, y1, k = 0.01) => smax(len(x, z) - r, abs(y - (y0 + y1) / 2) - (y1 - y0) / 2, k), rep = (x, z, n, off = 0) => { const g = (2 * PI) / n, a = atan2(x, z) + off, b = a - round(a / g) * g, r = len(x, z); return [r * sin(b), r * cos(b)]; }, stripe = (v, p, w) => abs((((v / p) % 1) + 1) % 1 - 0.5) * p - w / 2;
 const P = {
@@ -37,4 +37,4 @@ for (const [name, p] of Object.entries(P)) {
   }
   console.log(name.padEnd(9), counts.join(' / '));
 }
-const out = pack(items, { pals }); save(new URL('../src/assets/props.bin', import.meta.url), out); console.log('props.bin', (out.length / 1024).toFixed(0), 'KB', total, 'triangles', ((performance.now() - t0) / 1000).toFixed(1) + 's');
+const out = await squeeze(pack(items, { pals })); save(new URL('../src/assets/props.bin', import.meta.url), out); console.log('props.bin', (out.length / 1024).toFixed(0), 'KB', total, 'triangles', ((performance.now() - t0) / 1000).toFixed(1) + 's');

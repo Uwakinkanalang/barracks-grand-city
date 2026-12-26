@@ -1,13 +1,15 @@
 import fs from 'node:fs';
 import { loadPeople, sculpt } from '../src/render/people';
+import { unsqueeze } from '../src/render/squeeze';
 import { BONES, limbFix, skeleton, type CharView } from '../src/render/characters';
 
 /** Load the sculpted people from disk, then measure them the way the graphics card draws them. */
-export async function setup() { const b = fs.readFileSync(new URL('../src/assets/people.bin', import.meta.url)), real = globalThis.fetch; globalThis.fetch = (async () => ({ arrayBuffer: async () => b.buffer.slice(b.byteOffset, b.byteOffset + b.length) })) as never; await loadPeople('people'); globalThis.fetch = real; }
+export async function setup() { const b = fs.readFileSync(new URL('../src/assets/people.bin', import.meta.url)), real = globalThis.fetch; globalThis.fetch = (async () => ({ arrayBuffer: async () => b.buffer.slice(b.byteOffset, b.byteOffset + b.length) })) as never; await loadPeople('people'); globalThis.fetch = real; const { head, body } = await unsqueeze<{ items: Record<string, Lod[]> }>(whole()); raw = { items: head.items, body }; }
 const W = new Float64Array(BONES * 12), D = new Float32Array(BONES * 12);
 interface Lod { n: number; p: number; q: number; m: number; s: number }
 let raw: { items: Record<string, Lod[]>; body: ArrayBuffer } | null = null;
-const file = () => { if (raw) return raw; const b = fs.readFileSync(new URL('../src/assets/people.bin', import.meta.url)), n = b.readUInt32LE(0); return (raw = { items: JSON.parse(b.toString('utf8', 4, 4 + n)).items, body: b.buffer.slice(b.byteOffset + 4 + n, b.byteOffset + b.length) as ArrayBuffer }); };
+const whole = () => { const b = fs.readFileSync(new URL('../src/assets/people.bin', import.meta.url)); return b.buffer.slice(b.byteOffset, b.byteOffset + b.length) as ArrayBuffer; };
+const file = () => { if (!raw) throw new Error('Call setup() first'); return raw; };
 /** Lowest drawn point of each shoe, in world metres. */
 export function soles(c: CharView, shoe: 'sneakers' | 'boots') {
   void sculpt; skeleton(c, W, D, 0, limbFix()); const { items, body } = file(), l = items[shoe][0], P = new Int16Array(body, l.p, l.n * 4), Q = new Int8Array(body, l.q, l.n * 4), M = new Int8Array(body, l.m, l.n * 4), S = new Uint8Array(body, l.s, l.n * 4), low = [9, 9];

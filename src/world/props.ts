@@ -1,3 +1,4 @@
+import { unsqueeze } from '../render/squeeze';
 import * as THREE from 'three';
 import type { CityData, Prop, PropType } from './citymap';
 import { MeshBuilder, U, patch } from '../render/shared';
@@ -10,7 +11,7 @@ const RANGE: Partial<Record<Kind, number>> = { palm: 330, tree: 300, lamp: 260, 
 interface Baked { n: number; i: number; w: number; idx: number; p: number; q: number }
 let baked: { head: { pals: Record<string, string[]>; items: Record<string, Baked[]> }; body: ArrayBuffer } | null = null;
 /** Fetch the sculpted street furniture. Must finish before the city is built. */
-export async function loadProps(url: string) { const b = await (await fetch(url)).arrayBuffer(), n = new DataView(b).getUint32(0, true); baked = { head: JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n))), body: b.slice(4 + n) }; }
+export async function loadProps(url: string) { baked = await unsqueeze(await (await fetch(url)).arrayBuffer()); }
 function sculpted(kind: string, level = 0): THREE.BufferGeometry | null {
   const l = baked?.head.items[kind]?.[level]; if (!l || !baked) return null; const P = new Float32Array(baked.body, l.p, l.n * 4), Q = new Int8Array(baked.body, l.q, l.n * 4), pal = baked.head.pals[kind].map((c) => new THREE.Color(c)), pos = new Float32Array(l.n * 3), nor = new Float32Array(l.n * 3), rgb = new Float32Array(l.n * 3);
   for (let v = 0; v < l.n; v++) { const c = pal[P[v * 4 + 3]], ao = 0.22 + (0.82 * Math.max(0, Q[v * 4 + 3])) / 127; for (let k = 0; k < 3; k++) { pos[v * 3 + k] = P[v * 4 + k]; nor[v * 3 + k] = Q[v * 4 + k] / 127; } rgb.set([c.r * ao, c.g * ao, c.b * ao], v * 3); }

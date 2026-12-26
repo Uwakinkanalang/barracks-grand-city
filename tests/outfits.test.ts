@@ -1,0 +1,19 @@
+import { describe, expect, it } from 'vitest';
+import { ACC_NAMES, OUTFITS, accessorize, dress, lookFrom, owns, wearing } from '../src/render/characters';
+import { PARTS } from '../src/render/people';
+import { newProfile } from '../src/core/store';
+// @ts-ignore: plain JavaScript, shared with the server
+import { cleanLook } from '../server/clean.mjs';
+
+const base = newProfile().look, worn = (look: ReturnType<typeof dress>) => lookFrom({ ...base, ...look }).parts.map((p) => PARTS[p]), find = (id: string) => OUTFITS.find((o) => o.id === id)!;
+const dark = (hex: string) => Math.max(...[1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)));
+
+describe('outfits', () => {
+  it('After Dark is a black T-shirt with olive cargo pants and a watch', () => { const o = find('dusk'); expect(worn(dress(base, 'dusk'))).toEqual(expect.arrayContaining(['tee', 'forearms', 'cargo', 'watch'])); expect(worn(dress(base, 'dusk'))).not.toContain('pants'); expect(dark(o.top)).toBeLessThan(45); const [r, g, b] = [1, 3, 5].map((i) => parseInt(o.pants.slice(i, i + 2), 16)); expect(g).toBeGreaterThanOrEqual(r); expect(g).toBeGreaterThan(b + 20); });
+  it('Velvet Midnight is a matching zip top and shorts with white shades', () => { const o = find('velvet'); expect(worn(dress(base, 'velvet'))).toEqual(expect.arrayContaining(['ziptop', 'minis', 'thighs', 'specs'])); expect(o.pants).toBe(o.top); });
+  it('both are free for everyone, also for players who started long ago', () => { for (const id of ['dusk', 'velvet']) expect(owns({ outfits: ['fatigue', 'street'] }, find(id))).toBe(true); expect(owns({ outfits: ['fatigue'] }, find('suit'))).toBe(false); expect(owns({ outfits: ['suit'] }, find('suit'))).toBe(true); });
+  it('takes its own accessories off again with the outfit, and keeps yours', () => { const mine = { ...base, accessory: 4 }, on = { ...mine, ...dress(mine, 'velvet') }, off = { ...on, ...dress(on, 'street') }; expect(wearing(on.accessory)).toEqual(['Backpack', 'White shades']); expect(wearing(off.accessory)).toEqual(['Backpack']); });
+  it('never puts two pairs of glasses on one face', () => { const a = accessorize(0, ACC_NAMES.indexOf('Shades')), b = accessorize(a, ACC_NAMES.indexOf('White shades')); expect(wearing(b)).toEqual(['White shades']); expect(wearing(accessorize(b, ACC_NAMES.indexOf('Shades')))).toEqual(['Shades']); expect(wearing(accessorize(b, ACC_NAMES.indexOf('White shades')))).toEqual([]); const shaded = { ...base, accessory: a }; expect(wearing(dress(shaded, 'velvet').accessory)).toEqual(['White shades']); });
+  it('every accessory reaches the other players', () => { const all = (1 << ACC_NAMES.length) - 1; expect(cleanLook({ ...base, accessory: all }).accessory).toBe(all); expect(cleanLook({ ...base, accessory: 1 << ACC_NAMES.length }).accessory).toBeLessThanOrEqual(all); });
+  it.each(OUTFITS.map((o) => [o.id] as const))('%s covers the whole body for everyone', (id) => { for (const gender of [0, 1] as const) { const p = worn({ ...dress(base, id) }); expect(p.filter((n) => ['tee', 'longtop', 'tank', 'jacket', 'ziptop'].includes(n)).length, 'one top').toBe(1); expect(p.filter((n) => ['pants', 'cargo', 'shorts', 'minis'].includes(n)).length, 'one pair of trousers').toBe(1); expect(lookFrom({ ...base, ...dress(base, id), gender }).parts.map((q) => PARTS[q])).toContain(gender ? 'headf' : 'head'); } });
+});

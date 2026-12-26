@@ -1,3 +1,4 @@
+import { unsqueeze } from './squeeze';
 import * as THREE from 'three';
 import { clamp01 } from '../core/math';
 import { patch } from './shared';
@@ -9,7 +10,7 @@ interface Lod { n: number; i: number; w: number; idx: number; p: number; q: numb
 export interface CarRig { /** Where a front door turns, seen from above. */ hinge: [number, number]; /** How far it opens, in radians. */ open: number; handle: [number, number, number]; /** The grip on the inside. */ pull: [number, number, number]; /** Centre of the steering wheel, how far it leans, and its size. */ helm: [number, number, number, number, number]; /** Middle of the left-hand dial, how far the dials lean, the distance to the other one, and how far a needle swings to either side. */ dial: [number, number, number, number, number, number]; floor: number; sill: number; /** Back and front of the doorway. */ gap: [number, number]; side: number; roof: number }
 let file: { head: { scale: number; seats: Record<string, number[]>; rigs: Record<string, CarRig>; items: Record<string, Lod[]> }; body: ArrayBuffer } | null = null;
 /** Fetch the sculpted vehicles. Must finish before a renderer is made. */
-export async function loadCars(url: string) { const b = await (await fetch(url)).arrayBuffer(), n = new DataView(b).getUint32(0, true); file = { head: JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n))), body: b.slice(4 + n) }; }
+export async function loadCars(url: string) { file = await unsqueeze(await (await fetch(url)).arrayBuffer()); }
 /** Driver's hip point (left, up, forward) and the headroom line for a car. */
 export const seatOf = (id: string): [number, number, number, number] | null => (file?.head.seats[id] as [number, number, number, number]) || null;
 

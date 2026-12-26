@@ -5,7 +5,7 @@ import crypto from 'node:crypto';
 import v8 from 'node:v8';
 import { Worker, isMainThread, parentPort } from 'node:worker_threads';
 import { VEHICLES } from '../src/render/vehicleSpecs.ts';
-import { box, clamp, compact, el, join, keep, mesh, mirror, mix, occlusion, pack, rc, simplify, smax, smin, smooth, save } from './sdf.mjs';
+import { box, clamp, compact, el, join, keep, mesh, mirror, mix, occlusion, pack, rc, simplify, smax, smin, smooth, save, squeeze } from './sdf.mjs';
 const { sqrt, abs, max, min, sin, cos, atan2, exp, sign, PI } = Math, len = (a, b) => sqrt(a * a + b * b);
 /** Material slots; the renderer holds the matching table. */
 const M = { paint: 0, trim: 1, gloss: 2, chrome: 3, cabin: 4, seat: 5, head: 6, tail: 7, red: 8, blue: 9, sign: 10, amber: 11, plate: 12, rubber: 13, alloy: 14, darkAlloy: 15, disc: 16, caliper: 17, white: 18, navy: 19, gold: 20, orange: 21, bowl: 22, gap: 23, window: 24, scarlet: 25, police: 26, dial: 27 }, GLASS = { tint: 0, lens: 1 };
@@ -204,5 +204,5 @@ if (!isMainThread) parentPort.on('message', async (n) => { if (!n) process.exit(
 else {
   const items = {}, seats = {}, rigs = {}, EXTRA = ['', '-glass', '-door', '-door-glass', '-helm', '-needle'], take = (m) => { items[m.name] = m.solid; for (const [k, l] of [['-glass', m.glass], ['-door', m.door], ['-door-glass', m.doorGlass], ['-helm', m.helm], ['-needle', m.needle]]) if (l.count) items[m.name + k] = [l]; if (m.seat) seats[m.name] = m.seat; if (m.rig) rigs[m.name] = m.rig; }, only = process.argv.find((a) => a.startsWith('--only='))?.slice(7).split(','), queue = Object.keys(jobs).filter((n) => { if (only && !only.includes(n)) return false; const f = new URL(n + '-' + stamp(n), cacheDir); if (process.argv.includes('--all') || !fs.existsSync(f)) return true; take(v8.deserialize(fs.readFileSync(f))); return false; });
   await Promise.all(Array.from({ length: Math.min(queue.length, Math.max(2, Math.min(7, os.availableParallelism() - 4))) }, () => new Promise((done, fail) => { const w = new Worker(new URL(import.meta.url)); w.on('message', (m) => { take(m); w.postMessage(queue.shift() || null); }); w.on('error', fail); w.on('exit', done); w.postMessage(queue.shift() || null); })));
-  const order = Object.keys(jobs), missing = order.filter((n) => !items[n]); if (missing.length) throw new Error('Not sculpted: ' + missing); const bin = pack(Object.fromEntries(order.flatMap((n) => EXTRA.map((e) => n + e)).filter((n) => items[n]).map((n) => [n, items[n]])), { scale: SCALE, seats, rigs }); save(new URL('../src/assets/cars.bin', import.meta.url), bin); console.log('cars.bin', (bin.length / 1048576).toFixed(2), 'MB');
+  const order = Object.keys(jobs), missing = order.filter((n) => !items[n]); if (missing.length) throw new Error('Not sculpted: ' + missing); const bin = await squeeze(pack(Object.fromEntries(order.flatMap((n) => EXTRA.map((e) => n + e)).filter((n) => items[n]).map((n) => [n, items[n]])), { scale: SCALE, seats, rigs })); save(new URL('../src/assets/cars.bin', import.meta.url), bin); console.log('cars.bin', (bin.length / 1048576).toFixed(2), 'MB');
 }
