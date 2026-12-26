@@ -14,7 +14,7 @@ import type { Npc } from './npc';
 
 export interface Row { label: string; note?: string; price?: string; act?: () => void | string; off?: boolean; swatch?: string; on?: boolean }
 export interface Panel { title: string; sub?: string | (() => string); rows: () => Row[]; tone?: string; close?: () => void }
-interface Prompt { key: 'interact' | 'enter' | 'job'; text: string; act: () => void }
+export interface Prompt { key: 'interact' | 'enter' | 'job'; text: string; act: () => void }
 
 const LINES = ['Traffic on Crown is a war crime today.', 'Try the noodles. Trust me. Actually, do not trust me. But try the noodles.', 'I heard the Barracks has its lights on again.', 'Ruckus fixed my car once. It is faster now. I am scared of it.', 'Somebody keeps hiding dog tags around town. Weird hobby.', 'You ever drive the whole Loop at sunrise? Changes a person.', 'The Coppermouths raised their rates. Inflation, they said.', 'Keep walking, friend.', 'Nice shoes. Do they run?', 'If it rains again I am moving to the island.'];
 const COLORS = ['#e9e8e4', '#17181b', '#7d8287', '#c2281d', '#e0531f', '#e2b714', '#2f8f4e', '#0f6f8a', '#1f4fae', '#6a2ca0', '#d86aa0', '#4d5a3f'];

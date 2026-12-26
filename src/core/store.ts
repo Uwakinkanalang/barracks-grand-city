@@ -1,4 +1,5 @@
 import { createStore } from 'zustand/vanilla';
+import type { Show } from '../../server/tv.mjs';
 
 export type Quality = 'low' | 'medium' | 'high' | 'ultra';
 export type WeaponId = 'fists' | 'bat' | 'blade' | 'pistol' | 'smg' | 'shotgun' | 'rifle';
@@ -66,6 +67,7 @@ export interface Settings {
   name: string;
   server: string;
   phone: PhonePrefs;
+  tv: { volume: number; /** Play what is on in other people's homes. */ guests: boolean; /** The last few things put on, newest first. */ recent: { show: Show; title: string }[] };
 }
 /** Small extras the owner of a phone can switch on and off. */
 export type Plugin = 'weather' | 'nearby' | 'fitness' | 'torch' | 'alerts' | 'large';
@@ -84,9 +86,10 @@ export const newProfile = (): Profile => ({
 export const defaultSettings = (): Settings => ({
   quality: 'medium', autoScale: true, master: 0.8, music: 0.6, sfx: 0.9, sens: 1, invertY: false, touch: 'auto', fps: false, shake: true, tags: true, view: 0, name: '', server: '',
   phone: { wall: 0, photo: '', ring: 0, quiet: false, plugins: { weather: true, nearby: true, fitness: false, torch: true, alerts: true, large: false } },
+  tv: { volume: 0.7, guests: true, recent: [] },
 });
 /** Settings saved before the phone existed, or by a newer version, keep whatever they have. */
-export function mergeSettings(raw: Partial<Settings> | null): Settings { const d = defaultSettings(), p = raw?.phone; return { ...d, ...raw, phone: { ...d.phone, ...p, plugins: { ...d.phone.plugins, ...p?.plugins } } }; }
+export function mergeSettings(raw: Partial<Settings> | null): Settings { const d = defaultSettings(), p = raw?.phone; return { ...d, ...raw, tv: { ...d.tv, ...raw?.tv }, phone: { ...d.phone, ...p, plugins: { ...d.phone.plugins, ...p?.plugins } } }; }
 
 export const SAVE_KEY = 'barracks-grand-city/save';
 export const SETTINGS_KEY = 'barracks-grand-city/settings';

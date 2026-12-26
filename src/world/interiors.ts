@@ -3,13 +3,14 @@ import { MeshBuilder, patch } from '../render/shared';
 import type { Bed } from '../game/bed';
 import type { Physics } from '../game/physics';
 import type { Seat } from '../game/seats';
+import type { Screen } from '../game/tv';
 import { buildPlaces } from './places';
 
 type ShopKind = 'store' | 'gun' | 'clothes' | 'food' | 'hq';
 export type RoomKind = ShopKind | 'studio' | 'loft' | 'house' | 'pent' | 'gym' | 'kitchen' | 'arcade' | 'club';
 interface Stand { x: number; z: number; h: number }
 export interface Solid { x: number; z: number; w: number; d: number; h: number; rot: number }
-export interface Room { kind: RoomKind; x: number; z: number; door: { x: number; z: number }; counter: { x: number; z: number }; clerk?: Stand; /** Named places to stand: beds, benches, workstations. */ spots?: Record<string, Stand>; /** Everything that can be sat on. */ seats?: Seat[]; /** The footprint of everything that stands in the way. */ solids: Solid[]; /** Whether a point lies between the walls. */ fits: (x: number, z: number) => boolean; /** Seated guests and dancers. */ folk?: Stand[]; dance?: Stand[]; power?: number; height?: number; /** Colours the light picks up indoors. */ wall?: string; floor?: string; /** Repaint the walls and change the fabric. */ dress?: (wall?: string, fabric?: string) => void; tick?: () => void; bed?: Bed; closet?: { x: number; z: number }; desk?: { x: number; z: number }; light: string }
+export interface Room { kind: RoomKind; x: number; z: number; door: { x: number; z: number }; counter: { x: number; z: number }; clerk?: Stand; /** Named places to stand: beds, benches, workstations. */ spots?: Record<string, Stand>; /** Everything that can be sat on. */ seats?: Seat[]; /** The footprint of everything that stands in the way. */ solids: Solid[]; /** Whether a point lies between the walls. */ fits: (x: number, z: number) => boolean; /** Seated guests and dancers. */ folk?: Stand[]; dance?: Stand[]; power?: number; height?: number; /** Colours the light picks up indoors. */ wall?: string; floor?: string; /** Repaint the walls and change the fabric. */ dress?: (wall?: string, fabric?: string) => void; tick?: () => void; bed?: Bed; /** Where the television shows its picture. */ tv?: Screen; closet?: { x: number; z: number }; desk?: { x: number; z: number }; light: string }
 const W = 11, D = 9, H = 3.3;
 /** Shop interiors are separate rooms far off the map, reached through the door prompt. */
 export function buildRooms(phys: Physics): { group: THREE.Group; rooms: Record<RoomKind, Room> } {

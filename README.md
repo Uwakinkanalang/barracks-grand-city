@@ -58,6 +58,7 @@ A city can log players in with Discord, so their profile follows them to any dev
 ## City life
 
 - **Homes.** Five places to buy, from a $1,200 room to a $260,000 penthouse, shown as houses on the map. The two best ask for 3 and 6 finished missions first. Sleep, change clothes, repaint, sit down, and choose who may visit. Several players can own a place at the same address, and each gets their own.
+- **TV.** Every home has a large TV. Press E in front of it, or T from a sofa, and paste a link: YouTube videos and playlists, Vimeo, Twitch, or a video file that ends in .mp4 or .webm. The video really plays on the TV, so you can keep walking around the room, and visitors see the same video at the same moment. Only the owner picks what is on. Visitors have their own volume, can stop watching, and can switch off other people's TVs in the settings. Some videos are not allowed to play on other sites, and the TV says so.
 - **Seats.** Every chair, sofa, stool, park bench and beach lounger can be used: press E next to one, and E again or walk away to get up. Where E already does something else, such as at a shop counter, it is T. Passers-by sit down too.
 - **Names.** Everyone's name and health float above their head. Your own can be turned off under Settings.
 - **Iron Tide Gym.** Buy a pass at the desk, then press E inside the band to train. Power makes punches harder, stamina lets you sprint for longer and toughness makes hits hurt less. Six good sets a day.
