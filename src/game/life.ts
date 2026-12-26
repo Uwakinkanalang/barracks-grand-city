@@ -8,6 +8,8 @@ import { DAY_PASS, HOMES, MEMBERSHIP, PROPERTIES, SHARES, STAFF_PER_LEVEL, WORK,
 import type { Game } from './game';
 import type { Panel, Row } from './interact';
 import { ROOM_OF } from './jobs';
+import { gameAt } from './machines';
+import { GAMES } from '../../server/wagers.mjs';
 import { CUSHION, type Seat } from './seats';
 
 type Add = (k: 'interact' | 'enter' | 'job', t: string, a: () => void) => void;
@@ -54,7 +56,7 @@ export class Life {
   // ------------------------------------------------------------ indoors
   inside(R: Room, add: Add, near: (x: number, z: number, r: number) => boolean): boolean {
     const g = this.g, p = g.player, S = R.spots || {}, i = p.inst, seat = g.seats.near(p.x, p.z, 0, R), at = Object.entries(S).filter(([, s]) => near(s.x, s.z, Math.min(1.15, seat?.d ?? 9))).sort((a, b) => Math.hypot(a[1].x - p.x, a[1].z - p.z) - Math.hypot(b[1].x - p.x, b[1].z - p.z))[0]?.[0] || ''; if (R.kind === 'gym') { this.gymFloor(R, at, add, near); return true; }
-    if (i.startsWith('biz:')) { if (!g.jobs.now && near(R.x, 1.5, 3)) { const biz = i.slice(4) as WorkId, own = !!profile.getState().properties[biz], boss = g.net.bosses(biz)[0]; add('job', own ? 'Start working' : boss ? `Work for ${boss.ownerName}` : 'Start a shift', () => g.jobs.start(biz, own ? 'me' : boss?.owner || '')); } return true; }
+    if (i.startsWith('biz:')) { if (!g.jobs.now && near(R.x, 1.5, 3)) { const biz = i.slice(4) as WorkId, own = !!profile.getState().properties[biz], boss = g.net.bosses(biz)[0]; add('job', own ? 'Start working' : boss ? `Work for ${boss.ownerName}` : 'Start a shift', () => g.jobs.start(biz, own ? 'me' : boss?.owner || '')); } const game = gameAt(at); if (!g.jobs.now && R.kind === 'arcade') { if (game) add('interact', `Play ${GAMES[game].name}`, () => g.menus.machine(game)); else if (at === 'atm') add('interact', 'Use cash machine', () => g.menus.panel(g.interact.atm())); } return true; }
     const tour = i.startsWith('tour:'), id = i.split(':')[1]; if (!tour && !i.startsWith('home:')) return false; const mine = i.endsWith(':me');
     if (tour && at) add('interact', `Buy it for ${money(homeOf(id)!.price)}`, () => { if (!buyHome(id)) { g.audio.ui('bad'); g.hud.toast(homeLock(id) || 'Not enough money', 'warn'); return; } p.inst = `home:${id}:me`; g.audio.ui('pass'); g.hud.banner(homeOf(id)!.name, 'Welcome home'); saveGame(); });
     else if (mine && at === 'bed') add('interact', 'Sleep and save', () => g.sleep()); else if (mine && at === 'closet') add('interact', 'Open wardrobe', () => g.menus.panel(g.interact.wardrobe())); else if (mine && at === 'desk') add('interact', 'Decorate and set visitors', () => g.menus.panel(this.decorate(id, R))); return true;
@@ -80,10 +82,12 @@ export class Life {
   }
 
   // ------------------------------------------------------------ business and staff
+  /** Walk into a business, just to look around or to play. */
+  visit(id: string): Row[] { const g = this.g, q = g.city.pois.find((p) => p.id === id)!; return ROOM_OF[id] ? [{ label: 'Go inside', note: id === 'arcade' ? 'Play B-Slot, B-Roulette, B-Mine, B-Talpak and B-Coinflip' : 'Have a look at the place', act: () => { g.menus.close(); g.enterRoom(ROOM_OF[id]!, q, 'biz:' + id); } }] : []; }
   /** Extra rows for a business: working there, hiring there, or working for whoever owns one. */
   work(id: string): Row[] {
     const g = this.g, w = id as WorkId, N = g.net, own = profile.getState().properties[id], rows: Row[] = [], go = (owner: string) => () => { g.menus.close(); g.jobs.start(w, owner); }, q = g.city.pois.find((p) => p.id === id)!, busy = !!g.missions.active;
-    if (ROOM_OF[id]) rows.push({ label: 'Go inside', note: 'Have a look at the place', act: () => { g.menus.close(); g.enterRoom(ROOM_OF[id]!, q, 'biz:' + id); } }); if (own) rows.push({ label: 'Work here yourself', note: `${WORK[w].title}. You keep everything.`, price: `${money(jobValue(w, own.level))} a job`, off: busy, act: go('me') });
+    if (own) rows.push({ label: 'Work here yourself', note: `${WORK[w].title}. You keep everything.`, price: `${money(jobValue(w, own.level))} a job`, off: busy, act: go('me') });
     for (const c of N.bosses(id)) rows.push({ label: `Work for ${c.ownerName}`, note: `Your cut is ${pct(c.share)}. Earned so far: ${money(c.earned)}`, price: `${money(jobValue(w, N.people.get(c.owner)?.biz[id]?.level || 1) * c.share)} a job`, off: busy, act: go(c.owner) }); if (!own) rows.push({ label: 'Work a shift for the house', note: WORK[w].title, price: `${money(wageAt(w, 1, false))} a job`, off: busy, act: go('') });
     if (own) {
       const h = hiringOf(id), team = N.team(id), seats = own.level * STAFF_PER_LEVEL; rows.push({ label: h.on ? 'Hiring: anyone can join' : 'Hiring: by invitation only', note: h.on ? 'Players can start working here without asking' : 'You choose who works here', price: h.on ? 'Open' : 'Closed', on: h.on, act: () => { setHiring(id, { on: !h.on }); g.audio.ui('move'); saveGame(); } }, { label: 'Staff cut', note: `They earn ${money(jobValue(w, own.level) * h.share)} a job, you earn ${money(jobValue(w, own.level) * (1 - h.share))}`, price: pct(h.share), act: () => { setHiring(id, { share: SHARES[(SHARES.indexOf(h.share) + 1) % SHARES.length] }); g.audio.ui('move'); saveGame(); } });

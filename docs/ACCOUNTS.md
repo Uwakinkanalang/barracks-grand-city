@@ -91,6 +91,12 @@ An active member earns roughly 9,000 an hour in Discord (`/work` every 30 minute
 
 The numbers are in `src/game/life.json` under `bank`. The bot has its own copy in `src/services/grandCityWallet.js`; change both together.
 
+### Arcade machines
+
+Bets on the machines in the arcade go straight to the bot, which rolls, pays and remembers every bet by its number, so asking twice never bets twice. What the machines pay does not count towards the limits above, just as on B-Games: the bot decides the result, so there is nothing to fake. A mine round that nobody finishes within 2 minutes pays what it was worth, or gives the bet back.
+
+The bot needs its arcade update for this. Without it the machines say they are out of order and take nothing. Players who are not in the Barracks server bet game money, which the city's server rolls by the same rules in `server/wagers.mjs`.
+
 ### When something goes wrong
 
 - Every change has a name of its own, and both the game server and the bot remember it. Asking twice never charges twice, whether the connection drops, the server restarts or the bot is offline.
@@ -121,4 +127,5 @@ The game never sees a player's Discord password, email or servers. It asks Disco
 The bot answers two requests, both with `Authorization: Bearer <secret>`:
 
 - `GET /internal/grandcity/wallet/<Discord ID>` returns `{ wallet }`, or 403 for someone who is not a member.
+- `POST /internal/grandcity/wager` with `{ discordId, requestId, game, action, ... }` settles a bet on an arcade machine and returns the result and the new `wallet`. The bot uses the same code for B-Games. The fields are in `server/wagers.d.mts`.
 - `POST /internal/grandcity/wallet/transaction` with `{ discordId, requestId, delta, reason, note }` returns `{ wallet, duplicate }`, or 409 with `{ error, wallet, limit }` when it cannot be done.

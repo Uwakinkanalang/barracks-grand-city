@@ -62,6 +62,7 @@ A city can log players in with Discord, so their profile follows them to any dev
 - **Names.** Everyone's name and health float above their head. Your own can be turned off under Settings.
 - **Iron Tide Gym.** Buy a pass at the desk, then press E inside the band to train. Power makes punches harder, stamina lets you sprint for longer and toughness makes hits hurt less. Six good sets a day.
 - **Jobs.** Press T at any business to work a shift: cook noodles, fix arcade machines, tend bar, wash cars or drive a cab. Foundry Freight pays by the crate. Working in your own business, you keep everything.
+- **Arcade machines.** Go inside Pixel Harbor Arcade and press E at a cabinet to play B-Slot, B-Roulette, B-Mine, B-Talpak or B-Coinflip, with the limits and odds of B-Games. Barracks members bet Bcash, and the bot rolls and pays. Everyone else bets game money from the bank. A cash machine stands by the wall.
 - **Hiring.** Open a business you own to hire players, set their cut from 50 to 80 percent, and see what each has earned you. Your share is kept for you while you are away. Each level adds room for two people.
 
 ## Phone

@@ -24,6 +24,8 @@ export function spend(n: number, what = 'Card payment', k: Kind = 'spend', x = '
   teller.post(k, n, what, x);
   return true;
 }
+/** What a bet did to the account. The city keeps the money of players with an account, so for them it is only written down. */
+export function wagered(what: string, n: number) { if (n) profile.setState((s) => ({ ...(teller.live ? {} : { bank: s.bank + n }), ledger: entry(what, n) })); }
 export function deposit(n: number) {
   const s = profile.getState(), v = Math.floor(Math.max(0, Math.min(n, s.cash, teller.room)));
   if (teller.live) teller.room -= v;

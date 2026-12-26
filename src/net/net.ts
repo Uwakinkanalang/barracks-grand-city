@@ -7,6 +7,7 @@ import { PROPERTIES, hiringOf, pendingWires, receive } from '../game/economy';
 import { footing } from '../game/footing';
 import type { Game } from '../game/game';
 import LIFE from '../game/life.json';
+import type { Bet, Settled } from '../../server/wagers.mjs';
 import { teller, type Answer, type Op } from '../game/teller';
 import type { Vehicle } from '../game/vehicle';
 import { packAct, unpackAct } from '../render/boarding';
@@ -109,6 +110,9 @@ export class Net {
   }
   leave() { this.flush(); const ws = this.ws; this.ws = null; this.tries = 0; this.retry = 0; this.status = ''; ws?.close(); this.clear(); teller.close(); account.keep = null; }
   private clear() { this.on = false; for (const r of this.remotes.values()) r.gone(); this.remotes.clear(); this.people.clear(); this.staff = []; this.asks = []; this.book = blank(); this.threads.clear(); this.lastSent = ''; }
+  private bets = new Map<string, (a: Settled | null) => void>();
+  /** Ask the city to settle a bet. Nothing comes back when it stays silent, and then the same bet can be asked for again. */
+  wager(q: Bet, ms = 9000): Promise<Settled | null> { return new Promise((r) => { const done = (a: Settled | null) => { clearTimeout(t); this.bets.delete(q.id); r(a); }, t = setTimeout(() => done(null), ms); this.bets.set(q.id, done); this.send({ t: 'wager', q }); }); }
   send(m: object) { if (this.on && this.ws?.readyState === 1) this.ws.send(JSON.stringify(m)); }
   private biz() { const s = profile.getState(), o: Record<string, object> = {}; for (const p of PROPERTIES) { const q = s.properties[p.id]; if (q) { const h = hiringOf(p.id); o[p.id] = { level: q.level, hiring: h.on, share: h.share }; } } return o; }
   private who(p: Person) { this.people.set(p.id, p); if (p.id === this.me) return; const r = this.remotes.get(p.id); if (!p.on) { r?.gone(); this.remotes.delete(p.id); } else if (r) { r.name = p.name; r.wear(p.look); } }
@@ -131,6 +135,7 @@ export class Net {
       case 'unask': this.asks = this.asks.filter((a) => a.id !== m.id); break;
       case 'visit': { const o = this.people.get(m.owner); if (o?.homes[m.home]) g.life.enterHome(m.home, m.owner, o.homes[m.home]); break; }
       case 'out': if (g.life.guest) { g.leaveRoom(); H.toast(m.text, 'warn'); } break;
+      case 'wager': this.bets.get(m.a?.id)?.(m.a); break;
       case 'money': teller.settle(m); g.menus.redraw?.(); g.phone.ui.draw(); break;
       case 'pay': if (m.kept) { this.credited(m); this.send({ t: 'got', id: m.id }); break; } if (m.kind === 'gift') { if (receive(m.id, m.amount, true, 'From ' + m.why)) { H.toast(`${m.why} sent you ${money(m.amount)}`, 'cash'); g.phone.received(`${money(m.amount)} from ${m.why}`, 'It is in your account.'); g.audio.ui('buy'); saveGame(); } this.send({ t: 'got', id: m.id }); break; } else { const biz = PROPERTIES.find((p) => p.id === m.biz)?.name || 'your business'; if (receive(m.id, m.amount, m.kind === 'staff', biz)) { if (m.kind === 'wage') { profile.setState((s) => ({ stats: { ...s.stats, wages: s.stats.wages + m.amount } })); H.toast(`${m.why} paid you ${money(m.amount)}`, 'cash'); g.jobs.paid(m.amount); } else H.toast(m.n > 1 ? `Your staff finished ${m.n} jobs at ${biz}: ${money(m.amount)} banked` : `${m.why} earned you ${money(m.amount)} at ${biz}`, 'cash'); g.audio.ui('buy'); saveGame(); } this.send({ t: 'got', id: m.id }); break; }
     }
