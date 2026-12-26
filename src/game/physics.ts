@@ -6,7 +6,7 @@ export { RAPIER };
 export const G_STATIC = 1, G_CAR = 2, G_PLAYER = 4, /** Wire mesh: solid to walk or drive into, but cameras and shots go through. */ G_FENCE = 8;
 export const groups = (member: number, filter: number) => ((member << 16) | filter) >>> 0;
 export const STEP = 1 / 60;
-export const PROP_BOX: Record<string, [number, number, number]> = { lamp: [0.14, 3, 0.14], palm: [0.24, 3, 0.24], tree: [0.24, 2, 0.24], container: [1.22, 1.3, 3.05], tank: [2.6, 3.5, 2.6], dumpster: [1.1, 0.7, 0.65], pump: [0.45, 0.9, 0.3], watertower: [2.2, 6, 2.2] };
+export const PROP_BOX: Record<string, [number, number, number]> = { lamp: [0.14, 3, 0.14], palm: [0.24, 3, 0.24], tree: [0.24, 2, 0.24], container: [1.22, 1.3, 3.05], tank: [2.6, 3.5, 2.6], dumpster: [1.1, 0.7, 0.65], pump: [0.45, 0.9, 0.3], watertower: [2.2, 6, 2.2], pole: [0.17, 4.5, 0.17], cart: [0.85, 0.7, 0.5], watertank: [0.6, 0.9, 0.6] };
 
 export class Physics {
   readonly world: RAPIER.World;
@@ -25,6 +25,7 @@ export class Physics {
       if (s) box(p.x, p.y + s[1] * p.s, p.z, s[0] * p.s, s[1] * p.s, s[2] * p.s, p.rot, 0.2);
       else if (p.len) box(p.x, p.y + 0.8, p.z, p.type === 'hedge' ? 0.45 : 0.1, 0.8, p.len / 2, p.rot, 0.2);
     }
+    for (const p of city.posts) box(p.x, p.h / 2, p.z, p.w / 2, p.h / 2, p.d / 2, p.rot ?? 0, 0.2);
     for (const f of courtFence()) this.box((f.x1 + f.x2) / 2, COURT_Y + FENCE.h / 2, (f.z1 + f.z2) / 2, 0.05, FENCE.h / 2, Math.hypot(f.x2 - f.x1, f.z2 - f.z1) / 2 + 0.05, Math.atan2(f.x2 - f.x1, f.z2 - f.z1), 0.2, G_FENCE); for (const s of [-1, 1]) this.box(COURT.x + s * (COURT.half + 0.55), COURT_Y + 1.5, COURT.z, 0.13, 1.5, 0.13, 0, 0.2, G_FENCE);
     for (const s of signals) box(s.x, 3, s.z, 0.14, 3, 0.14);
     for (const e of city.edges) if (e.kind === 'freeway' && e.len > 40) box((e.x1 + e.x2) / 2, 0.42, (e.z1 + e.z2) / 2, 0.28, 0.42, (e.len - 34) / 2, Math.atan2(e.dx, e.dz), 0.1);

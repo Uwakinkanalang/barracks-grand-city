@@ -26,8 +26,8 @@ export const OUTFITS: Outfit[] = [
   { id: 'fatigue', name: 'Barracks Fatigues', price: 0, top: '#5b6244', sleeve: '#5b6244', fore: S, pants: '#3c4032', shin: '#3c4032', shoe: '#2a2520', accent: '#2a2820', parts: ['boots'], print: 4, weave: 2 },
   { id: 'street', name: 'Corner Standard', price: 0, top: '#e8e4da', sleeve: '#e8e4da', fore: S, pants: '#33405a', shin: '#33405a', shoe: '#c9c4ba', accent: '#26241f', print: 3, weave: 1 },
   { id: 'leather', name: 'Night Shift Leather', price: 650, top: '#2b2524', sleeve: '#2b2524', fore: '#2b2524', pants: '#2c3444', shin: '#2c3444', shoe: '#1d1917', accent: '#8c2f2a', parts: ['jacket', 'boots'], weave: 1 },
-  { id: 'track', name: 'Lantern Mile Tracksuit', price: 480, top: '#8a2338', sleeve: '#8a2338', fore: '#8a2338', pants: '#8a2338', shin: '#8a2338', shoe: '#f0ece2', accent: '#f0c65a', parts: ['jacket'] },
-  { id: 'beach', name: 'Pelican Bay Casual', price: 320, top: '#2fa6a0', sleeve: '#2fa6a0', fore: S, pants: '#e2c48c', shin: S, shoe: '#a9743f', accent: '#f6e8c8', print: 5 },
+  { id: 'track', name: 'Quiapo Tracksuit', price: 480, top: '#8a2338', sleeve: '#8a2338', fore: '#8a2338', pants: '#8a2338', shin: '#8a2338', shoe: '#f0ece2', accent: '#f0c65a', parts: ['jacket'] },
+  { id: 'beach', name: 'Manila Bay Casual', price: 320, top: '#2fa6a0', sleeve: '#2fa6a0', fore: S, pants: '#e2c48c', shin: S, shoe: '#a9743f', accent: '#f6e8c8', print: 5 },
   { id: 'suit', name: 'Spire Executive', price: 2400, top: '#23283a', sleeve: '#23283a', fore: '#23283a', pants: '#23283a', shin: '#23283a', shoe: '#17120f', accent: '#efe9dc', parts: ['jacket'] },
   { id: 'racer', name: 'Redline Racer', price: 1300, top: '#e0652a', sleeve: '#23262b', fore: '#23262b', pants: '#23262b', shin: '#23262b', shoe: '#e0652a', accent: '#f3f0e8', parts: ['jacket'] },
   { id: 'tank', name: 'Heatwave Tank', price: 180, top: '#d9a32b', sleeve: S, fore: S, pants: '#4a4f58', shin: S, shoe: '#e6e2d8', accent: '#2c2a26' },
@@ -35,7 +35,7 @@ export const OUTFITS: Outfit[] = [
   { id: 'velvet', name: 'Velvet Midnight', price: 0, top: '#171e40', sleeve: '#171e40', fore: '#171e40', pants: '#171e40', shin: S, shoe: '#efece5', accent: '#e8e6e0', parts: ['ziptop', 'minis'], weave: 3, with: 8 },
   { id: 'soldier', name: 'Soldier Uniform', price: 0, top: '#666b49', sleeve: '#666b49', fore: '#666b49', pants: '#666b49', shin: '#666b49', shoe: '#6b5539', accent: '#4a4a36', parts: ['cargo', 'boots', 'pads'], acc: '#5d6045', print: 4, weave: 5, with: 96 },
   { id: 'denim', name: 'Dockside Denim', price: 0, top: '#48658f', sleeve: '#48658f', fore: '#48658f', pants: '#2b2c31', shin: '#2b2c31', shoe: '#e9e4d8', accent: '#e8e2d2', parts: ['jacket'] },
-  { id: 'court', name: 'Garden Street Kit', price: 0, top: '#c23f30', sleeve: S, fore: S, pants: '#1f2733', shin: S, shoe: '#f1ede4', accent: '#f1ede4' },
+  { id: 'court', name: 'Barangay Liga Kit', price: 0, top: '#c23f30', sleeve: S, fore: S, pants: '#1f2733', shin: S, shoe: '#f1ede4', accent: '#f1ede4' },
   { id: 'ferry', name: 'Ferry Day Stripes', price: 0, top: '#2c4a6e', sleeve: '#2c4a6e', fore: S, pants: '#c4b28a', shin: '#c4b28a', shoe: '#7a4a34', accent: '#4a3324', print: 1 },
 ];
 export const SKINS = ['#f0cdb0', '#dba985', '#c08a62', '#a9744f', '#7f5338', '#553626'];

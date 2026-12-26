@@ -22,8 +22,8 @@ describe('weather', () => {
 
 describe('Bcash', () => {
   it('keeps a statement of purchases and bank visits', () => {
-    deposit(300); withdraw(50); spend(100, 'Food'); expect(wallet()).toEqual([50, 1250]); spend(200, 'Gridline Cabs'); expect(wallet()).toEqual([0, 1100]);
-    expect(lines()).toEqual([['Gridline Cabs', -200], ['Food', -100], ['Taken from the bank', 50], ['Put in the bank', -300]]);
+    deposit(300); withdraw(50); spend(100, 'Food'); expect(wallet()).toEqual([50, 1250]); spend(200, 'Biyahe Cabs'); expect(wallet()).toEqual([0, 1100]);
+    expect(lines()).toEqual([['Biyahe Cabs', -200], ['Food', -100], ['Taken from the bank', 50], ['Put in the bank', -300]]);
     deposit(0); withdraw(-4); expect(S().ledger).toHaveLength(4); for (let i = 0; i < 90; i++) { deposit(0); withdraw(1); } expect(S().ledger.length).toBeLessThanOrEqual(40);
   });
   it('sends only money that is carried', () => {

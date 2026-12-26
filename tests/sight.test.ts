@@ -35,6 +35,6 @@ describe('what the camera can see', () => {
       const c = camera(x, y, z, yaw, pitch), f = new THREE.Frustum().setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse)); s.look(c);
       for (const p of city.props) { const r = 1, h = p.type === 'lamp' ? 7 : 3, ok = s.sees(p.x, p.y, p.z, r, h); if (ok) { seen++; continue; } hidden++; for (const [ox, oy, oz] of [[0, h * 0.97, 0], [0, h * 0.5, 0], [0.95, h * 0.9, 0], [-0.95, h * 0.9, 0], [0, h * 0.9, 0.95], [0, h * 0.9, -0.95], [0, 0.3, 0]]) { const q = new THREE.Vector3(p.x + ox, p.y + oy, p.z + oz); if (f.containsPoint(q) && open(c.position, q.x, q.y, q.z)) wrong.push(`${p.type} ${p.x.toFixed(1)},${p.z.toFixed(1)} from ${x},${z}`); } }
     }
-    expect(wrong).toEqual([]); expect(hidden).toBeGreaterThan(seen * 2); // and it does leave out most of the city
+    { const by = new Map<string, number>(); for (const w of wrong) { const k = w.split(' ')[0] + ' from ' + w.split('from ')[1]; by.set(k, (by.get(k) || 0) + 1); } expect([...by].map((q) => q.join(': ')).join(' | ')).toBe(''); } expect(hidden).toBeGreaterThan(seen * 2); // and it does leave out most of the city
   });
 });

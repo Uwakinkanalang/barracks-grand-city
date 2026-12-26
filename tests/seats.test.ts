@@ -18,7 +18,7 @@ const make = (people: { x: number; z: number }[] = [], broken = false) => new Se
 describe('seats', () => {
   it('there is one on every chair, stool, sofa and bench', () => {
     const n = (k: RoomKind) => rooms[k].seats!.length; expect(n('house')).toBe(8); expect(n('loft')).toBeGreaterThanOrEqual(7); expect(n('pent')).toBeGreaterThanOrEqual(9); expect(n('studio')).toBeGreaterThanOrEqual(1); expect(n('kitchen')).toBe(11); expect(n('club')).toBeGreaterThanOrEqual(16); expect(n('food')).toBe(21); expect(n('hq')).toBeGreaterThanOrEqual(2);
-    const count = (t: string) => city.props.filter((p) => p.type === t).length; expect(street.length).toBe(count('bench') * 2 + count('table') * 2 + count('lounger')); expect(street.length).toBeGreaterThan(80);
+    const count = (t: string) => city.props.filter((p) => p.type === t).length; expect(street.length).toBe(count('bench') * 2 + count('table') * 2 + count('lounger') + count('monobloc')); expect(street.length).toBeGreaterThan(80);
   });
   it('they are at a height people can sit at', () => { for (const s of [...street, ...KINDS.flatMap((k) => rooms[k].seats!)]) { expect(s.top).toBeGreaterThan(0.38); expect(s.top).toBeLessThan(0.82); } });
   it('there is room to stand up again, clear of walls and tables', () => {

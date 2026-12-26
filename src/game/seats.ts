@@ -11,7 +11,7 @@ export const CUSHION = 0.1;
 export function streetSeats(props: Prop[]): Seat[] {
   const out: Seat[] = [], seen = new Map<string, number>(); for (const p of props) {
     const i = seen.get(p.type) || 0; seen.set(p.type, i + 1); const c = Math.cos(p.rot), s = Math.sin(p.rot), add = (u: number, v: number, turn: number, top: number, lie = false) => out.push({ x: p.x + u * c + v * s, z: p.z - u * s + v * c, h: p.rot + turn, base: p.y, top, lie, prop: { kind: p.type, i } });
-    if (p.type === 'bench') for (const u of [-0.32, 0.32]) add(u, -0.02, 0, 0.46); else if (p.type === 'table') for (const k of [-1, 1]) add(k * 0.83, 0, -k * (Math.PI / 2), 0.47); else if (p.type === 'lounger') add(0, -0.22, 0, 0.41, true);
+    if (p.type === 'bench') for (const u of [-0.32, 0.32]) add(u, -0.02, 0, 0.46); else if (p.type === 'table') for (const k of [-1, 1]) add(k * 0.83, 0, -k * (Math.PI / 2), 0.47); else if (p.type === 'monobloc') add(0, 0, 0, 0.445); else if (p.type === 'lounger') add(0, -0.22, 0, 0.41, true);
   } return out;
 }
 

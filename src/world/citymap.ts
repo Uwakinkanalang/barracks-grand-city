@@ -1,5 +1,7 @@
 import { COURT, FENCE, GATE } from '../../server/hoops.mjs';
 import { Rng, smooth, clamp01 } from '../core/math';
+import { LINES, railPosts, trackAt, type Post } from './metro';
+import { placeLife, placePoles } from './wires';
 
 /** Metres. x = east, z = south, y = up. */
 export const PITCH = 90, NX = 8, NZ = 7, ROAD_HALF = 8, WALK_W = 4, CURB = 0.15;
@@ -22,16 +24,16 @@ export interface REdge {
   half: number; lanes: number[]; speed: number; kind: RoadKind; name: string; traffic: boolean;
 }
 export type BlockType = 'H' | 'A' | 'D' | 'C' | 'I' | 'P' | 'B' | 'PD' | 'HO' | 'DL' | 'GS' | 'PK' | 'GR' | 'HQ' | 'PL' | 'SP';
-export type District = 'Marlin Heights' | 'Foundry Row' | 'Downtown' | 'Lantern Mile' | 'Eastgate' | 'Coral Strand' | 'Harbor Key' | 'Grand Loop Freeway' | 'Pelican Bay';
+export type District = 'Quezon City' | 'Mandaluyong' | 'Taguig' | 'Quiapo' | 'Ermita' | 'Makati' | 'Pasay' | 'Intramuros' | 'Malate' | 'Corregidor' | 'EDSA' | 'Manila Bay';
 
 /** Facade texture layers, see render/textures.ts */
-export const F = { glass: 0, darkGlass: 1, ribbon: 2, brick: 3, stucco: 4, deco: 5, stone: 6, metal: 7, siding: 8, shop: 9, plain: 10, roof: 11, garage: 12, balcony: 13 } as const;
+export const F = { glass: 0, darkGlass: 1, ribbon: 2, brick: 3, stucco: 4, deco: 5, stone: 6, metal: 7, siding: 8, shop: 9, plain: 10, roof: 11, garage: 12, balcony: 13, /** Corrugated roofing. */ yero: 14 } as const;
 
 export interface Building {
   x: number; z: number; w: number; d: number; h: number; y: number; layer: number; ground: number; tint: string; seed: number;
   roof: 'flat' | 'gable' | 'none' | 'parapet'; solid: boolean; block: number; ac: boolean; /** The wall with the shop's name on it: 0 faces +z, 1 faces -z. */ front?: 0 | 1;
 }
-export type PropType = 'lamp' | 'palm' | 'tree' | 'bush' | 'bench' | 'bin' | 'hydrant' | 'cone' | 'dumpster' | 'container' | 'tank' | 'pump' | 'barrel' | 'crate' | 'umbrella' | 'fence' | 'hedge' | 'barrier' | 'antenna' | 'watertower' | 'newsbox' | 'planter' | 'table' | 'lounger';
+export type PropType = 'lamp' | 'palm' | 'tree' | 'bush' | 'bench' | 'bin' | 'hydrant' | 'cone' | 'dumpster' | 'container' | 'tank' | 'pump' | 'barrel' | 'crate' | 'umbrella' | 'fence' | 'hedge' | 'barrier' | 'antenna' | 'watertower' | 'newsbox' | 'planter' | 'table' | 'lounger' | 'pole' | 'trafo' | 'drum' | 'cart' | 'monobloc' | 'laundry' | 'watertank';
 export interface Prop { type: PropType; x: number; y: number; z: number; rot: number; s: number; c?: string; len?: number }
 export type PoiType = 'hq' | 'gun' | 'clothes' | 'food' | 'store' | 'dealer' | 'garage' | 'police' | 'hospital' | 'property' | 'atm' | 'mission' | 'npc' | 'home' | 'gym' | 'work' | 'court';
 export interface Poi { id: string; type: PoiType; name: string; x: number; z: number; rot: number }
@@ -43,7 +45,7 @@ export interface Ramp { x: number; z: number; rot: number; w: number; len: numbe
 
 export interface CityData {
   nodes: RNode[]; edges: REdge[]; types: BlockType[]; buildings: Building[]; props: Prop[]; pois: Poi[]; slots: Slot[];
-  signs: SignDef[]; lights: LampLight[]; ground: GroundRect[]; ramps: Ramp[]; tags: { x: number; y: number; z: number }[]; yards: Yard[];
+  signs: SignDef[]; lights: LampLight[]; ground: GroundRect[]; ramps: Ramp[]; tags: { x: number; y: number; z: number }[]; yards: Yard[]; /** Columns and other bare structures, solid but without walls. */ posts: Post[];
 }
 /** A fenced block with a single way in on its south side. */
 export interface Yard { w: number; e: number; n: number; s: number; gate: number }
@@ -57,8 +59,9 @@ const LAYOUT: BlockType[][] = [
   ['A', 'C', 'C', 'P', 'P', 'C', 'DL', 'GS'],
   ['B', 'B', 'PK', 'B', 'B', 'B', 'C', 'B'],
 ];
-const AVENUES = ['Westline Ave', 'Tamarind Ave', 'Lantern Ave', 'Crown Ave', 'Grand Ave', 'Meridian Ave', 'Foundry Ave', 'Kestrel Ave', 'Eastline Ave'];
-const STREETS = ['Ridge St', 'Quarry St', 'Hollis St', 'Union St', 'Copper St', 'Garden St', 'Marina St', 'Saltglass Parade'];
+// Metro Manila, squeezed: Manila Bay lies to the south, Quezon City to the north, and EDSA runs around it all.
+const AVENUES = ['Recto Ave', 'España Blvd', 'P. Burgos Ave', 'United Nations Ave', 'Quirino Ave', 'P. Ocampo St', 'Buendia Ave', 'Libertad St', 'Arnaiz Ave'];
+const STREETS = ['Shaw Blvd', 'Kalayaan Ave', 'Makati Ave', 'Chino Roces Ave', 'Osmeña Hwy', 'Taft Ave', 'Mabini St', 'Roxas Blvd'];
 
 export function bridgeY(z: number) {
   const t = clamp01((z - BRIDGE.z0) / (BRIDGE.z1 - BRIDGE.z0));
@@ -96,15 +99,14 @@ export function surfaceOf(ground: GroundRect[]) {
 export const isWater = (x: number, z: number) => x < 1500 && groundHeight(x, z) < WATER_Y - 0.25;
 
 export function districtAt(x: number, z: number): District {
-  if (islandDist(x, z) < 1.15) return 'Harbor Key';
-  if (z > 372) return 'Pelican Bay';
-  if (Math.abs(x) > CITY_X + 20 || z < -CITY_Z - 20) return 'Grand Loop Freeway';
-  if (z > 217) return 'Coral Strand';
-  if (z < -45 && x >= 90) return 'Foundry Row';
-  if (z < -45 && x < 0) return 'Marlin Heights';
-  if (x < -90) return 'Lantern Mile';
-  if (x < 180) return 'Downtown';
-  return 'Eastgate';
+  if (islandDist(x, z) < 1.15) return 'Corregidor';
+  if (z > 372) return 'Manila Bay';
+  if (Math.abs(x) > CITY_X + 20 || z < -CITY_Z - 20) return 'EDSA';
+  if (z > 217) return x < -90 ? 'Intramuros' : x < 180 ? 'Malate' : 'Pasay';
+  if (z < -45) return x >= 90 ? 'Taguig' : x < 0 ? 'Quezon City' : 'Mandaluyong';
+  if (x < -90) return 'Quiapo';
+  if (z > 90 && x < 90) return 'Ermita';
+  return x < 180 ? 'Makati' : 'Pasay';
 }
 
 function buildRoads() {
@@ -134,13 +136,13 @@ function buildRoads() {
   const north = node(0, FZ, true, W); loop.push(north);
   for (let k = 0; k <= 5; k++) { const a = (1 - k / 5) * Math.PI / 2; loop.push(node(FX - R + Math.cos(a) * R, FZ + R - Math.sin(a) * R, false, 1)); }
   loop.push(node(FX, roadZ(4), true, W), node(FX, CITY_Z, false, W));
-  for (let k = 0; k < loop.length - 1; k++) edge(loop[k], loop[k + 1], 'freeway', 'Grand Loop Freeway');
-  edge(loop[0], g(0, 7), 'street', 'Saltglass Parade'); edge(g(8, 7), loop[loop.length - 1], 'street', 'Saltglass Parade');
-  edge(loop[1], g(0, 4), 'street', 'Copper St'); edge(g(8, 4), loop[loop.length - 2], 'street', 'Copper St');
-  edge(north, g(4, 0), 'avenue', 'Grand Ave');
+  for (let k = 0; k < loop.length - 1; k++) edge(loop[k], loop[k + 1], 'freeway', 'EDSA');
+  edge(loop[0], g(0, 7), 'street', 'Roxas Blvd'); edge(g(8, 7), loop[loop.length - 1], 'street', 'Roxas Blvd');
+  edge(loop[1], g(0, 4), 'street', 'Osmeña Hwy'); edge(g(8, 4), loop[loop.length - 2], 'street', 'Osmeña Hwy');
+  edge(north, g(4, 0), 'avenue', 'Quirino Ave');
   // Causeway and island drive carry no ambient traffic, but GPS and pursuits use them.
   const b0 = node(BRIDGE.x, BRIDGE.z1 + 6, false, 5), b1 = node(BRIDGE.x, 612, false, 5);
-  edge(g(5, 7), b0, 'bridge', 'Harbor Key Causeway', false); edge(b0, b1, 'lane', 'Key Drive', false);
+  edge(g(5, 7), b0, 'bridge', 'Corregidor Causeway', false); edge(b0, b1, 'lane', 'Malinta Drive', false);
   for (const n of nodes) {
     n.phase = ((Math.round(n.x / PITCH) + Math.round(n.z / PITCH)) & 1) * 13;
     if (n.edges.length < 3) n.light = false;
@@ -149,19 +151,20 @@ function buildRoads() {
 }
 
 const PASTEL = ['#f2c9b8', '#bfe0dc', '#f4e2b8', '#e8b7c4', '#c7d7ee', '#f3efe4', '#f6cf9c'];
-const BRICKS = ['#a65a44', '#8c4a3a', '#b07a58', '#7f5a4c', '#9a6a50', '#6e4a42'];
+/** Paint on the older concrete buildings, faded by sun and rain. */
+const FADED = ['#dccb9c', '#a9c4a4', '#dda489', '#9dbccb', '#d3cbb9', '#cfb06c'];
 const NEON = ['#ff3d81', '#25e0ff', '#ffb020', '#9b5cff', '#3dffa2', '#ff5a36'];
-const SHOP_NAMES = ['LUCKY LEDGER PAWN', 'TIDE POOL TATTOO', 'BRASS KEY LOANS', 'VINYL VAULT', 'THE DAILY GRIND', 'KOI & CO', 'ORBIT ELECTRONICS', 'MOONPIE BAKERY', 'GOLDEN HOUR SPA', 'SALT & EMBER', 'CORNER CUTS', 'NIGHTINGALE BOOKS', 'PRONTO PRINT', 'BIG AL HARDWARE', 'LOTUS MARKET', 'STEREO CITY', 'DOUBLE SCOOP', 'EASTSIDE OPTICAL', 'FIFTH ROUND GYM', 'PAPER CRANE', 'MIDNIGHT TAQUERIA', 'ATLAS TRAVEL'];
-const HOTELS = ['THE CORMORANT', 'SEAGLASS HOTEL', 'HOTEL MIRADOR', 'THE PELICAN', 'AZURE HOUSE', 'CORAL COURT'];
+const SHOP_NAMES = ['SARI-SARI NI INDAY', 'LUGAWAN SA KANTO', 'TAPSILOGAN 24 ORAS', 'PISO NET', 'BARBERYA NI MANOY', 'PANADERIA SAN ROQUE', 'UKAY-UKAY', 'VULCANIZING SHOP', 'BIGASAN NI KA TONYO', 'PARES AT MAMI', 'LOMI HOUSE', 'BULALUHAN', 'KTV BIRITAN', 'LABADA PER KILO', 'BOTIKA KALUSUGAN', 'SANGLAAN GINTO', 'ISAWAN SA KANTO', 'CARINDERIA NI MILA', 'TINDAHAN NI BEBANG', 'LOAD AT XEROX', 'KA BERTO HARDWARE', 'HOPIA HOUSE', 'TAHIAN NI ALING ROSA', 'GUPITAN BARKADA', 'SILOGAN NI KUYA', 'NGITI DENTAL CLINIC', 'MILK TEA TAMBAYAN', 'HALO-HALO CORNER', 'TARPAULIN PRINTING', 'CELLPHONE REPAIR', 'LECHON NI LOLO', 'GULAYAN SA BAYAN', 'AIRCON REPAIR'];
+const HOTELS = ['HOTEL SAMPAGUITA', 'BAYBAYIN SUITES', 'CASA MURALLA', 'THE MAYA HOTEL', 'HOTEL TAKIPSILIM', 'PERLAS INN'];
 
 /** How far a sign hangs in front of its wall: just clear of the ledge and the trim above every shop. */
 const PROUD = 0.38;
 /** Slide posts and trees along the pavement until none stands between the street and a shop's name. */
-function clearView(signs: SignDef[], props: Prop[], lights: LampLight[], pois: Poi[], slots: Slot[]) {
+function clearView(signs: SignDef[], props: Prop[], lights: LampLight[], pois: Poi[], slots: Slot[], posts: Post[]) {
   const wide: Partial<Record<PropType, number>> = { lamp: 0.25, palm: 0.45, tree: 2.1 }, shops = signs.filter((s) => s.style === 'neon' && s.y < 6 && !s.blade);
   for (const s of shops) for (const q of shops) { const dx = q.x - s.x, over = (s.w + q.w) / 2 + 0.25 - Math.abs(dx); if (q !== s && s.w > q.w && Math.abs(s.z - q.z) < 0.6 && over > 0) { q.w -= over; q.x += (Math.sign(dx) * over) / 2; } } // a name next to a bigger one makes room
   const hides = (p: Prop, x: number, z: number) => shops.some((s) => { const dx = x - s.x, dz = z - s.z, n = Math.sin(s.rot), c = Math.cos(s.rot), out = dx * n + dz * c; return out > 0 && out < 9 && Math.abs(dx * c - dz * n) < s.w / 2 + wide[p.type]! * p.s; });
-  const taken = (p: Prop, x: number, z: number) => props.some((q) => q !== p && Math.hypot(q.x - x, q.z - z) < (p.type === 'lamp' || q.type === 'lamp' ? 1.3 : 2)) || pois.some((q) => Math.hypot(q.x - x, q.z - z) < 1.8) || slots.some((q) => Math.hypot(q.x - x, q.z - z) < 1.7);
+  const taken = (p: Prop, x: number, z: number) => props.some((q) => q !== p && Math.hypot(q.x - x, q.z - z) < (p.type === 'lamp' || q.type === 'lamp' ? 1.3 : 2)) || pois.some((q) => Math.hypot(q.x - x, q.z - z) < 1.8) || slots.some((q) => Math.hypot(q.x - x, q.z - z) < 1.7) || posts.some((q) => Math.hypot(q.x - x, q.z - z) < q.w / 2 + 0.7);
   for (const p of [...props]) {
     if (!wide[p.type] || !hides(p, p.x, p.z)) continue; const s = shops.find((q) => Math.hypot(q.x - p.x, q.z - p.z) < q.w / 2 + 11)!, ax = Math.abs(Math.cos(s.rot)), az = Math.abs(Math.sin(s.rot)); let to = 0;
     for (let d = 0.5; d < 13 && !to; d += 0.5) for (const e of [d, -d]) if (!to && alongBlock(p.x + e * ax) < BLOCK_HALF - 4 && !hides(p, p.x + e * ax, p.z + e * az) && !taken(p, p.x + e * ax, p.z + e * az)) to = e;
@@ -207,7 +210,7 @@ export function generateCity(seed = 7741): CityData {
           B(bx, bz, 26, 26, 42, F.ribbon, '#d8ccb0', { y: CURB + 106 });
           B(bx, bz, 15, 15, 20, F.deco, '#efe3c4', { y: CURB + 148 });
           P('antenna', bx, bz, 0, 2.2, CURB + 168);
-          sign('GRAND SPIRE', bx, 11, bz + 26 + PROUD, 0, 18, 2.6, '#ffce6b');
+          sign('TALA TOWER', bx, 11, bz + 26 + PROUD, 0, 18, 2.6, '#ffce6b');
         } else if (rng.chance(0.4)) {
           const h = rng.range(85, 140), la = rng.pick([F.glass, F.darkGlass, F.glass]), t = rng.pick(tints);
           B(bx, bz, 56, 54, rng.range(7, 11), F.stone, '#c4beb0', { ground: F.shop });
@@ -234,9 +237,9 @@ export function generateCity(seed = 7741): CityData {
             const ww = E - (x + w) < 9 ? E - x : w;
             const la = rng.pick([F.brick, F.brick, F.stucco, F.stone]);
             const cx = x + ww / 2, cz = bz + sz * (L - d / 2), face = bz + sz * (L + PROUD);
-            B(cx, cz, ww - 0.2, d, h, la, la === F.stucco ? rng.pick(PASTEL) : la === F.stone ? '#c8bda6' : rng.pick(BRICKS), { ground: F.shop });
+            B(cx, cz, ww - 0.2, d, h, la, la === F.stucco ? rng.pick(PASTEL) : la === F.stone ? '#c8bda6' : rng.pick(FADED), { ground: F.shop });
             sign(SHOP_NAMES[shopIdx++ % SHOP_NAMES.length], cx, 4.5, face, sz > 0 ? 0 : Math.PI, Math.min(ww - 2, 11), 1.35, rng.pick(NEON));
-            if (rng.chance(0.45)) sign(rng.pick(['OPEN', '24H', 'EATS', 'BAR', 'PIZZA', 'ARCADE', 'HOTEL', 'DELI']), cx + ww / 2 - 1.2, 7, face + sz * 1.25, sz > 0 ? Math.PI / 2 : -Math.PI / 2, 2.4, 1.2, rng.pick(NEON), 'neon', true);
+            if (rng.chance(0.45)) sign(rng.pick(['KAINAN', '24 ORAS', 'KTV', 'PARES', 'LUGAW', 'MAMI', 'GUPIT', 'LOAD']), cx + ww / 2 - 1.2, 7, face + sz * 1.25, sz > 0 ? Math.PI / 2 : -Math.PI / 2, 2.4, 1.2, rng.pick(NEON), 'neon', true);
             x += ww;
           }
         }
@@ -250,7 +253,7 @@ export function generateCity(seed = 7741): CityData {
         const n = rng.chance(0.5) ? 2 : 3, w = (L * 2 - (n - 1) * 7) / n;
         for (let k = 0; k < n; k++) for (const sz of [-1, 1]) {
           const h = rng.int(4, 8) * 3.4, d = 24, la = rng.pick([F.brick, F.balcony, F.brick, F.balcony, F.stucco]);
-          B(W + w / 2 + k * (w + 7), bz + sz * (L - d / 2), w, d, h, la, la === F.brick ? rng.pick(BRICKS) : rng.pick(PASTEL), {});
+          B(W + w / 2 + k * (w + 7), bz + sz * (L - d / 2), w, d, h, la, la === F.brick ? rng.pick(FADED) : rng.pick(PASTEL), {});
         }
         for (let k = 0; k < 5; k++) P('tree', W + 7 + k * 13, bz + rng.range(-3, 3), rng.next() * 6, rng.range(0.8, 1.1));
         P('bench', bx - 6, bz + 5.5, Math.PI); P('bench', bx + 8, bz - 5.5);
@@ -260,7 +263,7 @@ export function generateCity(seed = 7741): CityData {
         pad('grass');
         for (const sz of [-1, 1]) for (let k = 0; k < 3; k++) {
           const hx = W + 11 + k * 22, hz = bz + sz * 17, w = rng.range(10.5, 12.5), d = rng.range(9, 11), two = rng.chance(0.45), h = two ? 6.2 : 3.4;
-          const t = rng.pick(['#e9e2d0', '#c9d4d2', '#dfc9a8', '#b8c4b0', '#d8b7a4', '#efe9df']);
+          const t = rng.pick(['#efdfa8', '#b4dcc4', '#f0bb95', '#9fcbe0', '#efece0', '#e6aeb0']);
           B(hx - 1.5, hz, w, d, h, F.siding, t, { roof: 'gable', ac: false });
           B(hx + w / 2 + 1.4, hz + sz * 1.4, 5.6, 6.6, 3, F.siding, t, { ground: F.garage, roof: 'gable', ac: false });
           ground.push({ x: hx + w / 2 + 1.4, z: hz + sz * 10.4, w: 4.6, d: 11.4, y: CURB + 0.05, type: 'asphalt' });
@@ -269,7 +272,7 @@ export function generateCity(seed = 7741): CityData {
           P('bush', hx - 4, hz + sz * (d / 2 + 1), 0, 0.9); P('bush', hx - 1, hz + sz * (d / 2 + 1), 1, 0.7);
           if (k < 2) fenceRun(hx + 12.4, hz - sz * 12, hx + 12.4, hz + sz * 5, 'fence'); // midway between the widest garage and the next house, so nobody gets wedged beside it
         }
-        fenceRun(W, bz, E, bz, 'hedge');
+        fenceRun(W, bz, E, bz, 'fence');
         break;
       }
       case 'I': {
@@ -278,7 +281,7 @@ export function generateCity(seed = 7741): CityData {
         const wt = ['#8e9aa0', '#9a8f7c', '#7b8b86', '#a4774f', '#87929b'];
         if (big) {
           B(bx - 8, bz - 12, 44, 32, 11, F.metal, rng.pick(wt), { ground: F.garage, roof: 'gable' });
-          B(bx - 20, bz + 20, 22, 18, 8, F.brick, rng.pick(BRICKS));
+          B(bx - 20, bz + 20, 22, 18, 8, F.brick, rng.pick(FADED));
         } else {
           B(bx - 17, bz - 17, 30, 28, 9, F.metal, rng.pick(wt), { ground: F.garage, roof: 'gable' });
           B(bx + 17, bz - 17, 28, 28, 10.5, F.metal, rng.pick(wt), { ground: F.garage, roof: 'gable' });
@@ -302,11 +305,11 @@ export function generateCity(seed = 7741): CityData {
         for (let k = 0; k < 22; k++) {
           const x = rng.range(W + 2, E - 2), z = rng.range(N + 2, S - 2);
           if (Math.abs(x - bx) < 5 || Math.abs(z - bz) < 5 || (c === 3 && x < bx - 5 && z > bz + 5)) continue;
-          const kind = rng.chance(0.8) ? 'tree' : 'palm', rot = rng.next() * 6, size = rng.range(0.8, 1.35); if (c !== 4 || Math.abs(x - COURT.x) > FENCE.x + 1.3 || Math.abs(z - COURT.z) > FENCE.z + 2.3) P(kind, x, z, rot, size);
+          const kind = rng.chance(0.8) ? 'tree' : 'palm', rot = rng.next() * 6, size = rng.range(0.8, 1.35); if (c === 3 && Math.hypot(x - MONUMENT.x, z - MONUMENT.z + 6) < 19) continue; if (c !== 4 || Math.abs(x - COURT.x) > FENCE.x + 1.3 || Math.abs(z - COURT.z) > FENCE.z + 2.3) P(kind, x, z, rot, size);
         }
-        if (c === 4) { // the basketball court takes the corner towards Garden St
+        if (c === 4) { // the basketball court takes the corner towards Mabini St
           ground.push({ x: COURT.x, z: COURT.z, w: FENCE.x * 2 + 0.3, d: FENCE.z * 2 + 0.3, y: COURT_Y, type: 'asphalt' }); for (const s of [-1, 1]) { P('bench', COURT.x + s * 4.2, COURT.z + FENCE.z + 1.1, Math.PI); for (const t of [-1, 1]) { P('lamp', COURT.x + s * 7.5, COURT.z + t * (FENCE.z + 1), t < 0 ? 0 : Math.PI, 1); lights.push({ x: COURT.x + s * 7.5, y: 7, z: COURT.z + t * (FENCE.z - 1.4), color: '#eef3ff', size: 1.7, reach: 17 }); } }
-          sign('GARDEN STREET COURT', COURT.x, 4, COURT.z + FENCE.z + 0.12, 0, 7, 0.9, '#ffb020'); poi('court', 'court', 'Garden Street Court', COURT.x, COURT.z + FENCE.z + 1.8, 0);
+          sign('BARANGAY COURT', COURT.x, 4, COURT.z + FENCE.z + 0.12, 0, 7, 0.9, '#ffb020'); poi('court', 'court', 'Barangay Court', COURT.x, COURT.z + FENCE.z + 1.8, 0);
         }
         for (const s of [-1, 1]) { P('bench', bx + s * 9, bz + 3.6, Math.PI); if (c !== 4 || s > 0) P('bench', bx + 3.6, bz + s * 12, -Math.PI / 2); P('bin', bx + s * 12, bz + 3.6); }
         for (const [x, z] of [[-12, -4], [12, 4], [-4, 14], [c === 4 ? -4 : 4, -14]]) { P('lamp', bx + x, bz + z, 0, 0.6); lights.push({ x: bx + x, y: 4.2, z: bz + z, color: '#ffd9a0', size: 1.2, reach: 12 }); }
@@ -323,11 +326,10 @@ export function generateCity(seed = 7741): CityData {
       }
       case 'PL': {
         pad('tile');
-        B(bx, bz, 9, 9, 1.2, F.plain, '#b8b2a4', { roof: 'flat', ac: false });
-        B(bx, bz, 3, 3, 15, F.stone, '#cfc6b2', { y: CURB + 1.2, roof: 'flat', ac: false });
-        for (let k = 0; k < 8; k++) { const a = (k / 8) * 6.283; P('palm', bx + Math.cos(a) * 19, bz + Math.sin(a) * 19, a, 1.1); }
-        for (let k = 0; k < 4; k++) { const a = (k / 4) * 6.283 + 0.78; P('bench', bx + Math.cos(a) * 11, bz + Math.sin(a) * 11, -a - Math.PI / 2); P('umbrella', bx + Math.cos(a) * 27, bz + Math.sin(a) * 27, 0, 1, CURB, { c: rng.pick(NEON) }); P('table', bx + Math.cos(a) * 27, bz + Math.sin(a) * 27); }
-        sign('LANTERN SQUARE', bx, 5.2, bz + 1.7, 0, 5, 1, '#ffb020');
+        { const C = CHURCH, o = { roof: 'none' as const, ac: false }; B(C.x, C.z, C.w, C.d, C.h, F.plain, '#efe2bd', o); for (const s of [-1, 1]) B(C.x + s * (C.w + C.tower) / 2, C.z + (C.d - C.tower) / 2, C.tower, C.tower, C.towerH, F.plain, '#efe2bd', o); }
+        for (let k = 0; k < 8; k++) { const a = (k / 8) * 6.283; if (Math.sin(a) > -0.1) P('palm', bx + Math.cos(a) * 19, bz + Math.sin(a) * 19, a, 1.1); }
+        for (let k = 0; k < 4; k++) { const a = (k / 4) * 6.283 + 0.78; if (Math.sin(a) > 0) P('bench', bx + Math.cos(a) * 11, bz + Math.sin(a) * 11, -a - Math.PI / 2); P('umbrella', bx + Math.cos(a) * 27, bz + Math.sin(a) * 27, 0, 1, CURB, { c: rng.pick(NEON) }); P('table', bx + Math.cos(a) * 27, bz + Math.sin(a) * 27); }
+        sign('PLAZA MIRANDA', CHURCH.x, 9.4, CHURCH.z + CHURCH.d / 2 + 0.42, 0, 7, 0.8, '#ffb020');
         break;
       }
       case 'PK': {
@@ -339,9 +341,9 @@ export function generateCity(seed = 7741): CityData {
       }
       case 'GS': {
         pad('asphalt');
-        const n = 'QUIKSTOP ' + (c === 0 ? 'WEST' : c === 4 ? 'NORTH' : 'EAST');
+        const n = 'SUKI 24 ' + (c === 0 ? 'WEST' : c === 4 ? 'NORTH' : 'EAST');
         B(bx + 14, bz - 21, 30, 16, 5, F.stucco, '#e8e3d6', { ground: F.shop });
-        sign('QUIKSTOP 24', bx + 14, 4.3, bz - 12.8, 0, 12, 1.5, '#3dffa2');
+        sign('SUKI 24', bx + 14, 4.3, bz - 12.8, 0, 12, 1.5, '#3dffa2');
         poi('store' + c, 'store', n, bx + 14, bz - 11.2, 0);
         for (const [x, z] of [[-20, 0], [4, 0], [-20, 16], [4, 16]]) B(bx + x, bz + z, 0.7, 0.7, 5.2, F.plain, '#d8d8d8', { roof: 'none', ac: false });
         B(bx - 8, bz + 8, 30, 22, 0.9, F.plain, '#e9e9e4', { y: CURB + 5.2, solid: false, roof: 'flat', ac: false });
@@ -365,8 +367,8 @@ export function generateCity(seed = 7741): CityData {
         pad('tile');
         B(bx - 8, bz - 10, 48, 38, 24, F.ribbon, '#e6e9ea', { ground: F.stucco });
         B(bx + 22, bz + 6, 18, 26, 12, F.stucco, '#dfe6e6', {});
-        sign('ST. BRANNOCK HOSPITAL', bx - 8, 8.4, bz + 9.3, 0, 22, 1.9, '#ff5a5a');
-        poi('hospital', 'hospital', 'St. Brannock Hospital', bx - 8, bz + 13, 0);
+        sign('SAN BRANO HOSPITAL', bx - 8, 8.4, bz + 9.3, 0, 22, 1.9, '#ff5a5a');
+        poi('hospital', 'hospital', 'San Brano Hospital', bx - 8, bz + 13, 0);
         for (let k = 0; k < 4; k++) P('tree', bx - 28 + k * 10, bz + 28, k, 0.8);
         slots.push({ x: bx + 6, z: bz + 23, rot: Math.PI / 2, pool: 'work' });
         break;
@@ -374,8 +376,8 @@ export function generateCity(seed = 7741): CityData {
       case 'DL': {
         pad('asphalt');
         B(bx, bz - 18, 50, 24, 8, F.glass, '#c7d6de', { ground: F.shop });
-        sign('APEX & SONS MOTORS', bx, 6.6, bz - 5.8, 0, 20, 2, '#25e0ff');
-        poi('dealer', 'dealer', 'Apex & Sons Motors', bx, bz - 3.6, 0);
+        sign('MAHARLIKA MOTORS', bx, 6.6, bz - 5.8, 0, 20, 2, '#25e0ff');
+        poi('dealer', 'dealer', 'Maharlika Motors', bx, bz - 3.6, 0);
         for (let k = 0; k < 7; k++) slots.push({ x: bx - 24 + k * 8, z: bz + 15, rot: 0.5, pool: 'lux' });
         for (const x of [-26, 0, 26]) { P('lamp', bx + x, bz + 24, 0, 1); lights.push({ x: bx + x, y: 7, z: bz + 24, color: '#ffffff', size: 1.8, reach: 18 }); }
         break;
@@ -448,26 +450,26 @@ export function generateCity(seed = 7741): CityData {
     sign(label, x, 4.6, blockZ(r) + side * (LOT_HALF + PROUD), rot, 12, 1.8, color);
     poi(id, type, name, x, z, rot);
   };
-  shopfront('diner', 'food', "Odette's Kitchen", "ODETTE'S KITCHEN", 1, 3, 1, -8, '#ff3d81');
-  shopfront('gun1', 'gun', 'Ironclad Outfitters', 'IRONCLAD OUTFITTERS', 2, 4, 1, 6, '#ffb020');
-  shopfront('gun2', 'gun', 'Ironclad Outfitters East', 'IRONCLAD OUTFITTERS', 6, 4, -1, -10, '#ffb020');
-  shopfront('clothes1', 'clothes', 'Threadline', 'THREADLINE', 1, 5, -1, 8, '#9b5cff');
-  shopfront('clothes2', 'clothes', 'Threadline Beach', 'THREADLINE', 6, 6, 1, -8, '#9b5cff');
-  shopfront('burger', 'food', 'Stackhouse Burgers', 'STACKHOUSE BURGERS', 5, 5, 1, 4, '#ff5a36');
-  shopfront('club', 'property', 'Club Velvet Static', 'CLUB VELVET STATIC', 0, 3, 1, 6, '#ff3d81');
-  shopfront('noodle', 'property', 'Noodle Republic', 'NOODLE REPUBLIC', 6, 4, 1, 8, '#ff5a36');
-  shopfront('arcade', 'property', 'Pixel Harbor Arcade', 'PIXEL HARBOR ARCADE', 1, 4, 1, -6, '#25e0ff');
-  shopfront('carwash', 'property', 'Suds & Shine Car Wash', 'SUDS & SHINE', 2, 5, -1, 4, '#25e0ff');
-  shopfront('depot', 'property', 'Gridline Cab Depot', 'GRIDLINE CABS', 5, 5, -1, -6, '#ffb020');
+  shopfront('diner', 'food', "Kusina ni Odette", "KUSINA NI ODETTE", 1, 3, 1, -8, '#ff3d81');
+  shopfront('gun1', 'gun', 'Sandata Outfitters', 'SANDATA OUTFITTERS', 2, 4, 1, 6, '#ffb020');
+  shopfront('gun2', 'gun', 'Sandata Outfitters Pasay', 'SANDATA OUTFITTERS', 6, 4, -1, -10, '#ffb020');
+  shopfront('clothes1', 'clothes', 'Habi', 'HABI', 1, 5, -1, 8, '#9b5cff');
+  shopfront('clothes2', 'clothes', 'Habi Baywalk', 'HABI', 6, 6, 1, -8, '#9b5cff');
+  shopfront('burger', 'food', 'Burger Barkada', 'BURGER BARKADA', 5, 5, 1, 4, '#ff5a36');
+  shopfront('club', 'property', 'Club Magdamag', 'CLUB MAGDAMAG', 0, 3, 1, 6, '#ff3d81');
+  shopfront('noodle', 'property', 'Pancit Republic', 'PANCIT REPUBLIC', 6, 4, 1, 8, '#ff5a36');
+  shopfront('arcade', 'property', 'Pixel Tambayan Arcade', 'PIXEL TAMBAYAN ARCADE', 1, 4, 1, -6, '#25e0ff');
+  shopfront('carwash', 'property', 'Bula Car Wash', 'BULA CAR WASH', 2, 5, -1, 4, '#25e0ff');
+  shopfront('depot', 'property', 'Biyahe Cab Depot', 'BIYAHE CABS', 5, 5, -1, -6, '#ffb020');
   // Homes for sale, the gym and the freight yard.
-  shopfront('lodge', 'home', 'Tidewater Lodge', 'TIDEWATER LODGE', 1, 3, -1, -6, '#3dffa2'); shopfront('gym', 'gym', 'Iron Tide Gym', 'IRON TIDE GYM', 2, 4, -1, -4, '#ffb020');
+  shopfront('lodge', 'home', 'Tahimik Lodge', 'TAHIMIK LODGE', 1, 3, -1, -6, '#3dffa2'); shopfront('gym', 'gym', 'Bakal Gym', 'BAKAL GYM', 2, 4, -1, -4, '#ffb020');
   const door = (id: string, type: PoiType, name: string, x: number, z: number, rot: number) => { const f = freeSpot(buildings, x, z, 0.5); poi(id, type, name, f.x, f.z, rot); };
-  door('loft', 'home', 'Foundry Lofts', blockX(3) - 22, blockZ(1) + LOT_HALF + 1.3, 0); sign('FOUNDRY LOFTS', blockX(3) - 22, 5.4, blockZ(1) + LOT_HALF + PROUD, 0, 5.6, 0.8, '#ffb020');
-  door('bungalow', 'home', 'Palmetto Bungalow', blockX(1) - LOT_HALF + 31, blockZ(2) + 25, 0); door('ridge', 'home', 'Marlin Ridge House', blockX(1) - LOT_HALF + 31, blockZ(0) + 25, 0);
-  door('spire', 'home', 'Grand Spire', blockX(4) + 8, blockZ(3) + 27.4, 0); door('freight', 'work', 'Foundry Freight', blockX(4) + 6, blockZ(0) + 1.5, 0);
+  door('loft', 'home', 'Kamuning Lofts', blockX(3) - 22, blockZ(1) + LOT_HALF + 1.3, 0); sign('KAMUNING LOFTS', blockX(3) - 22, 5.4, blockZ(1) + LOT_HALF + PROUD, 0, 5.6, 0.8, '#ffb020');
+  door('bungalow', 'home', 'Sampaguita Bungalow', blockX(1) - LOT_HALF + 31, blockZ(2) + 25, 0); door('ridge', 'home', 'Katipunan Ridge House', blockX(1) - LOT_HALF + 31, blockZ(0) + 25, 0);
+  door('spire', 'home', 'Tala Tower', blockX(4) + 8, blockZ(3) + 27.4, 0); door('freight', 'work', 'Bodega Freight', blockX(4) + 6, blockZ(0) + 1.5, 0);
   // Cash machines sit against building fronts across the map.
   [[3, 3, 1, 14], [1, 3, -1, 12], [4, 5, 1, 0], [7, 2, 1, 18], [3, 6, -1, 0], [2, 0, 1, 0], [6, 6, -1, 10], [0, 4, 1, 10]].forEach(([c, r, s, o], k) =>
-    poi('atm' + k, 'atm', 'First Meridian ATM', blockX(c) + o, blockZ(r) + s * (LOT_HALF + 0.9), s > 0 ? 0 : Math.PI));
+    poi('atm' + k, 'atm', 'Bangko Perlas ATM', blockX(c) + o, blockZ(r) + s * (LOT_HALF + 0.9), s > 0 ? 0 : Math.PI));
 
   // Promenade, beach and pier furniture.
   ground.push({ x: 0, z: 334, w: 880, d: 22, y: CURB, type: 'wood' });
@@ -488,19 +490,19 @@ export function generateCity(seed = 7741): CityData {
     for (let z = -290; z < 300; z += 46) if (Math.abs(z - 45) > 26) P('palm', s * 405 + rng.range(-4, 4), z, rng.next() * 6, rng.range(1, 1.4), 0);
   }
   for (let x = -330; x <= 330; x += 44) if (Math.abs(x) > 14) { P('lamp', x, -380, Math.PI, 1.25, 0); lights.push({ x, y: 8.6, z: -382.8, color: '#ffd9a0', size: 1.8, reach: 21 }); P('tree', x + 12, -346 + rng.range(-8, 8), rng.next() * 6, rng.range(0.9, 1.4), 0); }
-  signs.push({ text: 'DOWNTOWN|LANTERN MILE', x: -418, y: 7.2, z: 78, rot: 0, w: 11, h: 3.2, color: '#1f6b4a', style: 'road' },
-    { text: 'FOUNDRY ROW|EASTGATE', x: 418, y: 7.2, z: 12, rot: Math.PI, w: 11, h: 3.2, color: '#1f6b4a', style: 'road' },
-    { text: 'GRAND AVE|SOUTH', x: -34, y: 7.2, z: -374, rot: -Math.PI / 2, w: 11, h: 3.2, color: '#1f6b4a', style: 'road' },
-    { text: 'HARBOR KEY|CAUSEWAY', x: 101, y: 5, z: 326, rot: Math.PI, w: 7, h: 2.4, color: '#1f6b4a', style: 'road' });
+  signs.push({ text: 'MAKATI|QUIAPO', x: -418, y: 7.2, z: 78, rot: 0, w: 11, h: 3.2, color: '#1f6b4a', style: 'road' },
+    { text: 'TAGUIG|PASAY', x: 418, y: 7.2, z: 12, rot: Math.PI, w: 11, h: 3.2, color: '#1f6b4a', style: 'road' },
+    { text: 'QUIRINO AVE|MANILA BAY', x: -34, y: 7.2, z: -374, rot: -Math.PI / 2, w: 11, h: 3.2, color: '#1f6b4a', style: 'road' },
+    { text: 'CORREGIDOR|CAUSEWAY', x: 101, y: 5, z: 326, rot: Math.PI, w: 7, h: 2.4, color: '#1f6b4a', style: 'road' });
   // Rooftop and roadside billboards for made-up brands.
   const ads: [string, number, number, number, number, string][] = [
-    ['VOLTA COLA|WAKE THE CITY', -180, 24, -52, 0, '#d8262f'], ['APEX & SONS|DRIVE IT LIKE IT IS PAID FOR', 150, 22, 218, Math.PI, '#0b5c8a'],
-    ['RADIO STATIC 98.6|LOUDER THAN YOUR NEIGHBORS', -396, 13, -140, Math.PI / 2, '#5a2a9c'], ['ST. BRANNOCK|WE HAVE SEEN WORSE', 396, 13, 150, -Math.PI / 2, '#14785a'],
-    ['THREADLINE|DRESS FOR THE GETAWAY', -120, 13, -357, 0, '#c2487a'], ['QUIKSTOP 24|OPEN. ALWAYS. SOMEHOW.', 170, 13, -357, 0, '#1c8f58'],
+    ['VOLTA COLA|GISING, MAYNILA!', -180, 24, -52, 0, '#d8262f'], ['MAHARLIKA MOTORS|HULUGAN? KAYA MO YAN', 150, 22, 218, Math.PI, '#0b5c8a'],
+    ['RADIO STATIC 98.6|MAS MALAKAS SA VIDEOKE', -396, 13, -140, Math.PI / 2, '#5a2a9c'], ['SAN BRANO|MAS MALALA PA ANG NAKITA NAMIN', 396, 13, 150, -Math.PI / 2, '#14785a'],
+    ['HABI|PORMA BAGO TAKAS', -120, 13, -357, 0, '#c2487a'], ['SUKI 24|BUKAS. PALAGI. KAHIT BAGYO.', 170, 13, -357, 0, '#1c8f58'],
   ];
   for (const [text, x, y, z, rot, color] of ads) signs.push({ text, x, y, z, rot, w: 16, h: 7, color, style: 'ad' });
 
-  // Harbor Key: villa, lighthouse and boathouse.
+  // Corregidor: villa, lighthouse and boathouse.
   const iy = 0.1;
   B(ISLAND.x, 648, 34, 18, 8.5, F.glass, '#e7e2d6', { y: iy, block: 1000 }); B(ISLAND.x - 22, 640, 12, 14, 5, F.stucco, '#efe9dc', { y: iy, block: 1000 });
   B(ISLAND.x + 58, 640, 7, 7, 22, F.plain, '#f3efe6', { y: iy, roof: 'flat', block: 1000, ac: false }); B(ISLAND.x + 58, 640, 4.5, 4.5, 4, F.glass, '#d33b2f', { y: iy + 22, block: 1000, ac: false });
@@ -517,9 +519,14 @@ export function generateCity(seed = 7741): CityData {
     const f = freeSpot(buildings, x, z, 0.8);
     return { x: f.x, y: groundHeight(f.x, f.z) + 1, z: f.z };
   });
-  clearView(signs, props, lights, pois, slots); for (const s of signs) if (s.style === 'neon' && s.y < 6 && !s.blade) { const b = buildings.find((q) => Math.abs(s.x - q.x) < q.w / 2 && Math.abs(Math.abs(s.z - q.z) - q.d / 2) < 0.7 && s.y > q.y && s.y < q.y + q.h); if (b) b.front = s.z > b.z ? 0 : 1; }
-  return { yards, nodes, edges, types, buildings, props, pois, slots, signs, lights, ground, ramps, tags };
+  const posts = [...railPosts(), ...landmarkPosts()]; clearView(signs, props, lights, pois, slots, posts); for (const s of signs) if (s.style === 'neon' && s.y < 6 && !s.blade) { const b = buildings.find((q) => Math.abs(s.x - q.x) < q.w / 2 && Math.abs(Math.abs(s.z - q.z) - q.d / 2) < 0.7 && s.y > q.y && s.y < q.y + q.h); if (b) b.front = s.z > b.z ? 0 : 1; }
+  for (const l of LINES) for (const q of l.stations) { const p = trackAt(l, q.s), rot = Math.atan2(p.dx, p.dz); for (const k of [-1, 1]) signs.push({ text: q.name, x: p.x - p.dz * k * 7.14, y: l.y + 1.62, z: p.z + p.dx * k * 7.14, rot: rot - (k * Math.PI) / 2, w: 11, h: 1.35, color: l.stripe, style: 'board' }); }
+  const city = { yards, nodes, edges, types, buildings, props, pois, slots, signs, lights, ground, ramps, tags }; props.push(...placePoles(city, posts)); props.push(...placeLife(city, posts)); return { ...city, posts };
 }
+
+/** Quiapo church on Plaza Miranda, the monument and flag in Rizal Park, the arch into Binondo and the wheel by the bay. */
+export const CHURCH = { x: blockX(2), z: -18, w: 17, d: 26, h: 11, tower: 5, towerH: 17 }, MONUMENT = { x: blockX(3), z: blockZ(5) }, FLAG = { x: blockX(3), z: blockZ(5) - 14 }, ARCH = { x: roadX(1), z: 78 }, WHEEL = { x: 385, z: 353, r: 17, y: 20 };
+const landmarkPosts = (): Post[] => [{ ...MONUMENT, w: 6.4, d: 6.4, h: 0.5 }, { ...MONUMENT, w: 4.4, d: 4.4, h: 1.3 }, { ...MONUMENT, w: 2.4, d: 2.4, h: 14 }, { ...FLAG, w: 1.6, d: 1.6, h: 0.9 }, { ...FLAG, w: 0.26, d: 0.26, h: 16 }, ...[-1, 1].map((k) => ({ x: ARCH.x + k * 8.8, z: ARCH.z, w: 0.95, d: 0.95, h: 9 })), ...[-1, 1].flatMap((k) => [-1, 1].map((q) => ({ x: WHEEL.x + k * 7, z: WHEEL.z + q * 3.4, w: 0.8, d: 0.8, h: 5 })))];
 
 /** The basketball court lies just above the grass of the park around it. */
 export const COURT_Y = CURB + 0.05;

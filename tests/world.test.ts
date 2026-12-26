@@ -41,8 +41,8 @@ describe('terrain', () => {
     expect(groundHeight(BRIDGE.x, mid, 0)).toBeLessThan(-2);
   });
   it('names districts', () => {
-    expect(districtAt(45, 0)).toBe('Downtown');
-    expect(districtAt(90, 640)).toBe('Harbor Key');
+    expect(districtAt(45, 0)).toBe('Makati');
+    expect(districtAt(90, 640)).toBe('Corregidor');
   });
 });
 

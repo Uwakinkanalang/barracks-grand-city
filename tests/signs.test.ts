@@ -20,7 +20,7 @@ const covered = (s: SignDef) => { const T = near(s), nx = Math.sin(s.rot), nz = 
 describe('shop signs can be read', () => {
   it('no ledge, frame, awning or balcony covers any part of a sign', () => { expect(shops.length).toBeGreaterThan(60); const bad = shops.map((s) => [s, covered(s)] as const).filter(([, k]) => k > 0).map(([s, k]) => `${s.text} ${Math.round(k * 100)}%`); expect(bad).toEqual([]); }, 60000);
   it('no lamp post, palm or tree stands in front of a shop sign', () => {
-    const wide = { lamp: 0.2, palm: 0.4, tree: 2 } as Record<string, number>, bad: string[] = [];
+    const wide = { lamp: 0.2, palm: 0.4, tree: 2, pole: 0.15, laundry: 2.4 } as Record<string, number>, bad: string[] = [];
     for (const s of shops) if (s.y < 6 && !s.blade) for (const p of city.props) { const r = wide[p.type]; if (!r) continue; const dx = p.x - s.x, dz = p.z - s.z, out = dx * Math.sin(s.rot) + dz * Math.cos(s.rot), along = Math.abs(dx * Math.cos(s.rot) - dz * Math.sin(s.rot)); if (out > 0 && out < 9 && along < s.w / 2 + r * p.s) bad.push(`${p.type} before ${s.text}`); } expect(bad).toEqual([]);
   });
   it('no two shop signs touch each other, and each stays on its own building', () => { const wall = shops.filter((s) => s.y < 6 && !s.blade), bad: string[] = []; for (const [i, s] of wall.entries()) { for (const q of wall.slice(i + 1)) if (Math.abs(s.z - q.z) < 0.6 && Math.abs(s.x - q.x) < (s.w + q.w) / 2 && Math.abs(s.y - q.y) < (s.h + q.h) / 2) bad.push(s.text + ' / ' + q.text); } expect(bad).toEqual([]); });

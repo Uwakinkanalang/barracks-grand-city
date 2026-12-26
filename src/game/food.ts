@@ -24,7 +24,7 @@ export function cook(home: string, dish: string, form: number): { plates: number
 const PLAIN: Record<string, string> = { eggs: 'egg', bread: 'bread', ricebag: 'rice', chicken: 'chicken', beef: 'beef', fish: 'milkfish', noodlepack: 'noodles', greens: 'vegetables' };
 /** What goes into a dish, or what is still missing for it, the way people say it. */
 export function needs(dish: string, missing: string[] = []): string {
-  const uses = DISHES[dish].uses, word = (k: string) => (k === 'eggs' ? (uses[k] > 1 ? `${uses[k]} eggs` : 'an egg') : PLAIN[k]), list = (a: string[]) => (a.length > 1 ? `${a.slice(0, -1).join(', ')} and ${a.at(-1)}` : a[0]); return missing.length ? `You need ${list(missing.map(word))}. QuikStop sells ${missing.length > 2 ? 'them all' : missing.length > 1 ? 'both' : missing[0] === 'eggs' ? 'them' : 'it'}` : `Uses ${list(Object.keys(uses).map(word))}`;
+  const uses = DISHES[dish].uses, word = (k: string) => (k === 'eggs' ? (uses[k] > 1 ? `${uses[k]} eggs` : 'an egg') : PLAIN[k]), list = (a: string[]) => (a.length > 1 ? `${a.slice(0, -1).join(', ')} and ${a.at(-1)}` : a[0]); return missing.length ? `You need ${list(missing.map(word))}. Suki 24 sells ${missing.length > 2 ? 'them all' : missing.length > 1 ? 'both' : missing[0] === 'eggs' ? 'them' : 'it'}` : `Uses ${list(Object.keys(uses).map(word))}`;
 }
 export interface Bite { hp: number; pep: number; drink: boolean; meal: boolean }
 /** Eat or drink one portion out of the fridge of a home, or out of the bag. */

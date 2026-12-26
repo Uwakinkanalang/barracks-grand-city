@@ -16,7 +16,7 @@ export function larder(g: Game, home: string, done: () => void) {
   };
   /** Called every frame, and only touches the page when something is different. */
   const draw = () => {
-    const f = fridgeOf(home), b = bagOf(), d = g.player.rig.dish, key = JSON.stringify([f, b, d]); if (key === was) return; was = key; const on = (document.activeElement as HTMLElement | null)?.dataset?.id, top = rows.scrollTop; q('header p').textContent = d ? `You are holding ${DISHES[d].name.toLowerCase()}.` : 'Food you buy at QuikStop goes in your bag first.';
-    rows.replaceChildren(...list('In the fridge', f, true, 'Empty.'), ...list('In your bag', b, false, 'Nothing to put in. QuikStop sells groceries.')); rows.scrollTop = top; all.disabled = !d && !Object.keys(b).some((k) => fits(f, k, b[k]) > 0); if (on && el.isConnected) (rows.querySelector<HTMLElement>(`[data-id="${CSS.escape(on)}"]`) || q('[data-done]')).focus({ preventScroll: true });
+    const f = fridgeOf(home), b = bagOf(), d = g.player.rig.dish, key = JSON.stringify([f, b, d]); if (key === was) return; was = key; const on = (document.activeElement as HTMLElement | null)?.dataset?.id, top = rows.scrollTop; q('header p').textContent = d ? `You are holding ${DISHES[d].name.toLowerCase()}.` : 'Food you buy at Suki 24 goes in your bag first.';
+    rows.replaceChildren(...list('In the fridge', f, true, 'Empty.'), ...list('In your bag', b, false, 'Nothing to put in. Suki 24 sells groceries.')); rows.scrollTop = top; all.disabled = !d && !Object.keys(b).some((k) => fits(f, k, b[k]) > 0); if (on && el.isConnected) (rows.querySelector<HTMLElement>(`[data-id="${CSS.escape(on)}"]`) || q('[data-done]')).focus({ preventScroll: true });
   }; all.onclick = () => { const n = K.stowAll(home); msg.textContent = n ? '' : 'The fridge is full'; draw(); }; draw(); return { el, draw };
 }

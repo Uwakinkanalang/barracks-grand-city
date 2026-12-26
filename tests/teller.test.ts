@@ -28,8 +28,8 @@ describe('saving with an account', () => {
   it('goes to the city and never touches the save in this browser', () => { profile.setState({ cash: 777 }); saveGame(); const mine = box.get('barracks-grand-city/save'), got: number[] = []; account.on = true; account.keep = (p) => got.push(p.day); profile.setState({ day: 9 }); expect(saveGame()).toBe(true); account.keep = null; saveGame(); account.on = false; expect(got).toEqual([9]); expect(mine).toContain('777'); expect(box.get('barracks-grand-city/save')).toBe(mine); });
 });
 describe('amounts', () => {
-  it('show a debt the usual way round', () => { expect(money(1234.9)).toBe('$1,234'); expect(money(-700)).toBe('-$700'); });
-  it('are written in Bcash for members, and in game money for everyone else', () => { expect([cashName(), money(1500)]).toEqual(['Cash', '$1,500']); open(); expect([cashName(), money(1500), money(-20)]).toEqual(['Bcash', '₱1,500', '-₱20']); teller.settle(M({ real: false, space: null })); expect([cashName(), money(1500)]).toEqual(['Cash', '$1,500']); open(); teller.close(); expect(money(5)).toBe('$5'); });
+  it('show a debt the usual way round', () => { expect(money(1234.9)).toBe('₱1,234'); expect(money(-700)).toBe('-₱700'); });
+  it('are in pesos for everyone, and called Bcash for members', () => { expect([cashName(), money(1500)]).toEqual(['Cash', '₱1,500']); open(); expect([cashName(), money(1500), money(-20)]).toEqual(['Bcash', '₱1,500', '-₱20']); teller.settle(M({ real: false, space: null })); expect([cashName(), money(1500)]).toEqual(['Cash', '₱1,500']); open(); teller.close(); expect(money(5)).toBe('₱5'); });
 });
 describe('what the bank tells you', () => {
   it('names a debt, an outage and game money, and otherwise says nothing', () => { account.bcash = true; open(); expect(bankNote()).toBe(''); open({ away: true }); expect(bankNote()).toMatch(/not answering/); open({ owed: 700 }); expect(bankNote()).toMatch(/owe ₱700/); open({ held: 90 }); expect(bankNote()).toMatch(/₱90.*waiting/); open({ real: false, space: null }); expect(bankNote()).toMatch(/game money/); account.bcash = false; });

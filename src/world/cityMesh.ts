@@ -31,11 +31,11 @@ export function buildingChunks(city: CityData, mat: THREE.Material): THREE.Mesh[
       if (b.roof === 'parapet') for (const [ox, oz, w, d] of [[0, b.d / 2 - 0.1, b.w + 0.4, 0.4], [0, -b.d / 2 + 0.1, b.w + 0.4, 0.4], [b.w / 2 - 0.1, 0, 0.4, b.d], [-b.w / 2 + 0.1, 0, 0.4, b.d]]) m.box(b.x + ox, top - 0.25, b.z + oz, w, 1.05, d, b.tint, { layer: F.plain });
       if (b.ac && b.w > 12) for (let k = 0; k < Math.min(5, b.w / 7); k++) { const s = rng.range(1.4, 3.4); m.box(b.x + rng.range(-0.36, 0.36) * b.w, top, b.z + rng.range(-0.36, 0.36) * b.d, s, rng.range(1, 2.3), s * rng.range(0.7, 1.4), '#b9bdbf', { layer: F.metal, tex: (w, h) => [w / 6, h / 6 + 0.01] }); }
     } else {
-      const rh = Math.min(b.w, b.d) * 0.27, ov = 0.5, alongX = b.w >= b.d, L = (alongX ? b.w : b.d) / 2 + ov, H = (alongX ? b.d : b.w) / 2 + ov, col = b.layer === F.metal ? '#8f979b' : ['#6b4a3c', '#4f5358', '#7a5a45', '#5a4a48'][Math.floor(b.seed * 4)];
+      const rh = Math.min(b.w, b.d) * 0.27, ov = 0.5, alongX = b.w >= b.d, L = (alongX ? b.w : b.d) / 2 + ov, H = (alongX ? b.d : b.w) / 2 + ov, col = b.layer === F.metal ? '#a3aaad' : ['#b0402f', '#3f7a56', '#3d6f9c', '#b98a5a', '#a8adaf'][Math.floor(b.seed * 5)];
       const P = (u: number, y: number, v: number) => (alongX ? [b.x + u, y, b.z + v] : [b.x + v, y, b.z - u]), nl = Math.hypot(H, rh), dir = (s: number) => (alongX ? [0, H / nl, (s * rh) / nl] : [(s * rh) / nl, H / nl, 0]);
       const yb = top - 0.15;
-      m.quad(P(-L, yb, H), P(L, yb, H), P(L, top + rh, 0), P(-L, top + rh, 0), dir(1), [0, 0, L / 2, 0, L / 2, H / 2, 0, H / 2], col, b.layer === F.metal ? F.metal : F.roof);
-      m.quad(P(L, yb, -H), P(-L, yb, -H), P(-L, top + rh, 0), P(L, top + rh, 0), dir(-1), [0, 0, L / 2, 0, L / 2, H / 2, 0, H / 2], col, b.layer === F.metal ? F.metal : F.roof);
+      m.quad(P(-L, yb, H), P(L, yb, H), P(L, top + rh, 0), P(-L, top + rh, 0), dir(1), [0, 0, L / 2, 0, L / 2, H / 3, 0, H / 3], col, F.yero);
+      m.quad(P(L, yb, -H), P(-L, yb, -H), P(-L, top + rh, 0), P(L, top + rh, 0), dir(-1), [0, 0, L / 2, 0, L / 2, H / 3, 0, H / 3], col, F.yero);
       for (const s of [-1, 1]) { const l = s * (L - ov + 0.015); m.quad(P(l, top - 0.1, s * H * 0.94), P(l, top - 0.1, -s * H * 0.94), P(l, top + rh * 0.95, 0), P(l, top + rh * 0.95, 0), alongX ? [s, 0, 0] : [0, 0, -s], [0, 0, 1, 0, 1, 1, 0, 1], b.tint, F.plain); }
     }
     dress(m, b, rng, gh, floors);
@@ -190,12 +190,18 @@ function ramp(m: MeshBuilder, r: { x: number; z: number; rot: number; w: number;
   tris.push(toTri(m, i0, v0));
 }
 
+const HILLS = { n: 210, rings: 20 };
+/** The slope beyond EDSA: corner `i` of ring `j`, both of which may lie in between. */
+export function hillside(noise: THREE.Texture) {
+  const d = (noise as THREE.DataTexture).image.data as Uint8Array, nz = (x: number, z: number) => d[(((Math.floor(z) % 256) + 256) % 256) * 1024 + (((Math.floor(x) % 256) + 256) % 256) * 4] / 255, { n, rings } = HILLS;
+  const corner = (i: number, j: number) => { const a = Math.PI * 0.94 + (i / n) * Math.PI * 1.12, dist = j * j * 1.78, dx = Math.cos(a), dz = Math.sin(a), k = Math.min(442 / Math.abs(dx || 1e-6), (dz < 0 ? 400 : 430) / Math.abs(dz || 1e-6)), x = dx * (k + dist), z = dz * (k + dist); return { x, z, dz, y: j === 0 ? -0.5 : Math.pow(j / rings, 1.1) * (45 + 130 * nz(x * 0.16 + 40, z * 0.16) + 52 * nz(x * 0.5, z * 0.5) + 24 * nz(x * 1.7, z * 1.7)) * (dz > 0.05 ? Math.max(0.06, 1 - dz * 5) : 1) }; };
+  return { nz, corner, at: (i: number, j: number) => { const I = Math.floor(i), J = Math.floor(j), u = i - I, v = j - J, [a, b, c, e] = [corner(I, J), corner(I + 1, J), corner(I, J + 1), corner(I + 1, J + 1)], mix = (k: 'x' | 'y' | 'z') => (a[k] * (1 - u) + b[k] * u) * (1 - v) + (c[k] * (1 - u) + e[k] * u) * v; return { x: mix('x'), y: mix('y'), z: mix('z'), dz: a.dz }; } };
+}
 function hills(noise: THREE.Texture): THREE.Mesh {
-  const d = (noise as THREE.DataTexture).image.data as Uint8Array, nz = (x: number, z: number) => d[(((Math.floor(z) % 256) + 256) % 256) * 1024 + (((Math.floor(x) % 256) + 256) % 256) * 4] / 255;
-  const pos: number[] = [], col: number[] = [], idx: number[] = [], n = 210, rings = 20, c = new THREE.Color();
+  const { nz, corner } = hillside(noise), { n, rings } = HILLS;
+  const pos: number[] = [], col: number[] = [], idx: number[] = [], c = new THREE.Color();
   for (let j = 0; j < rings; j++) for (let i = 0; i <= n; i++) {
-    const a = Math.PI * 0.94 + (i / n) * Math.PI * 1.12, dist = j * j * 1.78, dx = Math.cos(a), dz = Math.sin(a), k = Math.min(442 / Math.abs(dx || 1e-6), (dz < 0 ? 400 : 430) / Math.abs(dz || 1e-6)), x = dx * (k + dist), z = dz * (k + dist);
-    const h = j === 0 ? -0.5 : Math.pow(j / rings, 1.1) * (45 + 130 * nz(x * 0.16 + 40, z * 0.16) + 52 * nz(x * 0.5, z * 0.5) + 24 * nz(x * 1.7, z * 1.7)) * (dz > 0.05 ? Math.max(0.06, 1 - dz * 5) : 1);
+    const { x, y: h, z } = corner(i, j);
     pos.push(x, h, z); c.set('#4c6236').lerp(new THREE.Color('#8f7c56'), Math.min(1, Math.max(0, h / 150 + nz(x * 0.9, z * 0.9) * 1.1 - 0.45))); c.multiplyScalar(0.62 + 0.55 * nz(x * 2.3 + 9, z * 2.3)); col.push(c.r, c.g, c.b);
   }
   for (let j = 0; j < rings - 1; j++) for (let i = 0; i < n; i++) { const a = j * (n + 1) + i; idx.push(a, a + 1, a + n + 1, a + 1, a + n + 2, a + n + 1); }

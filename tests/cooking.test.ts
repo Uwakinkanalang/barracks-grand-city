@@ -48,7 +48,7 @@ describe('food at home', () => {
 
 describe('recipes in words', () => {
   it('names what goes in the way people say it', () => { expect(needs('adobo')).toBe('Uses chicken and rice'); expect(needs('bangus')).toBe('Uses milkfish, rice and vegetables'); for (const k of Object.keys(DISHES)) { expect(needs(k)).toMatch(/^Uses /); expect(needs(k)).not.toMatch(/undefined|1 /); } });
-  it('says what to buy, and where', () => { expect(needs('adobo', ['chicken'])).toBe('You need chicken. QuikStop sells it'); expect(needs('adobo', ['chicken', 'ricebag'])).toBe('You need chicken and rice. QuikStop sells both'); });
+  it('says what to buy, and where', () => { expect(needs('adobo', ['chicken'])).toBe('You need chicken. Suki 24 sells it'); expect(needs('adobo', ['chicken', 'ricebag'])).toBe('You need chicken and rice. Suki 24 sells both'); });
 });
 
 describe('what other players see', () => {

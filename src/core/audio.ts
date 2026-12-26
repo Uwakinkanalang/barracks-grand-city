@@ -11,8 +11,8 @@ export const STATIONS: Station[] = [
 ];
 /** Ringtones: which note, when, and for how long. Made for the game like all its music. */
 export const RINGTONES: { name: string; wave: OscillatorType; notes: [number, number, number][] }[] = [
-  { name: 'Morning Muster', wave: 'triangle', notes: [[67, 0, 0.16], [72, 0.14, 0.16], [76, 0.28, 0.16], [79, 0.42, 0.36], [76, 0.78, 0.16], [79, 0.92, 0.5]] }, { name: 'Tidewater', wave: 'sine', notes: [[74, 0, 0.5], [81, 0.18, 0.5], [78, 0.36, 0.5], [86, 0.54, 0.8], [81, 1, 0.7]] },
-  { name: 'Gridline', wave: 'square', notes: [[64, 0, 0.08], [64, 0.12, 0.08], [71, 0.24, 0.08], [64, 0.48, 0.08], [64, 0.6, 0.08], [74, 0.72, 0.16]] }, { name: 'Pixel Harbor', wave: 'square', notes: [[60, 0, 0.06], [64, 0.06, 0.06], [67, 0.12, 0.06], [72, 0.18, 0.06], [76, 0.24, 0.06], [79, 0.3, 0.2], [72, 0.56, 0.06], [76, 0.62, 0.06], [79, 0.68, 0.06], [84, 0.74, 0.24]] },
+  { name: 'Morning Muster', wave: 'triangle', notes: [[67, 0, 0.16], [72, 0.14, 0.16], [76, 0.28, 0.16], [79, 0.42, 0.36], [76, 0.78, 0.16], [79, 0.92, 0.5]] }, { name: 'Takipsilim', wave: 'sine', notes: [[74, 0, 0.5], [81, 0.18, 0.5], [78, 0.36, 0.5], [86, 0.54, 0.8], [81, 1, 0.7]] },
+  { name: 'Biyahe', wave: 'square', notes: [[64, 0, 0.08], [64, 0.12, 0.08], [71, 0.24, 0.08], [64, 0.48, 0.08], [64, 0.6, 0.08], [74, 0.72, 0.16]] }, { name: 'Pixel Tambayan', wave: 'square', notes: [[60, 0, 0.06], [64, 0.06, 0.06], [67, 0.12, 0.06], [72, 0.18, 0.06], [76, 0.24, 0.06], [79, 0.3, 0.2], [72, 0.56, 0.06], [76, 0.62, 0.06], [79, 0.68, 0.06], [84, 0.74, 0.24]] },
   { name: 'Old Brass Bell', wave: 'sine', notes: [[88, 0, 0.9], [100, 0, 0.5], [88, 0.5, 0.9], [100, 0.5, 0.5]] }, { name: 'Buzz', wave: 'sawtooth', notes: [[33, 0, 0.32], [33, 0.45, 0.32]] },
 ];
 const hz = (n: number) => 440 * 2 ** ((n - 69) / 12);
