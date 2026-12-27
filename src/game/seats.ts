@@ -1,3 +1,4 @@
+import { wrapAngle } from '../core/math';
 import type { Prop } from '../world/citymap';
 import type { Room } from '../world/interiors';
 import { G_CAR, G_FENCE, G_STATIC, type Physics } from './physics';
@@ -28,7 +29,11 @@ export class Seats {
     let best: Seat | null = null, bd = r; const look = (l: Seat[]) => { for (const s of l) { const d = Math.hypot(s.x - x, s.z - z); if (d < bd && Math.abs(s.base - y) < 0.8 && this.free(s)) { bd = d; best = s; } } };
     if (room !== undefined) look(room?.seats || []); else for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) look(this.grid.get(key(x + i * CELL, z + j * CELL)) || []); return best ? { seat: best, d: bd } : null;
   }
-  private open(x: number, z: number, y: number) { if (this.o.blocked(x, z)) return false; for (const h of [0.5, 1]) for (let k = 0; k < 8; k++) { const a = (k * Math.PI) / 4; if (this.phys.cast(x, y + h, z, Math.sin(a), 0, Math.cos(a), 0.32, G_STATIC | G_CAR | G_FENCE) >= 0) return false; } return true; }
+  private open(x: number, z: number, y: number, r = 0.32) { if (this.o.blocked(x, z)) return false; for (const h of [0.5, 1]) for (let k = 0; k < 8; k++) { const a = (k * Math.PI) / 4; if (this.phys.cast(x, y + h, z, Math.sin(a), 0, Math.cos(a), r, G_STATIC | G_CAR | G_FENCE) >= 0) return false; } return true; }
+  /** Where to stand to bend over to someone who sits: `d` metres from their hips or a little more, clear of their legs, with room to walk up to it, and as close as possible to where the other one is now. */
+  beside(s: { x: number; z: number; h: number }, y: number, d: number, from: { x: number; z: number }): { x: number; z: number; h: number } | null {
+    const side = wrapAngle(Math.atan2(from.x - s.x, from.z - s.z) - s.h); let best: { x: number; z: number; h: number } | null = null, bd = 9; for (const more of [0, 0.1, 0.2, 0.3]) for (const a of [0, 0.4, 0.65, 0.9, 1.15, 1.4, 1.65]) for (const k of a ? [1, -1] : [1]) { const l = d + more, u = Math.sin(a * k) * l, v = Math.cos(a * k) * l, legs = Math.max(0, Math.abs(u) - 0.2, v - 0.56); if (legs < 0.17) continue; const x = s.x + Math.sin(s.h + a * k) * l, z = s.z + Math.cos(s.h + a * k) * l, off = Math.abs(wrapAngle(a * k - side)) * 0.5 + more * 2; if (off < bd && this.open(x, z, y, 0.13) && [0.1, 0.2, 0.3].some((o) => this.open(x + Math.sin(s.h + a * k) * o, z + Math.cos(s.h + a * k) * o, y, 0.28))) { bd = off; best = { x, z, h: wrapAngle(s.h + a * k + Math.PI) }; } } return best;
+  }
   /** The nearest spot with room to stand, for someone left in the middle of the furniture. Nothing if they are fine where they are. */
   aside(x: number, z: number, y: number): { x: number; z: number } | null { if (this.open(x, z, y)) return null; for (let d = 0.15; d < 2.4; d += 0.15) for (let k = 0; k < 16; k++) { const a = (k * Math.PI) / 8, q = { x: x + Math.sin(a) * d, z: z + Math.cos(a) * d }; if (this.open(q.x, q.z, y)) return q; } return null; }
   /** Somewhere to stand when getting up: in front if there is space, otherwise to the side. */

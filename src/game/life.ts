@@ -51,7 +51,7 @@ export class Life {
   }
   sit(s: Seat) {
     const g = this.g, p = g.player, up = () => { const q = g.seats.exit(s) || { x: s.x + Math.sin(s.h) * 0.75, z: s.z + Math.cos(s.h) * 0.75 }; p.getUp(q.x, q.z); };
-    g.tasks.start({ label: 'Get up', view: g.tv.faces(s) ? 0.28 : 2.6, pin: { x: s.x, z: s.z, h: s.h, y: s.base + s.top + CUSHION - 0.02 - (s.x > 1500 ? 0 : groundHeight(s.x, s.z)), stance: s.lie ? 'recline' : 'lounge' }, done: up, quit: up, also: () => g.kitchen.bite() || (g.tv.offer ? { text: g.tv.offer, act: () => g.tv.watch() } : null) });
+    g.tasks.start({ label: 'Get up', view: g.tv.faces(s) ? 0.28 : 2.6, pin: { x: s.x, z: s.z, h: s.h, y: s.base + s.top + CUSHION - 0.02 - (s.x > 1500 ? 0 : groundHeight(s.x, s.z)), stance: s.lie ? 'recline' : 'lounge' }, done: up, quit: up, also: () => [g.kitchen.bite() || (g.tv.offer ? { text: g.tv.offer, act: () => g.tv.watch() } : null), g.company.cosy].flat().filter((q) => !!q).slice(0, 2) });
   }
 
   // ------------------------------------------------------------ indoors

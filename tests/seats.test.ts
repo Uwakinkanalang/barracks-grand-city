@@ -6,7 +6,9 @@ import { generateCity, surfaceOf } from '../src/world/citymap';
 import { buildRooms, type RoomKind } from '../src/world/interiors';
 import { G_STATIC, Physics, RAPIER } from '../src/game/physics';
 import { Seats, streetSeats, type Seat } from '../src/game/seats';
+import { standoff } from '../src/render/kiss';
 import { setup, soles } from './people';
+import { walkable } from './rooms';
 
 const city = generateCity(), street = streetSeats(city.props), KINDS: RoomKind[] = ['food', 'hq', 'studio', 'loft', 'house', 'pent', 'kitchen', 'club']; let phys: Physics, rooms: ReturnType<typeof buildRooms>['rooms'];
 beforeAll(async () => {
@@ -24,6 +26,9 @@ describe('seats', () => {
   it('there is room to stand up again, clear of walls and tables', () => {
     const S = make(); for (const k of KINDS) for (const s of rooms[k].seats!) { const q = S.exit(s); expect(q, `${k} ${s.x.toFixed(1)} ${s.z.toFixed(1)}`).not.toBeNull(); for (let a = 0; a < 8; a++) expect(phys.cast(q!.x, 0.5, q!.z, Math.sin(a * 0.785), 0, Math.cos(a * 0.785), 0.28, G_STATIC)).toBeLessThan(0); expect(Math.hypot(q!.x - s.x, q!.z - s.z)).toBeLessThan(1.7); }
     let stuck = 0; for (const s of street) if (!S.exit(s)) stuck++; expect(stuck).toBeLessThan(street.length * 0.02);
+  });
+  it('someone can walk up to whoever sits there and bend over to them, close enough to lean in', () => {
+    const S = make(), l = standoff({ s: 1 }, { s: 1, sits: 0.56 }), d = l[0] + l[1], none: string[] = [], full: string[] = []; for (const k of KINDS) { const floor = walkable(phys, rooms[k]); for (const s of rooms[k].seats!) { const q = S.beside(s, s.base, d, { x: s.x + Math.sin(s.h) * 2, z: s.z + Math.cos(s.h) * 2 }), off = q ? Math.min(...floor.map((p) => Math.hypot(p.x - q.x, p.z - q.z))) : 9; if (off > 0.34) (q ? none : full).push(`${k} ${(s.x - rooms[k].x).toFixed(1)} ${s.z.toFixed(1)} ${s.top} ${off.toFixed(2)}`); } } expect(none).toEqual([]); /* nobody is sent to a spot they cannot reach */ expect(full.filter((q) => +q.split(' ')[3] < 0.7)).toEqual([]); /* only high stools at a crowded counter are left out */
   });
   it('the nearest free one is offered, and only from close by', () => { const s = street[10], S = make(); expect(S.near(s.x + Math.sin(s.h) * 0.7, s.z + Math.cos(s.h) * 0.7, s.base)?.seat).toEqual(s); expect(S.near(s.x + 40, s.z + 40, s.base)?.d ?? 99).toBeGreaterThan(1); expect(S.near(s.x, s.z, s.base + 3)).toBeNull(); });
   it('nobody sits on someone else, or on a bench that has been knocked over', () => { const s = street[10], at = [s.x + Math.sin(s.h) * 0.7, s.z + Math.cos(s.h) * 0.7] as const; expect(make([{ x: s.x + 0.1, z: s.z }]).near(...at, s.base)?.seat).not.toEqual(s); expect(make([], true).near(...at, s.base)).toBeNull(); });
