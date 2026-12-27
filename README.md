@@ -2,7 +2,7 @@
 
 An original open-world action sandbox that runs in the browser. Explore Grand City, drive, take jobs, dodge the police and turn an abandoned barracks into a business empire.
 
-The city, characters, vehicles, missions, artwork, sound and music were all made for this game. Everything is generated in code, so there are no downloaded models, textures or audio files.
+The city, characters, vehicles, missions, artwork, sound and music were all made for this game. Almost everything is generated in code, without downloaded models, textures or audio files. The one exception is the shape of the faces to choose from: they come from [Google GNM](https://github.com/google/GNM) (Apache License 2.0), fitted to the game's own head.
 
 ## Run it
 
@@ -110,6 +110,8 @@ Moves are plain data in `src/render/moves.ts`: body poses over time, when each b
 - **Cars.** Each kind has its own springs, shock absorbers and anti-roll bar in `src/game/vehicle.ts`. Paint has a clear coat. The front doors, steering wheel and dial needles are separate parts, cut out by `tools/cars.mjs`.
 - **Getting in and out.** `src/render/boarding.ts` says where the hips, hands and feet are at every moment, and `src/render/limbs.ts` works out the joints from that, so hands stay on the handle and feet stay on the ground in every car. Players use the nearest free door, slide across from the passenger side, and pull drivers out. Other players see all of it.
 - **Map symbols.** `src/ui/marks.ts` holds one drawing for each kind of place, mission and person. The minimap, the big map, its legend and the phone all use the same ones.
+- **Making a character.** The screen is `src/ui/creator.ts`, its lists and slider names are in `src/ui/parts.ts`, and the camera and small face pictures are in `src/game/mirror.ts`. There are 9 ready-made faces for each body type, 27 face sliders and 6 body sliders. A look is saved as a few whole numbers, and `server/clean.mjs` checks them before other players get to see them.
+- **Faces.** `src/assets/faces.bin` holds how far each spot on the head moves for every face and slider. `src/render/faces.ts` adds them up, and the graphics card moves the head. To make the file again: `python tools/faces.py <folder>` with GNM's own Python (see `studio/README.md`), then `node tools/faces.mjs <folder>`.
 - **Outfits.** `OUTFITS` in `src/render/characters.ts` lists them all; `with` names the hat, glasses or gear that comes with one. New players start in a random free outfit, never in a costume. The models are sculpted by `tools/people.mjs`.
 - **Costumes.** Their models are in `src/assets/wardrobe.bin`, which the game fetches after it has started, so they add nothing to the wait. Until it arrives, people in costume wear ordinary clothes. Blender drapes the cloak, coat and kimono as real cloth. To redo them: `node tools/people.mjs --patterns DIR`, then `blender -b --factory-startup --python tools/robes.py -- DIR cloak` (also `coat` and `haori`), then `ROBES=DIR node tools/people.mjs cloak coat haori`. Without `ROBES` they get simpler folds.
 - **First person.** Press V until it says First person, or pick it under Settings, View. The game remembers it. The view steps back for a moment when you are knocked over.

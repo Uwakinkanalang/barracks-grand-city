@@ -28,7 +28,7 @@ export class Player implements CharView {
   constructor(private g: Game) {
     this.walk = new Walker(g.phys); this.look = lookFrom(profile.getState().look); this.refreshLook();
   }
-  refreshLook() { const l = profile.getState().look, t = this.g.fitting?.trying; this.look = lookFrom(t ? { ...l, ...t } : l); const f = profile.getState().fit.power; this.look.bulk = Math.max(this.look.bulk, f * 0.007); }
+  refreshLook() { const l = profile.getState().look, t = this.g.fitting?.trying ?? this.g.mirror?.bare; this.look = lookFrom(t ? { ...l, ...t } : l); const f = profile.getState().fit.power; this.look.bulk = Math.max(this.look.bulk, f * 0.007); }
   get weapon(): WeaponId { return profile.getState().weapon; }
   /** Owns something to fight with besides their fists. */
   get armed() { return Object.keys(profile.getState().weapons).some((w) => w !== 'fists'); }

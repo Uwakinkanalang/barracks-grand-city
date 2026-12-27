@@ -12,6 +12,12 @@ export interface Appearance {
   hairColor: string;
   outfit: string;
   accessory: number; // bitmask: 1 cap, 2 shades, 4 backpack
+  /** A ready-made face, then every slider of src/render/faces.ts. Left out: the usual face. */
+  face?: number[];
+  /** Height, weight, muscle, shoulders, waist and hips. */
+  body?: number[];
+  /** Color of the eyes. */
+  eyes?: string;
 }
 export interface GarageCar { model: string; color: string; engine: number; brakes: number; armor: number }
 export interface WeaponState { mag: number; ammo: number }

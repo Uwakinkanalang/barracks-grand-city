@@ -24,7 +24,7 @@ import { least, stock } from './pantry.mjs';
 import { cleanShow, moment } from './tv.mjs';
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.woff': 'font/woff', '.wasm': 'application/wasm', '.webmanifest': 'application/manifest+json', '.bin': 'application/octet-stream', '.png': 'image/png' };
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.woff': 'font/woff', '.wasm': 'application/wasm', '.webmanifest': 'application/manifest+json', '.bin': 'application/octet-stream', '.png': 'image/png', '.txt': 'text/plain; charset=utf-8' };
 const SQUEEZE = new Set(['.html', '.js', '.css', '.json', '.svg', '.webmanifest', '.bin']);
 const MAX_PLAYERS = 32, PER_ADDRESS = 40, MAX_SOCKETS = 160, SIGHT = 350, TICK = 66, ASK_MS = 45000;
 /** The part of the world every player shares. Kept in one file, swapped in whole so a crash cannot leave it half written. */

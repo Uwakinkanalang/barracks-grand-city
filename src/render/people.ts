@@ -1,5 +1,7 @@
 import { unsqueeze } from './squeeze';
 import * as THREE from 'three';
+import { FaceLayers } from './faces';
+import { AXIS, FINE, H, W, Y0, Y1 } from './facemap';
 import { patch } from './shared';
 
 /** Everything a person can be made of. Order matters: it is how looks refer to pieces. */
@@ -39,8 +41,8 @@ const NOISE = /* glsl */`
 float ph(vec3 p){ p=fract(p*.3183099+.1); p*=17.0; return fract(p.x*p.y*p.z*(p.x+p.y+p.z)); }
 float pn(vec3 x){ vec3 i=floor(x),f=fract(x); f=f*f*(3.-2.*f); return mix(mix(mix(ph(i),ph(i+vec3(1,0,0)),f.x),mix(ph(i+vec3(0,1,0)),ph(i+vec3(1,1,0)),f.x),f.y),mix(mix(ph(i+vec3(0,0,1)),ph(i+vec3(1,0,1)),f.x),mix(ph(i+vec3(0,1,1)),ph(i+vec3(1,1,1)),f.x),f.y),f.z); }
 vec3 bumpBy(vec3 n,float h,float k){ vec3 px=dFdx(-vViewPosition),py=dFdy(-vViewPosition); vec3 r1=cross(py,n),r2=cross(n,px); float d=dot(px,r1); vec3 g=sign(d)*(dFdx(h)*r1+dFdy(h)*r2); return normalize(abs(d)*n-g*k); }`;
-const VPARS = /* glsl */`
-attribute vec4 aP,aM,aS; attribute float aRow; uniform sampler2D uBones; varying vec3 vPal,vRest; flat varying float vReg; varying float vAo,vHem; flat varying vec4 vInfo; mat4 pbM; float pbRow;
+const MAP = { AXIS, W, H, Y0, Y1, FINE: 1 + FINE }, VPARS = /* glsl */`
+attribute vec4 aP,aM,aS; attribute float aRow; uniform sampler2D uBones; uniform sampler2DArray uFaces; varying vec3 vPal,vRest; flat varying float vReg; varying float vAo,vHem; flat varying vec4 vInfo; mat4 pbM; float pbRow;
 mat4 pbB(float b){ int c=int(b)*3,r=int(pbRow); return transpose(mat4(texelFetch(uBones,ivec2(c,r),0),texelFetch(uBones,ivec2(c+1,r),0),texelFetch(uBones,ivec2(c+2,r),0),vec4(0.,0.,0.,1.))); }
 mat4 rbH,rbA,rbC,rbB,rbD;
 /** Cloth around both legs: the front goes with whichever leg is further forward, the back with the other. */
@@ -52,8 +54,16 @@ vec3 rbLay(vec3 p){ float pr=floor(texelFetch(uBones,ivec2(62,int(pbRow)),0).w/1
 void pbSkin(){ pbRow=aRow; float w=aS.z/255.;
   if(aS.x>31.){ rbH=pbB(0.); rbA=pbB(10.); rbC=pbB(11.); rbB=pbB(13.); rbD=pbB(14.); pbM=rbAt(vec4(rbLay(aP.xyz/16000.),1.),w); return; }
   pbM=pbB(aS.x)*w; if(w<.999) pbM+=pbB(aS.y)*(1.-w); }
+/** How far a spot on the head moves for this person's own face, see faces.ts. Eyes move as a whole, so that they stay round. */
+vec3 pbFeature(vec3 r,vec4 own){ if(aM.w>8.5&&aM.w<9.5&&length(vec3(abs(r.x)-.0315,r.y-1.681,r.z-.0735))<.0128) return vec3(r.x<0.?-own.y:own.y,own.zw);
+  float a=atan(abs(r.x),r.z-(AXIS_))/PI; vec3 d=textureLod(uFaces,vec3((FINE_*a/(1.+(FINE_-1.)*a)*(W_-1.)+.5)/W_,((r.y-Y0_)/(Y1_-Y0_)*(H_-1.)+.5)/H_,own.x-1.),0.).xyz; if(r.x<0.) d.x=-d.x; return d; }
+/** The build someone chose: muscle, shoulders, waist and hips. Skin and clothes move alike, and hands and feet stay as they are. */
+vec3 pbBuild(vec3 r,vec3 n,vec4 b){ float a=abs(r.x),s=r.x<0.?-1.:1.,h=1.43-.6669*(a-.185)+.7452*(r.y-1.43),arm=max(smoothstep(.2,.23,a)*step(.98,r.y),step(.32,a)),low=1.-arm;
+  float up=mix(smoothstep(.04,.16,a)*smoothstep(1.16,1.36,r.y)*smoothstep(1.52,1.46,r.y),smoothstep(.92,1.3,h),arm); vec3 d=vec3(s*mix(1.,.7452,arm),.6669*arm,0.)*up*b.y*.034;
+  float w=exp(-pow((r.y-1.1)/.1,2.))*low,p=smoothstep(.6,.9,r.y)*smoothstep(1.08,.97,r.y)*low; d.xz+=r.xz*vec2(.25,.24)*(b.z*w)+r.xz*vec2(.17,.17)*(b.w*p);
+  float m=mix(exp(-pow((r.y-1.36)/.09,2.))*.017+exp(-pow((r.y-.74)/.14,2.))*.012+exp(-pow((r.y-.36)/.09,2.))*.009,exp(-pow((h-1.33)/.09,2.))*.018+exp(-pow((h-1.07)/.07,2.))*.01,arm); return d+n*(m*b.x); }
 /** Which way the surface faces. Between the legs cloth is stretched as well as turned, so there it is measured from two points close by. */
-vec3 pbFace(vec3 n){ if(aS.x<31.) return normalize(mat3(pbM)*n); vec4 p=vec4(aP.xyz/16000.,1.); float w=aS.z/255.,w0=smoothstep(1.,.8,p.y); vec3 t=normalize(abs(n.y)<.9?vec3(-n.z,0.,n.x):vec3(0.,n.z,-n.y)); vec4 a=vec4(rbLay(p.xyz+t*.005),1.),b=vec4(rbLay(p.xyz+cross(n,t)*.005),1.); vec3 o=(pbM*vec4(rbLay(p.xyz),1.)).xyz; return normalize(cross((rbAt(a,clamp(w+smoothstep(1.,.8,a.y)-w0,0.,1.))*a).xyz-o,(rbAt(b,clamp(w+smoothstep(1.,.8,b.y)-w0,0.,1.))*b).xyz-o)); }
+vec3 pbFace(vec3 n){ if(aS.x==3.){ vec4 own=texelFetch(uBones,ivec2(64,int(pbRow)),0); if(own.x>.5&&aM.w!=9.){ vec3 r=aP.xyz/16000.,t=normalize(abs(n.y)<.9?vec3(-n.z,0.,n.x):vec3(0.,n.z,-n.y)),u=cross(n,t),o=pbFeature(r,own); n=normalize(cross(t*.003+pbFeature(r+t*.003,own)-o,u*.003+pbFeature(r+u*.003,own)-o)); } } if(aS.x<31.) return normalize(mat3(pbM)*n); vec4 p=vec4(aP.xyz/16000.,1.); float w=aS.z/255.,w0=smoothstep(1.,.8,p.y); vec3 t=normalize(abs(n.y)<.9?vec3(-n.z,0.,n.x):vec3(0.,n.z,-n.y)); vec4 a=vec4(rbLay(p.xyz+t*.005),1.),b=vec4(rbLay(p.xyz+cross(n,t)*.005),1.); vec3 o=(pbM*vec4(rbLay(p.xyz),1.)).xyz; return normalize(cross((rbAt(a,clamp(w+smoothstep(1.,.8,a.y)-w0,0.,1.))*a).xyz-o,(rbAt(b,clamp(w+smoothstep(1.,.8,b.y)-w0,0.,1.))*b).xyz-o)); }
 /** How far, in metres, a body part draws back beneath the long garment of a costume, so that it never shows through in motion. */
 float pbUnder(vec3 r){ float pr=floor(texelFetch(uBones,ivec2(62,int(pbRow)),0).w/10.+.01),R=floor(aM.w+.5); if(pr<5.5||(R>5.5&&R<11.5&&R!=8.)||R==3.||R==1.||R==4.) return 0.;
   float a=abs(r.x),arm=max(smoothstep(.2,.23,a)*step(.98,r.y),step(.32,a)),b=1.43-.6669*(a-.185)+.7452*(r.y-1.43),back=step(r.z,.01);
@@ -65,8 +75,8 @@ float pbUnder(vec3 r){ float pr=floor(texelFetch(uBones,ivec2(62,int(pbRow)),0).
   if(pr==6.&&R==0.) return .03*mix(smoothstep(1.43,1.4,r.y),smoothstep(.93,.97,b),arm);
   return pr==6.?.014*mix(smoothstep(1.44,1.41,r.y)*max(back,smoothstep(.08,.1,a)),smoothstep(1.03,1.07,b),arm):0.; }
 vec3 pbPos(vec3 n){ vec4 k=texelFetch(uBones,ivec2(61,int(pbRow)),0); vec3 r=aP.xyz/16000.,p=(aS.x>31.?rbLay(r):r)+aM.xyz*.001*k.x; float f=aP.w/32000.;
-  p+=n*(f*k.y*(k.y>0.?.034:.02)-pbUnder(r)); if(aM.w>4.5&&aM.w<5.5&&floor(texelFetch(uBones,ivec2(62,int(pbRow)),0).w/10.+.01)==7.) p.xz*=1.-.22*smoothstep(.84,.92,r.y); /* the waistband, whose rim faces up */ if(aS.x==3.){ float s=k.z; p.x*=1.+(s-.5)*.09+(fract(s*7.31)-.5)*.1*smoothstep(1.66,1.58,r.y); p.z+=(fract(s*13.7)-.5)*.007*smoothstep(.1,.112,r.z)*smoothstep(.02,.0,abs(r.x)); p.y+=(fract(s*3.9)-.5)*.007*smoothstep(1.62,1.57,r.y); }
-  return (pbM*vec4(p,1.)).xyz; }`;
+  p+=n*(f*k.y*(k.y>0.?.034:.02)-pbUnder(r)); if(aM.w>4.5&&aM.w<5.5&&floor(texelFetch(uBones,ivec2(62,int(pbRow)),0).w/10.+.01)==7.) p.xz*=1.-.22*smoothstep(.84,.92,r.y); /* the waistband, whose rim faces up */ if(aS.x==3.){ float s=k.z; p.x*=1.+(s-.5)*.09+(fract(s*7.31)-.5)*.1*smoothstep(1.66,1.58,r.y); p.z+=(fract(s*13.7)-.5)*.007*smoothstep(.1,.112,r.z)*smoothstep(.02,.0,abs(r.x)); p.y+=(fract(s*3.9)-.5)*.007*smoothstep(1.62,1.57,r.y); vec4 own=texelFetch(uBones,ivec2(64,int(pbRow)),0); if(own.x>.5) p+=pbFeature(r,own); } else { vec4 b=texelFetch(uBones,ivec2(65,int(pbRow)),0); if(b!=vec4(0.)) p+=pbBuild(r,n,b); }
+  return (pbM*vec4(p,1.)).xyz; }`.replace(/\b(AXIS|FINE|W|H|Y0|Y1)_/g, (_, k: keyof typeof MAP) => MAP[k].toFixed(4));
 const VMAIN = 'transformed=pbPos(rawN); vHem=aS.w*.0002; vRest=aP.xyz/16000.; vReg=aM.w; vAo=normalAo; vPal=texelFetch(uBones,ivec2(48+int(aM.w),int(pbRow)),0).rgb; vInfo=texelFetch(uBones,ivec2(62,int(pbRow)),0);', withPal = (r: number) => `${VMAIN} vInfo.yzw=texelFetch(uBones,ivec2(${48 + r},int(pbRow)),0).rgb;`;
 const FPARS = 'varying vec3 vPal,vRest; flat varying float vReg; varying float vAo,vHem; flat varying vec4 vInfo; float gcDist,gcH;\n' + NOISE;
 const LIGHT = 'reflectedLight.indirectDiffuse*=vAo; reflectedLight.indirectSpecular*=vAo*vAo; reflectedLight.directDiffuse*=mix(1.,vAo,.45); reflectedLight.directSpecular*=vAo;';
@@ -160,8 +170,8 @@ interface Batch { mesh: THREE.Mesh<THREE.InstancedBufferGeometry>; row: THREE.In
 /** One draw per garment and level of detail, however many people wear it. */
 export class PeopleMeshes {
   readonly group = new THREE.Group(); private batches: Batch[][] = []; /** The costumes have arrived. */ dressed = false; private build: (name: PartName, from: Sculpts) => Batch[];
-  constructor(bones: THREE.DataTexture, max: number) {
-    if (!file) throw new Error('People meshes are not loaded'); const u = { uBones: { value: bones } }, base = file;
+  constructor(bones: THREE.DataTexture, max: number, faces: THREE.DataArrayTexture = new FaceLayers(1).tex) {
+    if (!file) throw new Error('People meshes are not loaded'); const u = { uBones: { value: bones }, uFaces: { value: faces } }, base = file;
     const common = { uniforms: u, vertexPars: VPARS, vertexNormal: 'vec3 rawN=normal.xyz; float normalAo=clamp(normalAoRaw,0.,1.); pbSkin(); objectNormal=pbFace(rawN);', vertexMain: VMAIN };
     const mk = (key: string, color: string, rough: string, light: string, bump: number, main = VMAIN, more = '', moreF = '') => patch(new THREE.MeshStandardMaterial(), { key: 'p-' + key, ...common, vertexMain: main, vertexPars: 'attribute float aAo;\n#define normalAoRaw aAo\n' + more + VPARS, fragPars: moreF + FPARS, fragColor: color, fragRough: rough, fragNormal: bump ? `if(gcDist<14.) normal=bumpBy(normal,gcH*${bump.toFixed(5)},smoothstep(14.,5.,gcDist));` : '', fragLight: light });
     const rim = 'float nv=clamp(dot(normal,normalize(vViewPosition)),0.,1.);';
