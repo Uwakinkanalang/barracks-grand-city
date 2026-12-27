@@ -11,19 +11,19 @@ import { cooking, plate, rummaging } from './chores';
 import { clasping, cradling, hugging, kissing, nestling, smooching } from './embrace';
 import { nearest } from './limbs';
 import { FISTS_UP, GUARD, pose, type Clip, type Pose } from './moves';
-import { PARTS, PeopleMeshes, bindPose, sculpt, treads, type PartName } from './people';
+import { COSTUME_PARTS, PARTS, PeopleMeshes, bindPose, sculpt, treads, type PartName } from './people';
 
 /** Bones: 0 hips 1 spine 2 chest 3 head | 4-6 left arm | 7-9 right arm | 10-12 left leg | 13-15 right leg. */
 const J: [number, number, number, number][] = [[-1, 0, 0.95, 0], [0, 0, 1.08, 0], [1, 0, 1.26, 0], [2, 0, 1.53, 0], [2, 0.185, 1.43, 0], [4, 0.2, 1.15, 0], [5, 0.205, 0.89, 0], [2, -0.185, 1.43, 0], [7, -0.2, 1.15, 0], [8, -0.205, 0.89, 0], [0, 0.095, 0.93, 0], [10, 0.1, 0.5, 0], [11, 0.1, 0.09, 0], [0, -0.095, 0.93, 0], [13, -0.1, 0.5, 0], [14, -0.1, 0.09, 0]];
 export const BONES = 16;
-export const PART = { cap: 'cap', shades: 'shades', pack: 'pack', vest: 'vest', officer: 'officer', jacket: 'jacket', bandana: 'bandana', boots: 'boots', ziptop: 'ziptop', cargo: 'cargo', minis: 'minis', specs: 'specs', watch: 'watch', helmet: 'helmet', plates: 'plates', pads: 'pads' } as const;
+export const PART = { cap: 'cap', shades: 'shades', pack: 'pack', vest: 'vest', officer: 'officer', jacket: 'jacket', bandana: 'bandana', boots: 'boots', ziptop: 'ziptop', cargo: 'cargo', minis: 'minis', specs: 'specs', watch: 'watch', helmet: 'helmet', plates: 'plates', pads: 'pads', blazer: 'blazer', pleats: 'pleats', tights: 'tights', loafers: 'loafers', sandals: 'sandals', hakama: 'hakama', haori: 'haori', coat: 'coat', cloak: 'cloak', sash: 'sash', swords: 'swords', katana: 'katana' } as const;
 type Extra = (typeof PART)[keyof typeof PART];
 
 // ---------------------------------------------------------------- appearance
-export interface Outfit { id: string; name: string; price: number; top: string; sleeve: string; fore: string; pants: string; shin: string; shoe: string; accent: string; parts?: Extra[]; acc?: string; print?: number; weave?: number; /** Accessories that come with it, and leave with it. */ with?: number }
+export interface Outfit { id: string; name: string; price: number; top: string; sleeve: string; fore: string; pants: string; shin: string; shoe: string; accent: string; parts?: Extra[]; acc?: string; print?: number; weave?: number; /** Accessories that come with it, and leave with it. */ with?: number; /** The cloth of a long garment, and the second colour of its pattern. */ robe?: string; trim?: string; /** What shows beneath, such as socks. */ under?: string; /** A costume: free to wear, but nobody starts out in it. */ costume?: boolean }
 const S = 'skin';
 /** Extras that change which garment is worn, rather than being worn on top. */
-const SEWN = new Set<Extra>(['jacket', 'boots', 'ziptop', 'cargo', 'minis']);
+const SEWN = new Set<Extra>(['jacket', 'boots', 'ziptop', 'cargo', 'minis', 'blazer', 'pleats', 'loafers', 'sandals', 'hakama', 'coat', 'cloak']);
 export const OUTFITS: Outfit[] = [
   { id: 'fatigue', name: 'Barracks Fatigues', price: 0, top: '#5b6244', sleeve: '#5b6244', fore: S, pants: '#3c4032', shin: '#3c4032', shoe: '#2a2520', accent: '#2a2820', parts: ['boots'], print: 4, weave: 2 },
   { id: 'street', name: 'Corner Standard', price: 0, top: '#e8e4da', sleeve: '#e8e4da', fore: S, pants: '#33405a', shin: '#33405a', shoe: '#c9c4ba', accent: '#26241f', print: 3, weave: 1 },
@@ -39,11 +39,15 @@ export const OUTFITS: Outfit[] = [
   { id: 'denim', name: 'Dockside Denim', price: 0, top: '#48658f', sleeve: '#48658f', fore: '#48658f', pants: '#2b2c31', shin: '#2b2c31', shoe: '#e9e4d8', accent: '#e8e2d2', parts: ['jacket'] },
   { id: 'court', name: 'Barangay Liga Kit', price: 0, top: '#c23f30', sleeve: S, fore: S, pants: '#1f2733', shin: S, shoe: '#f1ede4', accent: '#f1ede4' },
   { id: 'ferry', name: 'Ferry Day Stripes', price: 0, top: '#2c4a6e', sleeve: '#2c4a6e', fore: S, pants: '#c4b28a', shin: '#c4b28a', shoe: '#7a4a34', accent: '#4a3324', print: 1 },
+  { id: 'uniform', name: 'Red School Uniform', price: 0, costume: true, top: '#b01c26', sleeve: '#b01c26', fore: '#b01c26', pants: '#3f4149', shin: '#1d1c20', shoe: '#1b1718', accent: '#17161a', robe: '#70737d', trim: '#17171b', parts: ['blazer', 'pleats', 'tights', 'loafers'], acc: '#1f1d22', print: 8 },
+  { id: 'kimono', name: 'Checkered Kimono', price: 0, costume: true, top: '#1b1a1f', sleeve: '#1b1a1f', fore: '#1b1a1f', pants: '#1b1a1f', shin: '#1b1a1f', shoe: '#8f1d24', accent: '#e6e3da', robe: '#2c8a72', trim: '#141518', under: '#d9d6cf', parts: ['haori', 'hakama', 'sandals'], print: 6, with: 128 },
+  { id: 'swordsman', name: 'Green Swordsman', price: 0, costume: true, top: '#e6e1d6', sleeve: '#e6e1d6', fore: S, pants: '#1c1c20', shin: '#1c1c20', shoe: '#4a2d20', accent: '#2a2522', robe: '#1d5a40', trim: '#2d7354', parts: ['coat', 'sash', 'boots'], acc: '#a3202c', print: 9, with: 256 },
+  { id: 'clouds', name: 'Red Cloud Cloak', price: 0, costume: true, top: '#1a1a1e', sleeve: '#1a1a1e', fore: S, pants: '#1a1a1e', shin: '#1a1a1e', shoe: '#1c2030', accent: '#26262b', robe: '#18181c', trim: '#a81a24', under: '#d9d6cf', parts: ['cloak', 'hakama', 'sandals'], print: 7 },
 ];
 export const SKINS = ['#f0cdb0', '#dba985', '#c08a62', '#a9744f', '#7f5338', '#553626'];
-export const HAIR_COLORS = ['#1b1512', '#3b271b', '#6d4526', '#a9793f', '#d9b36a', '#8d8a86', '#9b2f2a', '#3f6fa8', '#c0508a'];
-export const ACC_NAMES = ['Field cap', 'Shades', 'Backpack', 'White shades', 'Steel watch', 'Combat helmet', 'Plate carrier'];
-const ACC_PARTS: Extra[] = [PART.cap, PART.shades, PART.pack, PART.specs, PART.watch, PART.helmet, PART.plates], HEADGEAR = 1 | 32, /** Only one of each can be worn. */ ONE = [2 | 8, HEADGEAR], room = (mask: number, add: number) => ONE.reduce((m, g) => (add & g ? m & ~g : m), mask);
+export const HAIR_COLORS = ['#1b1512', '#3b271b', '#6d4526', '#a9793f', '#d9b36a', '#8d8a86', '#9b2f2a', '#3f6fa8', '#c0508a', '#4f8a4c'];
+export const ACC_NAMES = ['Field cap', 'Shades', 'Backpack', 'White shades', 'Steel watch', 'Combat helmet', 'Plate carrier', 'Sheathed sword', 'Three swords'];
+const ACC_PARTS: Extra[] = [PART.cap, PART.shades, PART.pack, PART.specs, PART.watch, PART.helmet, PART.plates, PART.katana, PART.swords], HEADGEAR = 1 | 32, /** Only one of each can be worn. */ ONE = [2 | 8, HEADGEAR, 128 | 256], room = (mask: number, add: number) => ONE.reduce((m, g) => (add & g ? m & ~g : m), mask);
 /** Free outfits belong to everyone; the rest have to be bought. */
 export const owns = (s: { outfits: string[] }, o: Outfit) => o.price === 0 || s.outfits.includes(o.id);
 export const wearing = (mask: number) => ACC_NAMES.filter((_, i) => mask & (1 << i));
@@ -52,23 +56,25 @@ export const accessorize = (mask: number, i: number) => { const b = 1 << i; retu
 /** Change into an outfit: what came with the old one goes, what comes with the new one is put on. */
 export function dress(look: Appearance, id: string) { const was = OUTFITS.find((o) => o.id === look.outfit)?.with || 0, now = OUTFITS.find((o) => o.id === id)?.with || 0, rest = look.accessory & ~was; return { outfit: id, accessory: room(rest, now) | now }; }
 /** What somebody new has on: any of the free outfits, so that not everyone starts out looking the same. */
-export function starter(look: Appearance, roll = Math.random) { const free = OUTFITS.filter((o) => !o.price); return dress({ ...look, accessory: 0 }, free[Math.floor(roll() * free.length)].id); }
+export function starter(look: Appearance, roll = Math.random) { const free = OUTFITS.filter((o) => !o.price && !o.costume); return dress({ ...look, accessory: 0 }, free[Math.floor(roll() * free.length)].id); }
 export const HAIR_NAMES = ['Shaved', 'Short Crop', 'Buzz Cut', 'Long', 'Top Knot', 'Afro', 'Mohawk'];
 /** Everything the renderer needs to dress one person. */
-export interface Look { pal: Float32Array; parts: number[]; gender: number; scale: number; bulk: number; shape: number; hair: number; print: number; weave: number }
+export interface Look { pal: Float32Array; parts: number[]; gender: number; scale: number; bulk: number; shape: number; hair: number; print: number; weave: number; /** Second colour of a costume's pattern. */ trim: number[]; /** What to draw instead while the costumes are still on their way. */ spare?: Look }
 const col = new THREE.Color(), bit = (n: PartName) => PARTS.indexOf(n), EYES = ['#4a3020', '#5c3d22', '#3b2a1c', '#6a7a4a', '#5a7f9c', '#7a6a4c'];
 interface Extras { print?: number; weave?: number; bulk?: number; shape?: number; eyes?: string }
 function makeLook(gender: number, skin: string, hair: number, hairColor: string, o: Outfit, parts: Extra[], acc: string, scale = 1, x: Extras = {}): Look {
-  const pal = new Float32Array(13 * 4), c = (s: string) => (s === S ? skin : s), all = [...parts, ...(o.parts || [])], lip = '#' + col.set(skin).multiplyScalar(0.7).lerp(new THREE.Color('#8a2f30'), gender ? 0.42 : 0.26).getHexString(), jacket = all.includes('jacket'), dark = new THREE.Color(o.shoe).getHSL({ h: 0, s: 0, l: 0 }).l < 0.35;
-  [skin, hairColor, o.top, jacket ? o.accent : o.top, x.eyes || EYES[Math.floor(((x.shape ?? 0.3) * 97) % EYES.length)], o.pants, dark ? '#1a1816' : '#e9e6df', o.shoe, jacket ? o.pants : o.accent, '#ecebe6', '#141417', lip, acc].forEach((s, i) => { col.set(c(s)); pal.set([col.r, col.g, col.b, 1], i * 4); });
+  const pal = new Float32Array(13 * 4), c = (s: string) => (s === S ? skin : s), all = [...parts, ...(o.parts || [])], jacket = all.includes('jacket'), has = (e: Extra) => all.includes(e), dark = new THREE.Color(o.shoe).getHSL({ h: 0, s: 0, l: 0 }).l < 0.35;
+  [skin, hairColor, o.top, o.under || (jacket ? o.accent : o.top), x.eyes || EYES[Math.floor(((x.shape ?? 0.3) * 97) % EYES.length)], o.pants, dark ? '#1a1816' : '#e9e6df', o.shoe, jacket ? o.pants : o.accent, '#ecebe6', '#141417', o.robe || o.top, acc].forEach((s, i) => { col.set(c(s)); pal.set([col.r, col.g, col.b, 1], i * 4); });
   if (jacket) { col.set(o.top).multiplyScalar(0.72); pal.set([col.r, col.g, col.b, 1], 8 * 4); }
-  const zip = all.includes('ziptop'), p: PartName[] = [gender ? 'headf' : 'head', gender ? 'browsf' : 'brows', 'eyes'], bare = o.top === S; if (bare) p.push('torso', 'arms'); else if (zip) p.push('chest', 'ziptop'); else { if (jacket || o.sleeve !== S) p.push('chest'); if (jacket) p.push('jacket', 'bib'); else if (o.sleeve === S) p.push('tank', 'yoke'); else if (o.fore === S) p.push('tee', 'forearms'); else p.push('longtop'); }
-  if (all.includes('minis')) p.push('minis', 'thighs'); else if (o.shin === S) p.push('shorts', 'legs'); else p.push(all.includes('cargo') ? 'cargo' : 'pants'); p.push(all.includes('boots') ? 'boots' : 'sneakers'); if (hair) p.push(('hair' + hair) as PartName); for (const e of all) if (!SEWN.has(e)) p.push(e);
-  return { pal, parts: [...new Set(p)].map(bit), gender, scale: scale * (gender ? 0.955 : 1), bulk: x.bulk ?? 0, shape: x.shape ?? 0.3, hair: all.includes('cap') || all.includes('officer') || all.includes('helmet') ? 1 : hair, print: x.print ?? o.print ?? 0, weave: x.weave ?? o.weave ?? 0 };
+  const zip = all.includes('ziptop'), p: PartName[] = [gender ? 'headf' : 'head', gender ? 'browsf' : 'brows', 'eyes'], bare = o.top === S; if (bare) p.push('torso', 'arms'); else if (zip) p.push('chest', 'ziptop'); else if (has('blazer')) p.push('chest', 'blazer'); else if (has('cloak')) p.push('chest', 'forearms', 'cloak'); else if (has('coat')) p.push('torso', 'forearms', 'coat'); else { if (jacket || o.sleeve !== S) p.push('chest'); if (jacket) p.push('jacket', 'bib'); else if (o.sleeve === S) p.push('tank', 'yoke'); else if (o.fore === S) p.push('tee', 'forearms'); else p.push('longtop'); }
+  if (all.includes('minis')) p.push('minis', 'thighs'); else if (has('pleats')) p.push('pleats'); else if (has('hakama')) p.push('hakama'); else if (o.shin === S) p.push('shorts', 'legs'); else p.push(all.includes('cargo') ? 'cargo' : 'pants'); p.push(all.includes('boots') ? 'boots' : has('loafers') ? 'loafers' : has('sandals') ? 'sandals' : 'sneakers'); col.set(o.trim || o.accent); const trim = [col.r, col.g, col.b]; if (hair) p.push(('hair' + hair) as PartName); for (const e of all) if (!SEWN.has(e)) p.push(e);
+  return { pal, parts: [...new Set(p)].map(bit), gender, scale: scale * (gender ? 0.955 : 1), bulk: x.bulk ?? 0, shape: x.shape ?? 0.3, hair: all.includes('cap') || all.includes('officer') || all.includes('helmet') ? 1 : hair, print: x.print ?? o.print ?? 0, weave: has('coat') && gender ? WRAP : x.weave ?? o.weave ?? 0, trim };
 }
+const COSTUME_BITS = new Set(PARTS.flatMap((n, i) => (COSTUME_PARTS.has(n) ? [i] : [])));
 export function lookFrom(a: Appearance): Look {
   const o = OUTFITS.find((q) => q.id === a.outfit) || OUTFITS[0], p = ACC_PARTS.filter((_, i) => a.accessory & (1 << i));
-  return makeLook(a.gender, a.skin, a.accessory & HEADGEAR && (a.hair === 5 || a.hair === 6 || a.hair === 4) ? 2 : a.hair, a.hairColor, o, p, o.acc || '#3b4a3a');
+  const look = makeLook(a.gender, a.skin, a.accessory & HEADGEAR && (a.hair === 5 || a.hair === 6 || a.hair === 4) ? 2 : a.hair, a.hairColor, o, p, o.acc || '#3b4a3a');
+  if (look.parts.some((q) => COSTUME_BITS.has(q))) look.spare = lookFrom({ ...a, outfit: o.costume ? OUTFITS[0].id : a.outfit, accessory: a.accessory & 127 }); return look;
 }
 const TOPS = ['#c9544a', '#3d6fa3', '#e6dfd0', '#4b8a64', '#2d3038', '#d8a23c', '#7d5a9a', '#c77f9b', '#8c9aa6', '#6f4b3a', '#e2e6ea', '#1f4a56'], PANTS = ['#2f3b52', '#3b3a38', '#6b6250', '#1f2127', '#8a7a5e', '#4c5a6a', '#5b3f35'];
 /** Picks one of `l`, each as often as its weight says. */
@@ -281,6 +287,10 @@ function smudge() { const n = 32, d = new Uint8Array(n * n * 4); for (let i = 0;
 const ABOVE = new Set(PARTS.map((n, i) => (/^(headf?|browsf?|eyes|hair\d|cap|officer|helmet|shades|specs|bandana)$/.test(n) ? i : -1)).filter((i) => i >= 0));
 /** Nobody goes to bed in these. */
 const SHED = new Set(PARTS.map((n, i) => (/^(cap|officer|helmet|shades|specs|bandana|vest|plates|pads|pack)$/.test(n) ? i : -1)).filter((i) => i >= 0));
+/** The weave that means: a wrap around the chest, beneath a coat that stands open. */
+export const WRAP = 9;
+/** Swords at the hip are put aside by anyone who sits, rides, swims or lies down: they would go through the seat. */
+const BLADES = new Set([PARTS.indexOf('swords'), PARTS.indexOf('katana')]), UPRIGHT = new Set<Stance>(['move', 'air', 'handsup', 'cower', 'phone', 'talk', 'arrest', 'work', 'dance', 'reach', 'cook', 'hug', 'kiss']);
 const GRIP = PARTS.indexOf('grip'), HANDS = PARTS.indexOf('hands'), JACKET = PARTS.indexOf('jacket'), ZIP = PARTS.indexOf('ziptop'), HATS = [PARTS.indexOf('cap'), PARTS.indexOf('officer'), PARTS.indexOf('helmet')], FACE_ONLY = new Set([PARTS.indexOf('eyes'), PARTS.indexOf('brows'), PARTS.indexOf('browsf')]);
 export class CharacterRenderer {
   readonly group = new THREE.Group(); private data: Float32Array; private tex: THREE.DataTexture; private meshes: PeopleMeshes; private fix = limbFix(); private n = 0; private guns = new Map<WeaponId, THREE.InstancedMesh>(); private phones = new THREE.InstancedMesh(handset(), new THREE.MeshBasicMaterial({ vertexColors: true }), 24); private M = new THREE.Matrix4(); private eye = new THREE.Vector3(); private zoom = 1; private detail = new Detail(); private spots = smudge(); private sight: Sight | null = null;
@@ -292,10 +302,11 @@ export class CharacterRenderer {
   /** Detail follows how large someone appears on screen, so zooming in sharpens them too. */
   begin(cam?: THREE.PerspectiveCamera, sight: Sight | null = null) { this.sight = sight; this.n = 0; this.detail.begin(); this.meshes.begin(); if (cam) { this.eye.copy(cam.position); this.zoom = Math.tan((cam.fov * Math.PI) / 360) / 0.55; } for (const g of this.guns.values()) g.count = 0; this.phones.count = this.spots.count = 0; }
   add(c: CharView) {
+    if (c.look.spare && !this.meshes.dressed) c = Object.create(c, { look: { value: c.look.spare } }) as CharView;
     if (this.n >= this.max || c.visible === false) return; const unseen = !!this.sight && !c.own && !this.sight.sees(c.x, c.y - 0.2, c.z, 1.1, 2.4); if (unseen && Math.hypot(c.x - this.eye.x, c.z - this.eye.z) > 26) return;
     const slot = this.n++, row = slot * TW * 4, D = this.data, r = c.rig, W = tmpW; skeleton(c, W, D, row, this.fix);
-    D.set(c.look.pal, row + 48 * 4); const L = c.look, e = row + 61 * 4; D[e] = L.gender; D[e + 1] = L.bulk; D[e + 2] = L.shape; D[e + 3] = r.lids; D[e + 4] = L.hair + L.gender * 100; D[e + 5] = L.parts.includes(JACKET) ? 1 : L.parts.includes(ZIP) ? 2 : 0; D[e + 6] = HATS.some((h) => L.parts.includes(h)) ? 1 : 0; D[e + 7] = L.weave + L.print * 10; if (unseen) { for (const p of L.parts) if (!FACE_ONLY.has(p)) this.meshes.shadow(p, slot); return; } // only the shadow can reach the picture
-    const far = Math.hypot(c.x - this.eye.x, c.y + 1 - this.eye.y, c.z - this.eye.z) * this.zoom, lod = this.detail.of(far); if (lod < 3) for (const f of shade(c, W)) if (this.spots.count < 96) { const s = Math.sin(f.yaw), k = Math.cos(f.yaw), w = 0.33 * f.size, l = 0.56 * f.size; this.M.set(k * w, 0, s * l, f.x, 0, 1, 0, f.y + 0.012, -s * w, 0, k * l, f.z, 0, 0, 0, 1); this.spots.setMatrixAt(this.spots.count++, this.M); } const bare = r.stance === 'asleep' || r.stance === 'abed'; for (const p of L.parts) if (bare && SHED.has(p)) continue; else if (c.own && ABOVE.has(p)) this.meshes.shadow(p, slot); else if (lod < 3 || !FACE_ONLY.has(p)) this.meshes.add(p, lod, slot);
+    D.set(c.look.pal, row + 48 * 4); const L = c.look, e = row + 61 * 4; D[e] = L.gender; D[e + 1] = L.bulk; D[e + 2] = L.shape; D[e + 3] = r.lids; D[e + 4] = L.hair + L.gender * 100; D[e + 5] = L.parts.includes(JACKET) ? 1 : L.parts.includes(ZIP) ? 2 : 0; D[e + 6] = HATS.some((h) => L.parts.includes(h)) ? 1 : 0; D[e + 7] = L.weave + L.print * 10; D.set(L.trim, e + 8); if (unseen) { for (const p of L.parts) if (!FACE_ONLY.has(p)) this.meshes.shadow(p, slot); return; } // only the shadow can reach the picture
+    const far = Math.hypot(c.x - this.eye.x, c.y + 1 - this.eye.y, c.z - this.eye.z) * this.zoom, lod = this.detail.of(far); if (lod < 3) for (const f of shade(c, W)) if (this.spots.count < 96) { const s = Math.sin(f.yaw), k = Math.cos(f.yaw), w = 0.33 * f.size, l = 0.56 * f.size; this.M.set(k * w, 0, s * l, f.x, 0, 1, 0, f.y + 0.012, -s * w, 0, k * l, f.z, 0, 0, 0, 1); this.spots.setMatrixAt(this.spots.count++, this.M); } const bare = r.stance === 'asleep' || r.stance === 'abed', put = !UPRIGHT.has(r.stance); for (const p of L.parts) if ((bare && SHED.has(p)) || (put && BLADES.has(p))) continue; else if (c.own && ABOVE.has(p)) this.meshes.shadow(p, slot); else if (lod < 3 || !FACE_ONLY.has(p)) this.meshes.add(p, lod, slot);
     this.meshes.add(r.weapon !== 'fists' || r.punch > 0 || r.clip || r.guard || r.carry || r.held || r.dish || r.stance === 'cook' || r.stance === 'reach' || r.stance === 'bench' || r.stance === 'squat' || r.stance === 'work' || r.stance === 'sit' || r.stance === 'ride' || r.stance === 'phone' ? GRIP : HANDS, lod, slot);
     const phone = r.held && r.stance === 'move' && !r.carry && !r.filming, g = phone ? this.phones : showsWeapon(r) ? this.guns.get(r.weapon) : undefined; if (g && g.count < (phone ? 24 : 40)) {
       const o = 9 * 12, u = W[o + 1], v = W[o + 5], w = W[o + 9]; // hand joint, gripped just below the wrist

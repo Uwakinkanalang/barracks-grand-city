@@ -3,19 +3,26 @@ import * as THREE from 'three';
 import { patch } from './shared';
 
 /** Everything a person can be made of. Order matters: it is how looks refer to pieces. */
-export const PARTS = ['head', 'eyes', 'hands', 'grip', 'arms', 'forearms', 'yoke', 'torso', 'chest', 'legs', 'tee', 'longtop', 'tank', 'bib', 'jacket', 'pants', 'shorts', 'sneakers', 'boots', 'hair1', 'hair2', 'hair3', 'hair4', 'hair5', 'hair6', 'cap', 'officer', 'shades', 'bandana', 'vest', 'pack', 'headf', 'brows', 'browsf', 'thighs', 'ziptop', 'cargo', 'minis', 'specs', 'watch', 'helmet', 'plates', 'pads'] as const;
+export const PARTS = ['head', 'eyes', 'hands', 'grip', 'arms', 'forearms', 'yoke', 'torso', 'chest', 'legs', 'tee', 'longtop', 'tank', 'bib', 'jacket', 'pants', 'shorts', 'sneakers', 'boots', 'hair1', 'hair2', 'hair3', 'hair4', 'hair5', 'hair6', 'cap', 'officer', 'shades', 'bandana', 'vest', 'pack', 'headf', 'brows', 'browsf', 'thighs', 'ziptop', 'cargo', 'minis', 'specs', 'watch', 'helmet', 'plates', 'pads', 'blazer', 'pleats', 'tights', 'loafers', 'sandals', 'hakama', 'haori', 'coat', 'cloak', 'sash', 'swords', 'katana'] as const;
+/** Long garments. They are a single sheet of cloth, seen from both sides. */
+const ROBES = new Set(['pleats', 'haori', 'coat', 'cloak', 'sash']);
 export type PartName = (typeof PARTS)[number];
+/** Sculpts that only a costume needs. They come in a file of their own, so that nobody waits for them before playing. */
+export const COSTUME_PARTS: ReadonlySet<PartName> = new Set<PartName>(['blazer', 'pleats', 'tights', 'loafers', 'sandals', 'hakama', 'haori', 'coat', 'cloak', 'sash', 'swords', 'katana']);
 interface Lod { n: number; i: number; w: number; idx: number; p: number; q: number; m: number; s: number; /** Hair only: which way it runs, and how far across the lock. */ t?: number }
 /** Levels of detail: faces up close, people nearby, people down the street, and a crowd. */
 export const LEVELS = 4;
 /** People drawn with either of the two finest levels cast the shadow of this one. */
 const SHADE = 2;
 interface Head { arm: number; leg: number; eye: number[]; items: Record<string, Lod[]> }
-let file: { head: Head; body: ArrayBuffer } | null = null;
+type Sculpts = { head: Head; body: ArrayBuffer };
+let file: Sculpts | null = null, wardrobe: Sculpts | null = null;
 /** Fetch the sculpted meshes. Must finish before a renderer is made. */
 export async function loadPeople(url: string) {
   file = await unsqueeze<Head>(await (await fetch(url)).arrayBuffer());
 }
+/** Fetch the costumes, at any time. Until then nobody is drawn in one. */
+export async function loadWardrobe(url: string) { if (wardrobe) return; const r = await fetch(url); if (!r.ok) throw new Error('The costumes did not arrive: ' + r.status); wardrobe = await unsqueeze<Head>(await r.arrayBuffer()); }
 /** Raw arrays for a single-level sculpt such as a weapon. */
 export function sculpt(name: string) { if (!file) throw new Error('People meshes are not loaded'); const l = file.head.items[name][0], b = file.body; return { p: new Float32Array(b, l.p, l.n * 4), q: new Int8Array(b, l.q, l.n * 4), idx: l.w === 2 ? new Uint16Array(b, l.idx, l.i) : new Uint32Array(b, l.idx, l.i) }; }
 export const bindPose = () => file ? { arm: file.head.arm, leg: file.head.leg } : { arm: 0, leg: 0 };
@@ -35,9 +42,30 @@ vec3 bumpBy(vec3 n,float h,float k){ vec3 px=dFdx(-vViewPosition),py=dFdy(-vView
 const VPARS = /* glsl */`
 attribute vec4 aP,aM,aS; attribute float aRow; uniform sampler2D uBones; varying vec3 vPal,vRest; flat varying float vReg; varying float vAo,vHem; flat varying vec4 vInfo; mat4 pbM; float pbRow;
 mat4 pbB(float b){ int c=int(b)*3,r=int(pbRow); return transpose(mat4(texelFetch(uBones,ivec2(c,r),0),texelFetch(uBones,ivec2(c+1,r),0),texelFetch(uBones,ivec2(c+2,r),0),vec4(0.,0.,0.,1.))); }
-void pbSkin(){ pbRow=aRow; float w=aS.z/255.; pbM=pbB(aS.x)*w; if(w<.999) pbM+=pbB(aS.y)*(1.-w); }
-vec3 pbPos(vec3 n){ vec4 k=texelFetch(uBones,ivec2(61,int(pbRow)),0); vec3 r=aP.xyz/16000.,p=r+aM.xyz*.001*k.x; float f=aP.w/32000.;
-  p+=n*f*k.y*(k.y>0.?.034:.02); if(aS.x==3.){ float s=k.z; p.x*=1.+(s-.5)*.09+(fract(s*7.31)-.5)*.1*smoothstep(1.66,1.58,r.y); p.z+=(fract(s*13.7)-.5)*.007*smoothstep(.1,.112,r.z)*smoothstep(.02,.0,abs(r.x)); p.y+=(fract(s*3.9)-.5)*.007*smoothstep(1.62,1.57,r.y); }
+mat4 rbH,rbA,rbC,rbB,rbD;
+/** Cloth around both legs: the front goes with whichever leg is further forward, the back with the other. */
+mat4 rbAt(vec4 p,float w){ float k=smoothstep(.58,.42,p.y); mat4 A=rbA*(1.-k)+rbC*k,B=rbB*(1.-k)+rbD*k; float lead=dot((A*p).xyz-(B*p).xyz,normalize(rbH[2].xyz)),front=smoothstep(-.07,.07,p.z)*2.-1.,s=smoothstep(-.1,.1,p.x+clamp(lead*front*.45,-.16,.16)); return rbH*(1.-w)+(A*s+B*(1.-s))*w; }
+/** The pleated skirt on someone who sits: no longer flared, it lies on the thighs and falls closed between them. The coat's toggles go beneath the folds. */
+vec3 rbLay(vec3 p){ float pr=floor(texelFetch(uBones,ivec2(62,int(pbRow)),0).w/10.+.01); bool toggle=pr==9.&&aM.w>8.5&&aM.w<9.5; if(p.y>.96||(pr!=8.&&!toggle)) return p; vec3 up=normalize(rbH[1].xyz); float q=smoothstep(.78,.4,max(dot(normalize(rbA[1].xyz),up),dot(normalize(rbB[1].xyz),up))); if(toggle) return p-vec3(0.,0.,.07*q); q*=smoothstep(.96,.86,p.y); if(q<.001) return p;
+  float d=max(0.,.912-p.y),x=p.x/(.1655+.31*d)*.2,flat_=pow(abs(p.z+.003)/(.1225+.25*d),.4),under=mix(.075,.105,smoothstep(.56,.9,p.y)),z=p.z>0.?flat_*mix(.092,.118,smoothstep(.56,.9,p.y)):-flat_*under;
+  if(p.z>0.) z=mix(z,-under*.75,smoothstep(.075,.0,abs(x))*smoothstep(.88,.62,p.y)); return mix(p,vec3(x,p.y,z),q); }
+void pbSkin(){ pbRow=aRow; float w=aS.z/255.;
+  if(aS.x>31.){ rbH=pbB(0.); rbA=pbB(10.); rbC=pbB(11.); rbB=pbB(13.); rbD=pbB(14.); pbM=rbAt(vec4(rbLay(aP.xyz/16000.),1.),w); return; }
+  pbM=pbB(aS.x)*w; if(w<.999) pbM+=pbB(aS.y)*(1.-w); }
+/** Which way the surface faces. Between the legs cloth is stretched as well as turned, so there it is measured from two points close by. */
+vec3 pbFace(vec3 n){ if(aS.x<31.) return normalize(mat3(pbM)*n); vec4 p=vec4(aP.xyz/16000.,1.); float w=aS.z/255.,w0=smoothstep(1.,.8,p.y); vec3 t=normalize(abs(n.y)<.9?vec3(-n.z,0.,n.x):vec3(0.,n.z,-n.y)); vec4 a=vec4(rbLay(p.xyz+t*.005),1.),b=vec4(rbLay(p.xyz+cross(n,t)*.005),1.); vec3 o=(pbM*vec4(rbLay(p.xyz),1.)).xyz; return normalize(cross((rbAt(a,clamp(w+smoothstep(1.,.8,a.y)-w0,0.,1.))*a).xyz-o,(rbAt(b,clamp(w+smoothstep(1.,.8,b.y)-w0,0.,1.))*b).xyz-o)); }
+/** How far, in metres, a body part draws back beneath the long garment of a costume, so that it never shows through in motion. */
+float pbUnder(vec3 r){ float pr=floor(texelFetch(uBones,ivec2(62,int(pbRow)),0).w/10.+.01),R=floor(aM.w+.5); if(pr<5.5||(R>5.5&&R<11.5&&R!=8.)||R==3.||R==1.||R==4.) return 0.;
+  float a=abs(r.x),arm=max(smoothstep(.2,.23,a)*step(.98,r.y),step(.32,a)),b=1.43-.6669*(a-.185)+.7452*(r.y-1.43),back=step(r.z,.01);
+  if(R==12.) return pr==8.?.007*smoothstep(.58,.62,r.y):0.;
+  if(R==8.&&pr<8.) return .03*smoothstep(.88,.92,r.y);
+  if(R==5.) return pr==9.?.03*smoothstep(.46,.56,r.y)*smoothstep(.05,.1,a):pr==7.?.026*smoothstep(.3,.38,r.y):pr==6.?.014*back*smoothstep(.64,.7,r.y):0.;
+  if(pr==9.) return mix(.024,.042,smoothstep(.12,.16,a)*smoothstep(1.02,1.1,r.y)*smoothstep(1.42,1.36,r.y))*mix(smoothstep(1.45,1.41,r.y)*max(back,smoothstep(.012,.034,a-.006-.078*smoothstep(1.06,1.42,r.y))),smoothstep(1.11,1.15,b),arm);
+  if(pr==7.) return .02*mix(smoothstep(1.43,1.4,r.y),smoothstep(.95,.99,b),arm);
+  if(pr==6.&&R==0.) return .03*mix(smoothstep(1.43,1.4,r.y),smoothstep(.93,.97,b),arm);
+  return pr==6.?.014*mix(smoothstep(1.44,1.41,r.y)*max(back,smoothstep(.08,.1,a)),smoothstep(1.03,1.07,b),arm):0.; }
+vec3 pbPos(vec3 n){ vec4 k=texelFetch(uBones,ivec2(61,int(pbRow)),0); vec3 r=aP.xyz/16000.,p=(aS.x>31.?rbLay(r):r)+aM.xyz*.001*k.x; float f=aP.w/32000.;
+  p+=n*(f*k.y*(k.y>0.?.034:.02)-pbUnder(r)); if(aM.w>4.5&&aM.w<5.5&&floor(texelFetch(uBones,ivec2(62,int(pbRow)),0).w/10.+.01)==7.) p.xz*=1.-.22*smoothstep(.84,.92,r.y); /* the waistband, whose rim faces up */ if(aS.x==3.){ float s=k.z; p.x*=1.+(s-.5)*.09+(fract(s*7.31)-.5)*.1*smoothstep(1.66,1.58,r.y); p.z+=(fract(s*13.7)-.5)*.007*smoothstep(.1,.112,r.z)*smoothstep(.02,.0,abs(r.x)); p.y+=(fract(s*3.9)-.5)*.007*smoothstep(1.62,1.57,r.y); }
   return (pbM*vec4(p,1.)).xyz; }`;
 const VMAIN = 'transformed=pbPos(rawN); vHem=aS.w*.0002; vRest=aP.xyz/16000.; vReg=aM.w; vAo=normalAo; vPal=texelFetch(uBones,ivec2(48+int(aM.w),int(pbRow)),0).rgb; vInfo=texelFetch(uBones,ivec2(62,int(pbRow)),0);', withPal = (r: number) => `${VMAIN} vInfo.yzw=texelFetch(uBones,ivec2(${48 + r},int(pbRow)),0).rgb;`;
 const FPARS = 'varying vec3 vPal,vRest; flat varying float vReg; varying float vAo,vHem; flat varying vec4 vInfo; float gcDist,gcH;\n' + NOISE;
@@ -56,10 +84,22 @@ if(vRest.y>1.55){ float a=abs(vRest.x),y=vRest.y,z=vRest.z,front=smoothstep(.035
   float grit=pn(vec3(vRest*620.)),scalp=smoothstep(-.004,.012,y-ln+(grit-.5)*.007); diffuseColor.rgb=mix(diffuseColor.rgb,hairC*(style<.5?.7:.5),scalp*(style<.5?.38*(.7+.3*grit):.97));
   if(fem<.5){ float beard=smoothstep(1.628,1.604,y-a*.25)*smoothstep(1.55,1.575,y)*smoothstep(-.02,.03,z)*(1.-lp); diffuseColor.rgb=mix(diffuseColor.rgb,hairC*.6,beard*.13*(.5+grit)); }
 }
-gcH=(pn(vRest*1100.)-.5)*.10*smoothstep(1.6,.5,gcDist)+(pn(vRest*430.)-.5)*.07; diffuseColor.rgb*=.965+.07*pn(vRest*46.); diffuseColor.rgb*=mix(vec3(1.),vec3(1.03,.96,.94),pn(vRest*120.)*.6);`;
+gcH=(pn(vRest*1100.)-.5)*.10*smoothstep(1.6,.5,gcDist)+(pn(vRest*430.)-.5)*.07; diffuseColor.rgb*=.965+.07*pn(vRest*46.); diffuseColor.rgb*=mix(vec3(1.),vec3(1.03,.96,.94),pn(vRest*120.)*.6);
+if(vWrap!=0.&&abs(vRest.x)>.125&&abs(vRest.x)<.2&&vRest.y>.98&&vRest.y<1.36) discard; /* always beneath the coat */
+if(vWrap>.5&&vRest.y<1.402&&vRest.y>.9&&abs(vRest.x)<.21){ // the swordsman's coat stands open: on a feminine body there is a chest wrap beneath it
+  float w=(vRest.y+(vRest.x*.22+.01*sin(vRest.x*14.))*sign(vRest.z+.001))/.034,f=fract(w); diffuseColor.rgb=vec3(.80,.78,.73)*(.93+.07*pn(vec3(vRest.x*90.,vRest.y*500.,vRest.z*90.)))*(1.-.42*smoothstep(.10,.0,f))*(1.-.12*smoothstep(.75,1.,f)); gcH=f*.8; }`;
 const CLOTH = /* glsl */`
 diffuseColor.rgb=vPal; gcDist=length(vViewPosition); float R=floor(vReg+.5),wv=mod(vInfo.w,10.),cg=step(3.5,wv),pr=floor(vInfo.w/10.+.01); vec3 q=vRest; float a=abs(q.x); gcH=(pn(q*vec3(46.,30.,46.))-.5)*.55;
-if(R==2.||R==3.){ // tops
+if(pr==8.&&R==2.){ // school blazer: shirt, crossed ribbon, lapels, cuffs and pockets, by the numbers it was cut with in tools/people.mjs
+  float y=q.y,v=.058*clamp((y-1.215)/.225,0.,1.),lw=.047*smoothstep(1.2,1.345,y)*(1.-.72*smoothstep(1.382,1.386,y)*(1.-smoothstep(1.4,1.43,y))),fw=fwidth(a)+.0004,f0=step(0.,q.z); vec3 red=vPal,blk=vInfo.w>0.?vTrim:vPal; float b=a>.185?1.43-.6669*(a-.185)+.7452*(q.y-1.43):9.;
+  float shirt=f0*step(1.2,y)*smoothstep(fw,-fw,a-v+.001); float lap=f0*step(1.2,y)*(1.-shirt)*smoothstep(fw,-fw,a-v-lw); lap=max(lap,step(1.452,y)*(1.-shirt)*step(a,.13)); lap=max(lap,step(.2,a)*smoothstep(.0012,-.0012,b-.957)); if(q.z>.0&&a<.16) lap=max(lap,smoothstep(.0012,-.0012,abs(y-1.0-(a-.09)*.12)-.0085)*smoothstep(.0012,-.0012,abs(a-.098)-.034)); if(q.z>.0) lap=max(lap,smoothstep(.0012,-.0012,abs(y-1.315-(q.x-.09)*.1)-.0065)*smoothstep(.0012,-.0012,abs(q.x-.1)-.024));
+  float tie=min(length(vec2(q.x,y)-vec2(.03,1.458)-vec2(-.046,-.083)*clamp(dot(vec2(q.x-.03,y-1.458),vec2(-.046,-.083))/.009005,0.,1.)),length(vec2(q.x,y)-vec2(-.03,1.458)-vec2(.046,-.083)*clamp(dot(vec2(q.x+.03,y-1.458),vec2(.046,-.083))/.009005,0.,1.))); 
+  float cord=length(vec2(q.x,y)-vec2(.056,1.215)-vec2(-.006,.205)*clamp(dot(vec2(q.x-.056,y-1.215),vec2(-.006,.205))/.042061,0.,1.)); lap=max(lap,f0*(1.-shirt)*smoothstep(.0024,.0016,cord));
+  diffuseColor.rgb=mix(red,blk,lap); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.84,.84,.86),shirt); diffuseColor.rgb=mix(diffuseColor.rgb,blk*.8,shirt*smoothstep(.0062,.005,tie)); diffuseColor.rgb*=1.-.45*lap*smoothstep(.0022,.0006,abs(a-v-lw+.0035))*step(1.2,y)*step(a,.13); if(q.z>0.&&y<1.2) { diffuseColor.rgb*=1.-.5*smoothstep(.002,.0006,abs(q.x-.004)); float bt=min(min(length(vec2(q.x-.004,y-1.17)),length(vec2(q.x-.004,y-1.085))),length(vec2(q.x-.004,y-1.0))); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.09,.08,.08),smoothstep(.0098,.0088,bt)); diffuseColor.rgb+=vec3(.16,.14,.1)*smoothstep(.0014,.0005,abs(bt-.0072)); }
+} else if(pr==6.&&R==2.){ // the plain uniform beneath the checkered robe: buttons, a collar line and a white belt
+  float f0=step(0.,q.z),belt=smoothstep(.0015,-.0015,abs(q.y-1.02)-.0185)*step(a,.24),bk=max(abs(q.x)-.021,abs(q.y-1.02)-.0165); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.8,.79,.76),belt); diffuseColor.rgb*=1.-.45*belt*smoothstep(.0016,.0005,abs(abs(q.y-1.02)-.0145)); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.62,.6,.56),f0*step(bk,0.)); diffuseColor.rgb*=1.-.6*f0*smoothstep(.0014,.0004,abs(bk+.004));
+  float by=min(min(abs(q.y-1.13),abs(q.y-1.21)),min(abs(q.y-1.29),abs(q.y-1.37))),bd=length(vec2(q.x-.006,by)); diffuseColor.rgb*=1.-.4*f0*step(1.04,q.y)*smoothstep(.0016,.0004,abs(q.x-.014)); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.55,.44,.2),f0*smoothstep(.0072,.0064,bd));
+} else if(R==2.||R==3.){ // tops
   float arm=smoothstep(.2,.24,a); vec2 d=a-.185>0.?vec2(.7452*(a-.185)+.6669*(q.y-1.43),-.6669*(a-.185)+.7452*(q.y-1.43)):vec2(0.); float ay=mix(q.y,1.43+d.y,arm);
   if(pr==1.) diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(.86,.84,.79),vec3(.05,.05,.07),step(.35,dot(vPal,vec3(.33)))),smoothstep(.46,.5,abs(fract(ay*17.)-.5)*1.+.13));
   else if(pr==2.){ float u=smoothstep(.3,.34,abs(fract(q.x*11.)-.5)),v=smoothstep(.3,.34,abs(fract(ay*11.)-.5)); diffuseColor.rgb*=1.-.34*u-.34*v; diffuseColor.rgb+=vec3(.16)*smoothstep(.47,.49,abs(fract(q.x*11.+.5)-.5))+vec3(.16)*smoothstep(.47,.49,abs(fract(ay*11.+.5)-.5)); }
@@ -85,6 +125,25 @@ if(R==7.){ gcH*=.3; diffuseColor.rgb*=.94+.12*pn(q*70.); } if(R==6.){ gcH*=.2; d
 if(R==2.||R==3.||R==5.){ float knit=(sin(q.y*2600.)*sin((q.x+q.z)*2600.))*smoothstep(1.5,.6,gcDist); if(wv!=3.) diffuseColor.rgb*=1.+.05*knit; gcH+=(pn(q*vec3(95.,70.,95.))-.5)*.10; }
 if(wv==3.&&(R==5.||R==2.)){ float nap=pn(q*vec3(24.,16.,24.))*.6+pn(q*vec3(70.,40.,70.))*.4; diffuseColor.rgb*=.62+.5*nap; gcH*=.5; }
 diffuseColor.rgb*=.95+.1*pn(q*38.);`;
+/** Long garments: woven checks, clouds, a houndstooth skirt, and a lining seen from inside. */
+const ROBE = /* glsl */`
+diffuseColor.rgb=vPal; gcDist=length(vViewPosition); float R=floor(vReg+.5),pr=floor(vInfo.w/10.+.01); vec3 q=vRest; if(pr!=8.){ float o=.1*max(0.,.95-q.y)*smoothstep(1.,.8,q.y); q.x-=o*(2.*smoothstep(-.07-o,.07+o,q.x)-1.); } float a=abs(q.x); gcH=(pn(q*vec3(46.,30.,46.))-.5)*.55; // measured as the cloth hangs, not with the legs apart
+if(R==11.){
+  float arm=smoothstep(.2,.225,a)*step(1.,q.y),b=1.43-.6669*(a-.185)+.7452*(q.y-1.43),al=.185+.7452*(a-.185)+.6669*(q.y-1.43),th=atan(q.x,q.z); vec3 lining=pr==7.?vTrim*.75:vPal*.55;
+  if(pr==6.){ vec2 c=arm>.5?vec2(atan(q.z,al-.2)*6./6.28318+.5,(b-1.43)/.088):vec2(th*12./6.28318+.5,(q.y-1.43)/.088); vec2 s=sin(c*3.14159); float w=max(gcDist*.032,.02); vec2 e=clamp(s/w*.7,-1.,1.); diffuseColor.rgb=mix(vPal,vTrim,.5+.5*e.x*e.y); }
+  else if(pr==7.){ float rr=.17+max(0.,1.-q.y)*.115; vec2 p; if(arm>.5) p=vec2(atan(q.z,al-.2)*.1,b-1.13); else { float v=(q.y-.2)/.415,row=floor(v),u=th*3./6.28318+.5*mod(row,2.),n0=mod(row+mod(floor(u)+3.,3.),2.)*2.-1.; p=vec2((fract(u)-.5)*6.28318*rr/3.*n0,(fract(v)-.5)*.415+.02*n0); if(q.y>1.43) p=vec2(9.); }
+    // My own cloud, in centimetres: puffs over a solid middle, a swept tail, and every other outline running on inwards into a hook.
+    vec2 k=p*91.; if(abs(k.x)<13.&&abs(k.y)<9.){ float d=9.,s=9.,aa=clamp(gcDist*.05,.04,.5); const vec3 pf[9]=vec3[9](vec3(-3.4,1.9,2.9),vec3(.7,3.4,3.1),vec3(4.9,1.7,2.9),vec3(5.9,-2.,2.1),vec3(2.,-2.9,2.4),vec3(-2.,-2.6,2.2),vec3(.6,.3,3.9),vec3(3.4,-.4,3.2),vec3(-3.,-.6,2.6)),tl[3]=vec3[3](vec3(-4.6,-1.2,2.2),vec3(-7.6,-2.2,1.1),vec3(-11.3,-1.5,.05)),ar[8]=vec3[8](vec3(-3.4,1.9,3.32),vec3(-.88,1.938,.8),vec3(4.9,1.7,3.32),vec3(2.446,1.983,.85),vec3(2.,-2.9,2.82),vec3(3.874,-1.747,.62),vec3(-2.,-2.6,2.62),vec3(.01,-2.4,.6)); const vec4 an[8]=vec4[8](vec4(.802,.597,.811,.585),vec4(.234,-.972,.219,.976),vec4(-.771,.636,.839,.544),vec4(-.329,-.944,.219,.976),vec4(.999,.052,.878,.479),vec4(-.325,.946,.219,.976),vec4(.93,-.367,.889,.457),vec4(.121,.993,.219,.976));
+      for(int i=0;i<9;i++) d=min(d,length(k-pf[i].xy)-pf[i].z); for(int i=0;i<2;i++){ vec2 e=tl[i+1].xy-tl[i].xy,o=k-tl[i].xy; float t=clamp(dot(o,e)/dot(e,e),0.,1.); d=min(d,length(o-e*t)-mix(tl[i].z,tl[i+1].z,t)); }
+      for(int i=0;i<8;i++){ vec2 o=k-ar[i].xy,w=vec2(dot(o,an[i].xy),abs(dot(o,vec2(-an[i].y,an[i].x)))); s=min(s,an[i].z*w.y>an[i].w*w.x?length(w-an[i].zw*ar[i].z):abs(length(w)-ar[i].z)); }
+      vec3 pale=vec3(.80,.78,.75); float body=smoothstep(aa,-aa,d-1.02),rim=smoothstep(aa,-aa,abs(d-.5)-.36),red=smoothstep(aa,-aa,d)*smoothstep(-aa,aa,s-.5),hook=smoothstep(aa,-aa,s-.34)*smoothstep(aa,-aa,d-.6); diffuseColor.rgb=mix(vPal,vPal*.4,body); diffuseColor.rgb=mix(diffuseColor.rgb,vTrim,red); diffuseColor.rgb=mix(diffuseColor.rgb,pale,max(rim,hook)); }
+    if(q.z>0.&&q.y<1.44) diffuseColor.rgb=mix(diffuseColor.rgb,vTrim,smoothstep(.0052,.004,q.y>.74?a:9.)); if(vHem<.0065&&(q.y>1.4||a<.09)) diffuseColor.rgb=vTrim; }
+  else if(pr==8.){ vec2 c=vec2(th*140./6.28318,q.y*132.),g=floor(c),f=fract(c); float w=mod(g.x,2.),h0=mod(g.y,2.),t=step(.5,fract((f.x+f.y)*1.)),hd=w*h0+(w*(1.-h0)+(1.-w)*h0)*t; hd=mix(hd,.5,smoothstep(1.6,5.,gcDist)); diffuseColor.rgb=mix(vPal,vTrim,hd); if(q.y>.972) diffuseColor.rgb=vTrim; diffuseColor.rgb*=1.-.4*smoothstep(.0018,.0005,abs(q.y-.972)); }
+  else if(pr==9.){ float open=q.y>1.04?1.:step(a,.12)*step(q.y,.64); if(q.y>1.04&&a<.2&&vHem<.032) diffuseColor.rgb=mix(vPal,vTrim,.85); diffuseColor.rgb*=1.-.4*smoothstep(.0016,.0004,abs(vHem-.032))*step(1.04,q.y); if(q.y<1.04&&q.z>0.) diffuseColor.rgb*=1.-.5*smoothstep(.0025,.0006,a)*(1.-open); }
+  if(pr!=8.) diffuseColor.rgb*=1.-.35*smoothstep(.0014,.0004,abs(vHem-.0155));
+  if(!gl_FrontFacing) diffuseColor.rgb=lining*.8;
+}
+float knit=(sin(q.y*2600.)*sin((q.x+q.z)*2600.))*smoothstep(1.5,.6,gcDist); diffuseColor.rgb*=1.+.05*knit; gcH+=(pn(q*vec3(95.,70.,95.))-.5)*.10; diffuseColor.rgb*=.93+.14*pn(q*38.);`;
 /** Fine strands run along every lock; between them, towards the tips, you can see through. */
 const HAIR = /* glsl */`
 gcDist=length(vViewPosition); vec3 q=vRest; if(vInfo.z>.5&&q.y>1.735+q.z*.1) discard; float lockId=ph(floor(vec3(vCurl.z*37.,1.,1.))),lane=vCurl.x*7.+vCurl.z*19.,st=pn(vec3(lane*1.4,vCurl.y*5.,vCurl.z*7.)),fine=pn(vec3(lane*4.2,vCurl.y*7.,3.));
@@ -100,30 +159,32 @@ float lidAt=mix(.0128,-.0052,vShut), lid=smoothstep(lidAt-.0006,lidAt+.0006,vRes
 interface Batch { mesh: THREE.Mesh<THREE.InstancedBufferGeometry>; row: THREE.InstancedBufferAttribute; n: number; shade: number }
 /** One draw per garment and level of detail, however many people wear it. */
 export class PeopleMeshes {
-  readonly group = new THREE.Group(); private batches: Batch[][] = [];
+  readonly group = new THREE.Group(); private batches: Batch[][] = []; /** The costumes have arrived. */ dressed = false; private build: (name: PartName, from: Sculpts) => Batch[];
   constructor(bones: THREE.DataTexture, max: number) {
-    if (!file) throw new Error('People meshes are not loaded'); const u = { uBones: { value: bones } }, { head, body } = file;
-    const common = { uniforms: u, vertexPars: VPARS, vertexNormal: 'vec3 rawN=normal.xyz; float normalAo=clamp(normalAoRaw,0.,1.); pbSkin(); objectNormal=normalize(mat3(pbM)*rawN);', vertexMain: VMAIN };
+    if (!file) throw new Error('People meshes are not loaded'); const u = { uBones: { value: bones } }, base = file;
+    const common = { uniforms: u, vertexPars: VPARS, vertexNormal: 'vec3 rawN=normal.xyz; float normalAo=clamp(normalAoRaw,0.,1.); pbSkin(); objectNormal=pbFace(rawN);', vertexMain: VMAIN };
     const mk = (key: string, color: string, rough: string, light: string, bump: number, main = VMAIN, more = '', moreF = '') => patch(new THREE.MeshStandardMaterial(), { key: 'p-' + key, ...common, vertexMain: main, vertexPars: 'attribute float aAo;\n#define normalAoRaw aAo\n' + more + VPARS, fragPars: moreF + FPARS, fragColor: color, fragRough: rough, fragNormal: bump ? `if(gcDist<14.) normal=bumpBy(normal,gcH*${bump.toFixed(5)},smoothstep(14.,5.,gcDist));` : '', fragLight: light });
     const rim = 'float nv=clamp(dot(normal,normalize(vViewPosition)),0.,1.);';
-    const skin = mk('skin', SKIN, 'roughnessFactor=mix(.56,.44,smoothstep(1.6,1.75,vRest.y)*smoothstep(.06,.1,vRest.z))+gcH*.12;', `${LIGHT} { ${rim} vec3 L=directionalLights[0].direction; float w=dot(normal,L); reflectedLight.directDiffuse+=diffuseColor.rgb*directionalLights[0].color*vec3(.1,.03,.015)*exp(-w*w*22.)*vAo*RECIPROCAL_PI; reflectedLight.indirectDiffuse+=diffuseColor.rgb*reflectedLight.indirectDiffuse*vec3(.22,.12,.09)*pow(1.-nv,3.); }`, 0.00045, withPal(1));
-    const cloth = mk('cloth', CLOTH, 'roughnessFactor=vReg>6.5&&vReg<7.5?.5:vReg>9.5&&vReg<10.5?(abs(vRest.x)>.4||(vRest.z>.055&&vRest.y>1.635&&vRest.y<1.71)?.22:.64):vReg>8.5&&vReg<9.5?.38:.88;', `${LIGHT} { ${rim} float nap=(vReg<2.5&&vReg>1.5||vReg>4.5&&vReg<5.5)&&mod(vInfo.w,10.)==3.?1.:0.; reflectedLight.indirectDiffuse+=reflectedLight.indirectDiffuse*pow(1.-nv,3.)*mix(.55,3.2,nap); reflectedLight.directDiffuse+=reflectedLight.directDiffuse*pow(1.-nv,2.5)*2.6*nap; }`, 0.0042);
+    const skin = mk('skin', SKIN, 'roughnessFactor=mix(.56,.44,smoothstep(1.6,1.75,vRest.y)*smoothstep(.06,.1,vRest.z))+gcH*.12; if(vWrap>.5&&vRest.y<1.402&&vRest.y>.9&&abs(vRest.x)<.21) roughnessFactor=.9;', `${LIGHT} { ${rim} vec3 L=directionalLights[0].direction; float w=dot(normal,L); reflectedLight.directDiffuse+=diffuseColor.rgb*directionalLights[0].color*vec3(.1,.03,.015)*exp(-w*w*22.)*vAo*RECIPROCAL_PI; reflectedLight.indirectDiffuse+=diffuseColor.rgb*reflectedLight.indirectDiffuse*vec3(.22,.12,.09)*pow(1.-nv,3.); }`, 0.00045, withPal(1) + ' { float iw=texelFetch(uBones,ivec2(62,int(pbRow)),0).w; vWrap=floor(iw/10.+.01)==9.?(mod(iw,10.)>8.5?1.:-1.):0.; }', 'flat varying float vWrap;\n', 'flat varying float vWrap;\n');
+    const TRIM = ' vTrim=texelFetch(uBones,ivec2(63,int(pbRow)),0).rgb;', cloth = mk('cloth', CLOTH, 'roughnessFactor=vReg>6.5&&vReg<7.5?.5:vReg>9.5&&vReg<10.5?(abs(vRest.x)>.4||(vRest.z>.055&&vRest.y>1.635&&vRest.y<1.71)?.22:.64):vReg>8.5&&vReg<9.5?.38:.88;', `${LIGHT} { ${rim} float nap=(vReg<2.5&&vReg>1.5||vReg>4.5&&vReg<5.5)&&mod(vInfo.w,10.)==3.?1.:0.; reflectedLight.indirectDiffuse+=reflectedLight.indirectDiffuse*pow(1.-nv,3.)*mix(.55,3.2,nap); reflectedLight.directDiffuse+=reflectedLight.directDiffuse*pow(1.-nv,2.5)*2.6*nap; }`, 0.0042, VMAIN + TRIM, 'flat varying vec3 vTrim;\n', 'flat varying vec3 vTrim;\n');
+    const robe = mk('robe', ROBE, 'roughnessFactor=.86;', `${LIGHT} { ${rim} reflectedLight.indirectDiffuse+=reflectedLight.indirectDiffuse*pow(1.-nv,3.)*.5; }`, 0.0042, VMAIN + TRIM, 'flat varying vec3 vTrim;\n', 'flat varying vec3 vTrim;\n'); robe.side = THREE.DoubleSide; robe.shadowSide = THREE.BackSide;
     const hair = mk('hair', HAIR, 'roughnessFactor=.62;', `${LIGHT} ${SHEEN} reflectedLight.indirectSpecular*=vPal*1.6+.08;`, 0, `${VMAIN} vPal=texelFetch(uBones,ivec2(49,int(pbRow)),0).rgb; vReg=aM.w; vTan=normalize(normalMatrix*(mat3(pbM)*(aT.xyz/127.))); float hs=dot(aP.xyz,vec3(.0137,.0071,.0191)); vCurl=vec4(aT.w/127.,aS.w/255.,aM.w>1.5?floor(float(gl_VertexID)/48.)*.37:hs*.02,fract(sin(floor(float(gl_VertexID)/48.)*12.9898)*43758.5)); if(aM.w<1.5) vCurl.w=.5;`, 'attribute vec4 aT; varying vec3 vTan; varying vec4 vCurl;\n', 'varying vec3 vTan; varying vec4 vCurl;\n'), eyes = mk('eyes', EYES, 'roughnessFactor=mix(.1,.6,lid);', `${LIGHT} reflectedLight.indirectSpecular*=.4;`, 0, withPal(4) + ' vShut=texelFetch(uBones,ivec2(61,int(pbRow)),0).w; vLid=texelFetch(uBones,ivec2(48,int(pbRow)),0).rgb;', 'varying float vShut; varying vec3 vLid;\n', 'varying float vShut; varying vec3 vLid;\n');
     hair.side = THREE.DoubleSide; const depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }); depth.onBeforeCompile = (s) => { Object.assign(s.uniforms, u); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\n' + VPARS).replace('#include <begin_vertex>', 'pbSkin(); vec3 transformed=pbPos(normal.xyz);'); };
-    PARTS.forEach((name) => {
+    this.build = (name, { head, body }) => {
       const lods = head.items[name]; if (!lods) throw new Error('Missing sculpt ' + name);
-      this.batches.push(lods.map((l, k) => {
+      return lods.map((l, k) => {
         const g = new THREE.InstancedBufferGeometry(), P = new THREE.BufferAttribute(new Int16Array(body, l.p, l.n * 4), 4), Q = new Int8Array(body, l.q, l.n * 4), nor = new THREE.BufferAttribute(Q, 4, true), ao = new Uint8Array(l.n); for (let v = 0; v < l.n; v++) ao[v] = Math.max(0, Q[v * 4 + 3]) * 2;
         g.setAttribute('position', P); g.setAttribute('aP', P); g.setAttribute('normal', nor); g.setAttribute('aAo', new THREE.BufferAttribute(ao, 1, true)); g.setAttribute('aM', new THREE.BufferAttribute(new Int8Array(body, l.m, l.n * 4), 4)); g.setAttribute('aS', new THREE.BufferAttribute(new Uint8Array(body, l.s, l.n * 4), 4)); if (l.t !== undefined) g.setAttribute('aT', new THREE.BufferAttribute(new Int8Array(body, l.t, l.n * 4), 4)); g.setIndex(new THREE.BufferAttribute(l.w === 2 ? new Uint16Array(body, l.idx, l.i) : new Uint32Array(body, l.idx, l.i), 1));
         const row = new THREE.InstancedBufferAttribute(new Float32Array(max), 1); row.setUsage(THREE.DynamicDrawUsage); g.setAttribute('aRow', row); g.instanceCount = 0;
-        const m = new THREE.Mesh(g, name === 'eyes' ? eyes : /^(hair|brows)/.test(name) ? hair : ['head', 'headf', 'hands', 'grip', 'arms', 'forearms', 'yoke', 'torso', 'chest', 'legs', 'thighs'].includes(name) ? skin : cloth); m.customDepthMaterial = depth; m.frustumCulled = false; m.castShadow = !/^(eyes|chest|brows)/.test(name) && k >= SHADE; m.receiveShadow = true; m.visible = false; m.name = `${name}-${k}`; this.group.add(m); const b: Batch = { mesh: m, row, n: 0, shade: 0 }; m.onBeforeShadow = () => { g.instanceCount = b.n + b.shade; }; m.onAfterShadow = () => { g.instanceCount = b.n; }; return b;
-      }));
-    });
+        const m = new THREE.Mesh(g, name === 'eyes' ? eyes : /^(hair|brows)/.test(name) ? hair : ['head', 'headf', 'hands', 'grip', 'arms', 'forearms', 'yoke', 'torso', 'chest', 'legs', 'thighs'].includes(name) ? skin : ROBES.has(name) ? robe : cloth); m.customDepthMaterial = depth; m.frustumCulled = false; m.castShadow = !/^(eyes|chest|brows)/.test(name) && k >= SHADE; m.receiveShadow = true; m.visible = false; m.name = `${name}-${k}`; this.group.add(m); const b: Batch = { mesh: m, row, n: 0, shade: 0 }; m.onBeforeShadow = () => { g.instanceCount = b.n + b.shade; }; m.onAfterShadow = () => { g.instanceCount = b.n; }; return b;
+      });
+    };
+    for (const name of PARTS) this.batches.push(COSTUME_PARTS.has(name) ? [] : this.build(name, base));
   }
   private dark: [number, number][] = [];
-  begin() { this.dark.length = 0; for (const b of this.batches) for (const l of b) l.n = l.shade = 0; }
+  begin() { if (wardrobe && !this.dressed) { for (const n of COSTUME_PARTS) this.batches[PARTS.indexOf(n)] = this.build(n, wardrobe); this.dressed = true; } this.dark.length = 0; for (const b of this.batches) for (const l of b) l.n = l.shade = 0; }
   /** Cast a shadow without being drawn. */
   shadow(part: number, row: number) { this.dark.push([part, row]); }
-  add(part: number, lod: number, row: number) { const b = this.batches[part][lod]; (b.row.array as Float32Array)[b.n++] = row; }
-  end() { for (const [k, b] of this.batches.entries()) { const s = b[SHADE]; if (s.mesh.castShadow) { for (const near of b.slice(0, SHADE)) for (let i = 0; i < near.n; i++) (s.row.array as Float32Array)[s.n + s.shade++] = (near.row.array as Float32Array)[i]; for (const [p, r] of this.dark) if (p === k) (s.row.array as Float32Array)[s.n + s.shade++] = r; } for (const l of b) { const n = l.n + l.shade; l.mesh.visible = n > 0; l.mesh.geometry.instanceCount = l.n; if (n) { l.row.clearUpdateRanges(); l.row.addUpdateRange(0, n); l.row.needsUpdate = true; } } } }
+  add(part: number, lod: number, row: number) { const b = this.batches[part][lod]; if (b) (b.row.array as Float32Array)[b.n++] = row; }
+  end() { for (const [k, b] of this.batches.entries()) { if (!b.length) continue; const s = b[SHADE]; if (s.mesh.castShadow) { for (const near of b.slice(0, SHADE)) for (let i = 0; i < near.n; i++) (s.row.array as Float32Array)[s.n + s.shade++] = (near.row.array as Float32Array)[i]; for (const [p, r] of this.dark) if (p === k) (s.row.array as Float32Array)[s.n + s.shade++] = r; } for (const l of b) { const n = l.n + l.shade; l.mesh.visible = n > 0; l.mesh.geometry.instanceCount = l.n; if (n) { l.row.clearUpdateRanges(); l.row.addUpdateRange(0, n); l.row.needsUpdate = true; } } } }
 }

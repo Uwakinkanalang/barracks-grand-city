@@ -31,7 +31,7 @@ function whole(m) { const n = m.pos.length / 3, up = new Int32Array(n).map((_, i
 export function rims(idx) { const next = new Map(), seen = new Set(); for (const e of edges(idx)) if (e.d < 0) next.set(e.a, e.b); const out = []; for (const s of next.keys()) { if (seen.has(s)) continue; const r = []; let v = s; while (v !== undefined && !seen.has(v)) { seen.add(v); r.push(v); v = next.get(v); } if (r.length > 5) out.push(r); } return out; }
 
 /** Cut the open garment out of its uncut shape, with clean edges exactly on the hem line. */
-function cutout(o, cell) {
+export function cutout(o, cell) {
   let m = whole(keep(mesh(o.f, o.lo, o.hi, cell), (x, y, z) => o.cut(x, y, z) < cell * 0.3)); const e0 = 0.002;
   // Triangles that hang on by one side make a ragged edge: trim them.
   for (let r = 0; r < 6; r++) { const open = new Set(); for (const e of edges(m.idx)) if (e.d < 0) open.add(key(e.a, e.b)); const idx = []; for (let i = 0; i < m.idx.length; i += 3) { const [p, q, t] = [m.idx[i], m.idx[i + 1], m.idx[i + 2]]; if (open.has(key(p, q)) + open.has(key(q, t)) + open.has(key(t, p)) < 2) idx.push(p, q, t); } if (idx.length === m.idx.length) break; m = whole({ ...m, idx: new Uint32Array(idx) }); }
@@ -76,7 +76,11 @@ export function drape(o) {
   const big = o.fold ?? 0.0155, rough = settle(cutout(o, big), o, o.steps ?? 150); rough.reach = big * 1.7; const m = settle(cutout(o, o.cell), o, 22, rough), { pos: P, near, hem, n } = m;
   for (let r = 0; r < (o.iron ?? 3); r++) for (const k of [0.5, -0.52]) { const old = P.slice(); for (let v = 0; v < n; v++) { if (hem[v] === 0) continue; const i = v * 3; let x = 0, y = 0, z = 0; for (const w of near[v]) { x += old[w * 3]; y += old[w * 3 + 1]; z += old[w * 3 + 2]; } const c = near[v].length; P[i] += (x / c - old[i]) * k; P[i + 1] += (y / c - old[i + 1]) * k; P[i + 2] += (z / c - old[i + 2]) * k; } }
   for (const ring of rims(m.idx)) for (let r = 0; r < 3; r++) { const old = ring.map((v) => [P[v * 3], P[v * 3 + 1], P[v * 3 + 2]]), L = ring.length; ring.forEach((v, k) => { for (let c = 0; c < 3; c++) P[v * 3 + c] = old[k][c] * 0.4 + (old[(k + L - 1) % L][c] + old[(k + 1) % L][c]) * 0.3; }); }
-  m.nor = normals(m);
+  return finish(m, o);
+}
+/** Raise the hems of a settled garment, shade its folds, and give it an edge with thickness. */
+export function finish(m, o) {
+  const { pos: P, near, hem, n } = m; m.nor = normals(m);
   if (o.raise) { const H = m.home; for (let v = 0; v < n; v++) { const i = v * 3, h = o.raise(H[i], H[i + 1], H[i + 2], hem[v]); P[i] += m.nor[i] * h; P[i + 1] += m.nor[i + 1] * h; P[i + 2] += m.nor[i + 2] * h; } m.nor = normals(m); }
   // Folds are darker inside: how far each point lies below its surroundings, near and a little further off.
   let H = new Float32Array(n); for (let v = 0; v < n; v++) { const i = v * 3; let x = 0, y = 0, z = 0; for (const w of near[v]) { x += P[w * 3]; y += P[w * 3 + 1]; z += P[w * 3 + 2]; } const c = near[v].length || 1; H[v] = hem[v] < 0.004 ? 0 : (x / c - P[i]) * m.nor[i] + (y / c - P[i + 1]) * m.nor[i + 1] + (z / c - P[i + 2]) * m.nor[i + 2]; }
