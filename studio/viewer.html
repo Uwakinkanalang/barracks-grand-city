@@ -1,0 +1,24 @@
+<!doctype html>
+<meta charset="utf-8"><title>Character viewer</title>
+<style>body{margin:0;background:#cfd3d6;font:14px system-ui;color:#1c1f22}canvas{display:block}#ui{position:fixed;left:16px;top:16px;display:grid;gap:8px;width:190px}label{display:grid;gap:2px}</style>
+<div id="ui"></div>
+<script type="importmap">{"imports":{"three":"/node_modules/three/build/three.module.js","three/addons/":"/node_modules/three/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from 'three'; import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'; import { OrbitControls } from 'three/addons/controls/OrbitControls.js'; import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+const name = new URLSearchParams(location.search).get('name') || 'sample', ui = document.getElementById('ui');
+const r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); r.toneMapping = THREE.ACESFilmicToneMapping; r.shadowMap.enabled = true; document.body.append(r.domElement);
+const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(30, 1, 0.05, 50), orbit = new OrbitControls(cam, r.domElement); scene.background = new THREE.Color('#cfd3d6');
+scene.environment = new THREE.PMREMGenerator(r).fromScene(new RoomEnvironment()).texture; scene.environmentIntensity = 0.55;
+const key = new THREE.DirectionalLight('#fff4e6', 2.2); key.position.set(1.6, 3, 2.4); key.castShadow = true; key.shadow.mapSize.set(2048, 2048); key.shadow.bias = -0.0004; key.shadow.normalBias = 0.01; Object.assign(key.shadow.camera, { left: -1.4, right: 1.4, top: 2.2, bottom: -1, far: 8 }); scene.add(key);
+const floor = new THREE.Mesh(new THREE.CircleGeometry(3, 64), new THREE.MeshStandardMaterial({ color: '#b9bec2', roughness: 1 })); floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; scene.add(floor);
+const size = () => { r.setSize(innerWidth, innerHeight); cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); }; size(); addEventListener('resize', size);
+const look = (y, d, a = 0) => { orbit.target.set(0, y, 0); cam.position.set(Math.sin(a) * d, y + 0.05 * d, Math.cos(a) * d); orbit.update(); }; look(0.9, 4.2, 0.35);
+try {
+  const g = await new GLTFLoader().loadAsync(`./characters/${name}.glb`), bones = {}, skins = []; scene.add(g.scene);
+  g.scene.traverse((o) => { if (o.isBone) bones[o.name] = o; if (o.isSkinnedMesh) { o.castShadow = o.receiveShadow = true; o.frustumCulled = false; skins.push(o); } });
+  const face = (n, v) => { for (const s of skins) s.morphTargetInfluences[s.morphTargetDictionary[n]] = v; };
+  for (const n of Object.keys(skins[0].morphTargetDictionary)) { const l = document.createElement('label'), i = Object.assign(document.createElement('input'), { type: 'range', min: 0, max: 1, step: 0.01, value: 0 }); l.append(n, i); i.oninput = () => face(n, +i.value); ui.append(l); }
+  window.view = { THREE, scene, cam, bones, skins, face, look, r, draw: () => { r.render(scene, cam); return r.info.render.triangles; } };
+} catch (e) { ui.textContent = 'This character could not be opened: ' + e.message; window.failed = e.message; }
+r.setAnimationLoop(() => { orbit.update(); r.render(scene, cam); });
+</script>
