@@ -33,8 +33,13 @@ export class Rng {
   pick<T>(a: readonly T[]): T { return a[Math.floor(this.next() * a.length)]; }
   chance(p: number) { return this.next() < p; }
 }
-export const rand = (a: number, b: number) => a + Math.random() * (b - a);
-export const pick = <T,>(a: readonly T[]): T => a[Math.floor(Math.random() * a.length)];
+let fixed: Rng | null = null;
+/** A number from 0 to 1, by chance. Inside `seeded` it is the same row of numbers every time. */
+export const chance = () => (fixed ? fixed.next() : Math.random());
+/** Run `f` with chance fixed by a number, so that every player's game comes up with the same thing. */
+export function seeded<T>(seed: number, f: () => T): T { const was = fixed; fixed = new Rng(seed); try { return f(); } finally { fixed = was; } }
+export const rand = (a: number, b: number) => a + chance() * (b - a);
+export const pick = <T,>(a: readonly T[]): T => a[Math.floor(chance() * a.length)];
 /** Make text from elsewhere, such as another player's name, safe to place in the page. */
 export const esc = (s: string) => s.replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';');
 /** The sign in front of amounts. Bcash and game money are both counted in pesos. */

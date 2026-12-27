@@ -28,6 +28,8 @@ export function gapSpeed(v: Vehicle, w: DriveWorld, limit: number, pad = 0.35): 
 export class TrafficBrain implements Brain {
   private pts: Pt[] = []; private i = 0; private edge: REdge; private dir: 1 | -1; private lane: number; stuck = 0; panic = 0; private mood = 0.86 + Math.random() * 0.24; private blocked = 0;
   constructor(private w: DriveWorld, edge: REdge, dir: 1 | -1, lane: number, t: number) { this.edge = edge; this.dir = dir; this.lane = lane; this.pushLane(t); }
+  /** Someone who carries on along the road the vehicle is on. */
+  static join(w: DriveWorld, v: Vehicle) { const n = w.nav.nearestEdge(v.x, v.z, (e) => e.traffic), dir = Math.sin(v.heading) * n.edge.dx + Math.cos(v.heading) * n.edge.dz > 0 ? 1 : -1; return new TrafficBrain(w, n.edge, dir as 1, 0, (dir > 0 ? n.t : n.edge.len - n.t) + 6); }
   static lanePoint(e: REdge, dir: 1 | -1, lane: number, t: number) { const o = e.lanes[Math.min(lane, e.lanes.length - 1)], dx = e.dx * dir, dz = e.dz * dir, x0 = dir > 0 ? e.x1 : e.x2, z0 = dir > 0 ? e.z1 : e.z2; return { x: x0 + dx * t - dz * o, z: z0 + dz * t + dx * o, heading: Math.atan2(dx, dz) }; }
   private pushLane(from: number) {
     const e = this.edge, { nodes, edges } = this.w.nav.city, end = nodes[this.dir > 0 ? e.b : e.a], start = nodes[this.dir > 0 ? e.a : e.b], v = e.speed * this.mood, L = (t: number) => TrafficBrain.lanePoint(e, this.dir, this.lane, t), stopT = e.len - end.r - 7.8;

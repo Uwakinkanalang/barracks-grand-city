@@ -1,7 +1,7 @@
 import type { Sight } from './sight';
 import * as THREE from 'three';
 import type { Appearance, WeaponId } from '../core/store';
-import { clamp01, pick, rand, wrapAngle } from '../core/math';
+import { chance, clamp01, pick, rand, seeded, wrapAngle } from '../core/math';
 import { Detail } from './detail';
 import { Gait, HIP, STAND, Sole, TURN, bend } from './gait';
 import { patch } from './shared';
@@ -61,7 +61,7 @@ export function dress(look: Appearance, id: string) { const was = OUTFITS.find((
 export function starter(look: Appearance, roll = Math.random) { const free = OUTFITS.filter((o) => !o.price && !o.costume); return dress({ ...look, accessory: 0 }, free[Math.floor(roll() * free.length)].id); }
 export const HAIR_NAMES = ['Shaved', 'Short Crop', 'Buzz Cut', 'Long', 'Top Knot', 'Afro', 'Mohawk'];
 /** Everything the renderer needs to dress one person. */
-export interface Look { pal: Float32Array; parts: number[]; gender: number; scale: number; bulk: number; shape: number; hair: number; print: number; weave: number; /** Second colour of a costume's pattern. */ trim: number[]; /** What to draw instead while the costumes are still on their way. */ spare?: Look; /** Muscle, shoulders, waist and hips, from -1 to 1. */ build: number[]; /** A face of their own, see faces.ts. */ face?: number[]; faceKey?: string }
+export interface Look { /** The word this look was made from, see `mint`. */ code?: string; pal: Float32Array; parts: number[]; gender: number; scale: number; bulk: number; shape: number; hair: number; print: number; weave: number; /** Second colour of a costume's pattern. */ trim: number[]; /** What to draw instead while the costumes are still on their way. */ spare?: Look; /** Muscle, shoulders, waist and hips, from -1 to 1. */ build: number[]; /** A face of their own, see faces.ts. */ face?: number[]; faceKey?: string }
 const HEX = /^#[0-9a-f]{6}$/i, col = new THREE.Color(), bit = (n: PartName) => PARTS.indexOf(n), EYES = ['#4a3020', '#5c3d22', '#3b2a1c', '#6a7a4a', '#5a7f9c', '#7a6a4c'];
 interface Extras { print?: number; weave?: number; bulk?: number; shape?: number; eyes?: string }
 function makeLook(gender: number, skin: string, hair: number, hairColor: string, o: Outfit, parts: Extra[], acc: string, scale = 1, x: Extras = {}): Look {
@@ -81,27 +81,33 @@ export function lookFrom(a: Appearance): Look {
 }
 const TOPS = ['#c9544a', '#3d6fa3', '#e6dfd0', '#4b8a64', '#2d3038', '#d8a23c', '#7d5a9a', '#c77f9b', '#8c9aa6', '#6f4b3a', '#e2e6ea', '#1f4a56'], PANTS = ['#2f3b52', '#3b3a38', '#6b6250', '#1f2127', '#8a7a5e', '#4c5a6a', '#5b3f35'];
 /** Picks one of `l`, each as often as its weight says. */
-const weigh = <T,>(l: readonly T[], w: number[]): T => { let r = Math.random() * w.reduce((a, b) => a + b, 0); for (let i = 0; i < w.length; i++) if ((r -= w[i]) < 0) return l[i]; return l[0]; };
+const weigh = <T,>(l: readonly T[], w: number[]): T => { let r = chance() * w.reduce((a, b) => a + b, 0); for (let i = 0; i < w.length; i++) if ((r -= w[i]) < 0) return l[i]; return l[0]; };
 /** Skin and hair as you would see them on a street in Manila. */
 const localSkin = () => weigh(SKINS, [3, 20, 34, 29, 12, 2]), localHair = () => weigh(HAIR_COLORS, [66, 16, 5, 2, 1, 7, 2, 0.5, 0.5]);
 export function randomLook(kind: 'ped' | 'beach' = 'ped'): Look {
-  const g = Math.random() < 0.5 ? 1 : 0, top = pick(TOPS), pants = pick(PANTS), long = Math.random() < 0.14, shorts = kind === 'beach' || Math.random() < 0.42, tank = kind === 'beach' ? Math.random() < 0.7 : Math.random() < 0.18, skin = localSkin(), parts: Extra[] = [];
-  if (Math.random() < 0.16) parts.push(PART.cap); if (Math.random() < 0.14) parts.push(PART.shades); if (Math.random() < 0.12) parts.push(PART.pack); if (long && Math.random() < 0.5) parts.push(Math.random() < 0.35 ? PART.ziptop : PART.jacket); if (Math.random() < 0.18) parts.push(PART.watch); const cargo = !shorts && Math.random() < 0.25; if (cargo) parts.push(PART.cargo);
-  const bare = kind === 'beach' && !g && Math.random() < 0.6, hair = parts.includes(PART.cap) ? 2 : g ? pick([3, 3, 4, 1, 5]) : pick([1, 1, 2, 2, 0, 5, 6, 3]);
-  return makeLook(g, skin, hair, localHair(), { id: '', name: '', price: 0, top: bare ? S : top, sleeve: tank || bare ? S : top, fore: long && !tank && !bare ? top : S, pants, shin: shorts ? S : pants, shoe: pick(['#2a2522', '#e4e0d6', '#7a4a34', '#34424f']), accent: pick(['#26241f', '#e8e4da', '#6f5a40']) }, parts, pick(TOPS), rand(0.95, 1.05), { print: pick([0, 0, 0, 1, 2, 3, 3]), weave: cargo ? 4 : ['#2f3b52', '#4c5a6a'].includes(pants) ? 1 : 0, bulk: Math.random() < 0.3 ? rand(0.4, 1) : rand(-0.25, 0.35), shape: Math.random() });
+  const g = chance() < 0.5 ? 1 : 0, top = pick(TOPS), pants = pick(PANTS), long = chance() < 0.14, shorts = kind === 'beach' || chance() < 0.42, tank = kind === 'beach' ? chance() < 0.7 : chance() < 0.18, skin = localSkin(), parts: Extra[] = [];
+  if (chance() < 0.16) parts.push(PART.cap); if (chance() < 0.14) parts.push(PART.shades); if (chance() < 0.12) parts.push(PART.pack); if (long && chance() < 0.5) parts.push(chance() < 0.35 ? PART.ziptop : PART.jacket); if (chance() < 0.18) parts.push(PART.watch); const cargo = !shorts && chance() < 0.25; if (cargo) parts.push(PART.cargo);
+  const bare = kind === 'beach' && !g && chance() < 0.6, hair = parts.includes(PART.cap) ? 2 : g ? pick([3, 3, 4, 1, 5]) : pick([1, 1, 2, 2, 0, 5, 6, 3]);
+  return makeLook(g, skin, hair, localHair(), { id: '', name: '', price: 0, top: bare ? S : top, sleeve: tank || bare ? S : top, fore: long && !tank && !bare ? top : S, pants, shin: shorts ? S : pants, shoe: pick(['#2a2522', '#e4e0d6', '#7a4a34', '#34424f']), accent: pick(['#26241f', '#e8e4da', '#6f5a40']) }, parts, pick(TOPS), rand(0.95, 1.05), { print: pick([0, 0, 0, 1, 2, 3, 3]), weave: cargo ? 4 : ['#2f3b52', '#4c5a6a'].includes(pants) ? 1 : 0, bulk: chance() < 0.3 ? rand(0.4, 1) : rand(-0.25, 0.35), shape: chance() });
 }
 export type Role = 'cop' | 'swat' | 'gang' | 'boss' | 'clerk' | 'medic';
 export function roleLook(role: Role): Look {
-  const g = Math.random() < 0.4 ? 1 : 0, skin = localSkin(), hc = pick(HAIR_COLORS.slice(0, 2)), O = (top: string, pants: string, accent: string, shoe = '#17161a', fore = top): Outfit => ({ id: '', name: '', price: 0, top, sleeve: top, fore, pants, shin: pants, shoe, accent });
+  const g = chance() < 0.4 ? 1 : 0, skin = localSkin(), hc = pick(HAIR_COLORS.slice(0, 2)), O = (top: string, pants: string, accent: string, shoe = '#17161a', fore = top): Outfit => ({ id: '', name: '', price: 0, top, sleeve: top, fore, pants, shin: pants, shoe, accent });
   switch (role) {
-    case 'cop': return makeLook(g, skin, 2, hc, O('#33507a', '#1d2536', '#12151c', '#121216', S), [PART.officer, PART.vest, PART.boots], '#1a2233', 1, { bulk: rand(-0.1, 0.4), shape: Math.random() });
+    case 'cop': return makeLook(g, skin, 2, hc, O('#33507a', '#1d2536', '#12151c', '#121216', S), [PART.officer, PART.vest, PART.boots], '#1a2233', 1, { bulk: rand(-0.1, 0.4), shape: chance() });
     case 'swat': return makeLook(g, skin, 2, hc, O('#23272c', '#23272c', '#0f1114'), [PART.cap, PART.vest, PART.shades, PART.bandana, PART.boots], '#15181c', 1.03, { bulk: 0.3 });
-    case 'gang': return makeLook(g, skin, pick([1, 2, 6, 3]), hc, O(pick(['#2a2a2e', '#59331f', '#3a3f45']), pick(['#22252b', '#3b362e']), '#c9782c', '#221e1a', Math.random() < 0.5 ? S : '#2a2a2e'), [PART.jacket, ...(Math.random() < 0.6 ? [PART.bandana] : [])], '#c9782c', rand(0.98, 1.05), { bulk: rand(-0.1, 0.7), shape: Math.random(), weave: 1 });
+    case 'gang': return makeLook(g, skin, pick([1, 2, 6, 3]), hc, O(pick(['#2a2a2e', '#59331f', '#3a3f45']), pick(['#22252b', '#3b362e']), '#c9782c', '#221e1a', chance() < 0.5 ? S : '#2a2a2e'), [PART.jacket, ...(chance() < 0.6 ? [PART.bandana] : [])], '#c9782c', rand(0.98, 1.05), { bulk: rand(-0.1, 0.7), shape: chance(), weave: 1 });
     case 'boss': return makeLook(0, '#c08a62', 1, '#8d8a86', O('#efe9dc', '#efe9dc', '#c9782c', '#5a3020'), [PART.jacket, PART.shades], '#c9782c', 1.04, { bulk: 0.75, shape: 0.8 });
     case 'medic': return makeLook(g, skin, g ? 4 : 1, hc, O('#dfe8ea', '#2c6a72', '#c8372c', '#f0f0ec'), [], '#c8372c');
     default: return makeLook(g, skin, g ? 3 : 1, hc, O('#e8e4da', '#33363d', '#8c2f2a', '#1c1a18', S), [], '#8c2f2a');
   }
 }
+/** Somebody made up from a word such as "ped:1234". The same word gives the same person in every player's game. */
+export function mint(code: string): Look {
+  const [kind, n] = code.split(':'), look = seeded(Number(n) || 1, () => (kind === 'beach' ? randomLook('beach') : (['cop', 'swat', 'gang', 'boss', 'clerk', 'medic'] as string[]).includes(kind) ? roleLook(kind as Role) : randomLook())); if (kind === 'rider') wearCap(look); look.code = code; return look;
+}
+/** A new word for `mint`. */
+export const someone = (kind: string) => `${kind}:${1 + Math.floor(chance() * 1e9)}`;
 /** Named characters keep a fixed look. */
 export const CAST: Record<string, Look> = {
   odette: makeLook(1, '#7f5338', 4, '#8d8a86', { id: '', name: '', price: 0, top: '#8c2f4a', sleeve: '#8c2f4a', fore: S, pants: '#2c2a30', shin: '#2c2a30', shoe: '#2a2420', accent: '#f0e6d2' }, [PART.jacket], '#f0e6d2'),
@@ -112,7 +118,7 @@ export const CAST: Record<string, Look> = {
 };
 
 /** Put a cap on someone, flattening hair that would poke through it. */
-export function wearCap(l: Look) { l.parts = l.parts.filter((p) => !PARTS[p].startsWith('hair') && PARTS[p] !== 'cap' && PARTS[p] !== 'helmet'); l.parts.push(bit('cap'), bit('hair2')); l.hair = 2; }
+export function wearCap(l: Look) { if (l.code?.startsWith('ped:')) l.code = 'rider' + l.code.slice(3); l.parts = l.parts.filter((p) => !PARTS[p].startsWith('hair') && PARTS[p] !== 'cap' && PARTS[p] !== 'helmet'); l.parts.push(bit('cap'), bit('hair2')); l.hair = 2; }
 
 // ---------------------------------------------------------------- posing
 export type Stance = 'move' | 'air' | 'swim' | 'sit' | 'ride' | 'dead' | 'down' | 'handsup' | 'cower' | 'phone' | 'talk' | 'arrest' | 'bench' | 'squat' | 'work' | 'dance' | 'lounge' | 'recline' | 'abed' | 'asleep' | 'board' | 'haul' | 'reach' | 'cook' | 'hug' | 'kiss';

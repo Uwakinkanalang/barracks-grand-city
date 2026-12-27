@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { chance, seeded } from '../core/math';
 import type { CharView } from '../render/characters';
 import { benchesOf, type Bench } from '../render/vehicles';
 import { Npc } from './npc';
@@ -10,10 +11,12 @@ const UP = new THREE.Vector3(0, 1, 0), Q = new THREE.Quaternion(), V = new THREE
 const FAR = 34, MOST = 14;
 /** The people who ride along in jeepneys and tricycles. */
 export class Passengers {
+  /** `word` tells who is at the wheel. With the same driver, everyone's game puts the same people in the back. */
+  constructor(private word: (v: Vehicle) => string = () => '') {}
   private lists = new WeakMap<Vehicle, { who: Npc; seat: Bench }[]>(); private drawn = 0;
   /** Who is sitting where. Stays the same for as long as the vehicle exists. */
   on(v: Vehicle) {
-    let l = this.lists.get(v); if (l) return l; l = []; const B = [...benchesOf(v.spec.id)]; if (B.length && !v.remote && v.driver === 'ai') { const n = B.length > 2 ? 2 + Math.floor(Math.random() * (B.length - 3)) : Math.random() < 0.7 ? 1 : 0; for (let i = 0; i < n; i++) { const seat = B.splice(Math.floor(Math.random() * B.length), 1)[0], who = new Npc('ped', v.x, v.z); who.rig.stance = 'lounge'; who.rig.seat = seat.y + CUSHION - seat.floor; for (let k = 0; k < 40; k++) who.rig.update(0.05); /* sitting already, not on their way down */ l.push({ who, seat }); } }
+    let l = this.lists.get(v); if (l) return l; l = []; const B = [...benchesOf(v.spec.id)]; if (B.length && (!v.remote || v.ghost) && v.driver === 'ai') { const list = l, fill = () => { const n = B.length > 2 ? 2 + Math.floor(chance() * (B.length - 3)) : chance() < 0.7 ? 1 : 0; for (let i = 0; i < n; i++) { const seat = B.splice(Math.floor(chance() * B.length), 1)[0], who = new Npc('ped', v.x, v.z); who.rig.stance = 'lounge'; who.rig.seat = seat.y + CUSHION - seat.floor; for (let k = 0; k < 40; k++) who.rig.update(0.05); /* sitting already, not on their way down */ list.push({ who, seat }); } }, code = this.word(v); if (code) seeded(Number(code.split(':')[1]) + 7, fill); else fill(); }
     if (v.driver === 'ai') this.lists.set(v, l); return l;
   }
   begin() { this.drawn = 0; }

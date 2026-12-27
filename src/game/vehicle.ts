@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { clamp, clamp01, damp } from '../core/math';
 import { WATER_Y, groundHeight } from '../world/citymap';
+import type { Ghost } from '../net/streets';
 import { astride, type VehicleKind, type VehicleSpec, type VehicleView } from '../render/vehicles';
 import type { Berth } from './seating';
 import { G_CAR, G_PLAYER, G_STATIC, Physics, RAPIER, STEP, groups } from './physics';
@@ -31,7 +32,7 @@ export class Vehicle implements VehicleView {
   private p0 = new THREE.Vector3(); private p1 = new THREE.Vector3(); private q0 = new THREE.Quaternion(); private q1 = new THREE.Quaternion(); private pre = new THREE.Vector3();
   private comp = [0, 0, 0, 0]; private spin = 0; private lean = 0; readonly springs: Springs; /** Weight moving on the springs: nose down and to the right are positive, each with its speed. */ private dip = { p: 0, pv: 0, r: 0, rv: 0, spd: 0, h: 0, a: 0, l: 0, who: '' }; private frame = new THREE.Matrix4();
   matrix = new THREE.Matrix4(); wheels = [0, 1, 2, 3].map(() => new THREE.Matrix4()); paint = new THREE.Color(); head = 0; brake = 0; siren = 0; damage = 0; burnt = 0; doors: [number, number] = [0, 0]; /** Someone getting in or out. */ berth: Berth | null = null; private ajar = [0, 0]; /** A passenger has this door in their hand. */ held = [false, false];
-  readonly pos = new THREE.Vector3(); readonly quat = new THREE.Quaternion(); /** Set when another player is driving: their game decides where it goes. */ remote = '';
+  readonly pos = new THREE.Vector3(); readonly quat = new THREE.Quaternion(); /** Set when another player is driving, or their game looks after it: that game decides where it goes. */ remote = ''; /** Set as well when nobody of flesh and blood is at the wheel. */ ghost: Ghost | null = null; /** The name everyone's game knows it by. */ tag = ''; /** Since when nobody here looks after it. */ parting = 0;
   onCrash: ((dv: number) => void) | null = null;
   constructor(private phys: Physics, readonly spec: VehicleSpec, public color: string, x: number, z: number, heading: number, y?: number) {
     this.springs = SPRINGS[spec.kind]; this.comp.fill(this.springs.sag); const s = spec, yy = y ?? groundHeight(x, z) + 0.02, m = s.mass, moto = s.kind === 'moto', q = { x: 0, y: Math.sin(heading / 2), z: 0, w: Math.cos(heading / 2) };
@@ -68,6 +69,8 @@ export class Vehicle implements VehicleView {
   hinges(dt: number) { let shut = false; for (const i of [0, 1] as const) { if (this.held[i]) { this.held[i] = false; continue; } if (this.berth && (this.berth.side > 0 ? 0 : 1) === i && this.berth.act !== 'over' && this.berth.act !== 'back') continue; this.ajar[i] -= dt; const was = this.doors[i], n = this.ajar[i] > 0 ? Math.min(1, was + dt * 4.5) : Math.max(0, was - dt * (2.6 + Math.abs(this.speed) * 0.3)); this.doors[i] = n; if (was > 0 && !n) shut = true; } return shut; }
   /** Hand the car over to another player's game. It still blocks the road, but no longer has physics of its own. */
   puppet(id: string) { this.remote = id; this.driver = 'ai'; this.brain = null; this.locked = this.persistent = true; this.body.setBodyType(RAPIER.RigidBodyType.KinematicPositionBased, true); }
+  /** From here on this game decides where it goes, starting with the speed it has. */
+  wake() { const b = this.body, w = { x: this.vx, y: 0, z: this.vz }; this.remote = ''; this.ghost = null; this.locked = this.persistent = false; b.setBodyType(RAPIER.RigidBodyType.Dynamic, true); b.setTranslation({ x: this.x, y: this.y, z: this.z }, true); const q = this.q1; b.setRotation({ x: q.x, y: q.y, z: q.z, w: q.w }, true); b.setLinvel(w, true); b.setAngvel({ x: 0, y: 0, z: 0 }, true); this.age = 0; this.sync(); this.p0.copy(this.p1); this.q0.copy(this.q1); this.pre.set(w.x, 0, w.z); this.calm(); }
   /** Place a car driven by another player for this frame. */
   follow(x: number, y: number, z: number, q: THREE.Quaternion, speed: number, wheel: number, dt: number) {
     this.p1.set(x, y, z); this.q1.copy(q); this.p0.copy(this.p1); this.q0.copy(q); const fx = 2 * (q.x * q.z + q.w * q.y), fz = 1 - 2 * (q.x * q.x + q.y * q.y); this.heading = Math.atan2(fx, fz); this.up = 1 - 2 * (q.x * q.x + q.z * q.z); this.x = x; this.y = y; this.z = z; this.speed = speed; this.vx = Math.sin(this.heading) * speed; this.vz = Math.cos(this.heading) * speed; this.vy = 0; this.steerNow = wheel; this.lean = 0; this.spin += (speed / this.spec.wr) * dt; this.grounded = 4; this.slip = 0; this.reach(q); this.body.setNextKinematicTranslation({ x, y, z }); this.body.setNextKinematicRotation({ x: q.x, y: q.y, z: q.z, w: q.w });

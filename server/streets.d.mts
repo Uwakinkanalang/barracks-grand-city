@@ -1,0 +1,1 @@
+export function createStreets(o: { online: Map<string, any>; send: (id: string, m: any) => void; truce?: number; hush?: number }): { slots(): [number, number][]; on: Record<string, (c: any, m: any) => void>; tick(): void; gone(id: string): void };

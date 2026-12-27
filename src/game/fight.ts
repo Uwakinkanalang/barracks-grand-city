@@ -73,7 +73,7 @@ export class Fight {
       const y = n.y + (local(n) && n.aloft ? 0.7 : 1.25), hx = n.x - ux * 0.25, hz = n.z - uz * 0.25; g.fx.impact(hx, y, hz, m.glow, b.stop > 0.08 ? 1.6 : 1); g.audio.strike(b.stop > 0.08, W.id !== 'fists', n.x, n.z); g.hud.strikes.number(n.x + rand(-0.3, 0.3), y + 0.5, n.z + rand(-0.3, 0.3), Math.round(dmg), big || b.stop > 0.1); if (hits > 3) break;
     }
     if (hits) { this.heat = 4; g.hud.strikes.combo(this.combo, m.name); g.freeze(b.stop); g.cam.shake(0.1 + b.stop * 2.4); if (b.stop > 0.08) g.cam.punch(1); if (down && b.stop > 0.08) g.slow(0.35, 0.3); return; }
-    for (const v of g.vehicles) if (v !== p.vehicle && Math.abs(v.y - p.y) < 2 && v.touch(p.x + s * 0.9, p.z + c * 0.9, 0.3)) { v.hurt(W.id === 'fists' ? 1.5 : 6 * b.dmg); g.fx.sparks(p.x + s, p.y + 1, p.z + c, W.id === 'fists' ? 3 : 9, 4); g.audio.crash(4, p.x, p.z); g.freeze(b.stop * 0.5); break; }
+    for (const v of g.vehicles) if (v !== p.vehicle && Math.abs(v.y - p.y) < 2 && v.touch(p.x + s * 0.9, p.z + c * 0.9, 0.3)) { g.streets?.strike(v, W.id === 'fists' ? 1.5 : 6 * b.dmg); v.hurt(W.id === 'fists' ? 1.5 : 6 * b.dmg); g.fx.sparks(p.x + s, p.y + 1, p.z + c, W.id === 'fists' ? 3 : 9, 4); g.audio.crash(4, p.x, p.z); g.freeze(b.stop * 0.5); break; }
   }
   /** Landing from a slam knocks over anyone close by. */
   private quake(m: Move) {

@@ -39,20 +39,20 @@ export class Combat {
       if (h.npc) { const head = h.y > h.npc.y + 1.5 && h.npc.state !== 'cower'; g.fx.dust(h.x, h.y, h.z, 4, [0.42, 0.08, 0.07], 1.2, 0.28); h.npc.hurt(g, dmg * (head ? 2.2 : 1), from, X / l, Z / l); if (from === 'player') g.hud.hitmark(h.npc.state === 'dead'); }
       else if (h.other) { const r = h.other; g.fx.dust(h.x, h.y, h.z, 4, [0.42, 0.08, 0.07], 1.2, 0.28); shot.set(r, (shot.get(r) || 0) + dmg * (h.y > r.y + 1.5 ? 1.6 : 1)); }
       else if (h.player) { g.fx.dust(h.x, h.y, h.z, 3, [0.42, 0.08, 0.07], 1, 0.25); g.player.hurt(dmg, ox, oz); }
-      else if (h.vehicle) { h.vehicle.hurt(dmg * 0.34); g.fx.sparks(h.x, h.y, h.z, 5, 4); if (from === 'player') g.onVehicleShot(h.vehicle); if (g.player.vehicle === h.vehicle && from !== 'player') g.player.hurt(dmg * 0.22, ox, oz); }
+      else if (h.vehicle) { if (from === 'player') g.streets?.strike(h.vehicle, dmg * 0.34); h.vehicle.hurt(dmg * 0.34); g.fx.sparks(h.x, h.y, h.z, 5, 4); if (from === 'player') g.onVehicleShot(h.vehicle); if (g.player.vehicle === h.vehicle && from !== 'player') g.player.hurt(dmg * 0.22, ox, oz); }
       else { g.fx.dust(h.x, h.y, h.z, 4, [0.6, 0.57, 0.52], 1.3, 0.4); if (Math.random() < 0.4) g.fx.sparks(h.x, h.y, h.z, 3, 3); }
     }
     for (const [r, d] of shot) if (g.company.strike(r, d, dx, dz, BULLET, w.id)) g.hud.hitmark(false); g.alarm(ox, oz, 48, from === 'player' ? 'player' : 'other');
   }
   melee(from: 'player' | Npc, w: WeaponDef, x: number, y: number, z: number, heading: number) {
     const g = this.g, s = Math.sin(heading), c = Math.cos(heading); let hit = false; const inArc = (px: number, pz: number, r: number) => { const dx = px - x, dz = pz - z, d = Math.hypot(dx, dz); return d < r && (d < 0.7 || (dx * s + dz * c) / d > 0.35); };
-    if (from === 'player') { for (const n of g.npcs) if (n.state !== 'dead' && Math.abs(n.y - y) < 1.4 && inArc(n.x, n.z, w.range + 0.25)) { n.hurt(g, w.dmg * punchPower(), 'player', s, c, true); g.fx.dust(n.x, n.y + 1.4, n.z, 3, [0.8, 0.78, 0.7], 1, 0.25); hit = true; break; } if (!hit) for (const v of g.vehicles) if (v !== g.player.vehicle && v.touch(x + s * 0.9, z + c * 0.9, 0.25)) { v.hurt(w.id === 'bat' ? 7 : 1.5); g.fx.sparks(x + s, y + 1, z + c, w.id === 'bat' ? 7 : 2, 3); g.audio.crash(4, x, z); hit = true; break; } }
+    if (from === 'player') { for (const n of g.npcs) if (n.state !== 'dead' && Math.abs(n.y - y) < 1.4 && inArc(n.x, n.z, w.range + 0.25)) { n.hurt(g, w.dmg * punchPower(), 'player', s, c, true); g.fx.dust(n.x, n.y + 1.4, n.z, 3, [0.8, 0.78, 0.7], 1, 0.25); hit = true; break; } if (!hit) for (const v of g.vehicles) if (v !== g.player.vehicle && v.touch(x + s * 0.9, z + c * 0.9, 0.25)) { g.streets?.strike(v, w.id === 'bat' ? 7 : 1.5); v.hurt(w.id === 'bat' ? 7 : 1.5); g.fx.sparks(x + s, y + 1, z + c, w.id === 'bat' ? 7 : 2, 3); g.audio.crash(4, x, z); hit = true; break; } }
     else if (!g.player.vehicle && inArc(g.player.x, g.player.z, w.range + 0.2) && Math.abs(g.player.y - y) < 1.4) { if (g.fight.safe) { g.fight.slipped(); g.audio.whoosh(); return false; } g.player.hurt(w.dmg * (w.id === 'bat' ? 1.3 : 0.85), x, z); hit = true; } if (hit) g.audio.punch(x, z); else g.audio.whoosh(); return hit;
   }
   explode(x: number, y: number, z: number, by: 'player' | 'other', src?: Vehicle) {
     const g = this.g, R = 8.5; g.fx.explode(x, y, z); g.audio.boom(x, z); g.flash(x, y + 1, z, 90); g.cam.shake(clamp01(1.2 - Math.hypot(x - g.player.x, z - g.player.z) / 55)); g.props.smash(x, z, 5, rand(-4, 4), rand(-4, 4));
-    for (const v of g.vehicles) { if (v === src) continue; const dx = v.x - x, dz = v.z - z, d = Math.hypot(dx, dz); if (d > R) continue; const k = 1 - d / R; v.hurt(75 * k); v.body.applyImpulse({ x: (dx / (d || 1)) * v.spec.mass * 6 * k, y: v.spec.mass * 5 * k, z: (dz / (d || 1)) * v.spec.mass * 6 * k }, true); }
-    for (const n of g.npcs) { const dx = n.x - x, dz = n.z - z, d = Math.hypot(dx, dz); if (d < R && n.state !== 'dead') n.fling(g, 130 * (1 - d / R), (dx / (d || 1)) * 8, 5, (dz / (d || 1)) * 8, by === 'player' ? 'player' : null); }
+    for (const v of g.vehicles) { if (v === src || v.remote) continue; /* each game deals with what it looks after */ const dx = v.x - x, dz = v.z - z, d = Math.hypot(dx, dz); if (d > R) continue; const k = 1 - d / R; v.hurt(75 * k); v.body.applyImpulse({ x: (dx / (d || 1)) * v.spec.mass * 6 * k, y: v.spec.mass * 5 * k, z: (dz / (d || 1)) * v.spec.mass * 6 * k }, true); }
+    for (const n of g.npcs) { const dx = n.x - x, dz = n.z - z, d = Math.hypot(dx, dz); if (d < R && !n.ghost && n.state !== 'dead') n.fling(g, 130 * (1 - d / R), (dx / (d || 1)) * 8, 5, (dz / (d || 1)) * 8, by === 'player' ? 'player' : null); }
     const p = g.player, d = Math.hypot(p.x - x, p.z - z); if (d < R && p.alive) p.hurt(95 * (1 - d / R), x, z); g.alarm(x, z, 80, by); if (by === 'player') g.crime('explosion', 2.2, x, z);
   }
 }
