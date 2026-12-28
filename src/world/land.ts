@@ -38,7 +38,7 @@ class Lines<T> {
 const NONE: never[] = [];
 interface Seg { x: number; z: number; dx: number; dz: number; len: number; r: number }
 const seg = (a: Pt, b: Pt, r: number): Seg => { const len = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1e-6; return { x: a[0], z: a[1], dx: (b[0] - a[0]) / len, dz: (b[1] - a[1]) / len, len, r }; };
-const away = (s: Seg, x: number, z: number) => { const t = Math.max(0, Math.min(s.len, (x - s.x) * s.dx + (z - s.z) * s.dz)); return Math.hypot(x - s.x - s.dx * t, z - s.z - s.dz * t); };
+const away = (s: Seg, x: number, z: number) => { const t = Math.max(0, Math.min(s.len, (x - s.x) * s.dx + (z - s.z) * s.dz)); const a = x - s.x - s.dx * t, b = z - s.z - s.dz * t; return Math.sqrt(a * a + b * b); };
 const wet = new Lines<Seg>(); for (const r of RIVERS) for (let i = 1; i < r.pts.length; i++) wet.add(seg(r.pts[i - 1], r.pts[i], r.half), ...r.pts[i - 1], ...r.pts[i], r.half + 14);
 /** Metres from the edge of the river towards its middle; below zero on land. */
 export function riverDepth(x: number, z: number) { let d = -99; for (const s of wet.near(x, z)) d = Math.max(d, s.r - away(s, x, z)); return d; }
@@ -115,7 +115,9 @@ export const onPavement = (x: number, z: number) => stones.near(x, z).some((s) =
 export const DECKS: (Seg & { street: Street })[] = STREETS.filter((s) => s.bridge).flatMap((s) => s.pts.slice(1).map((p, i) => ({ ...seg(s.pts[i], p, s.half + s.walk + 0.35), street: s })).filter((d) => [0, 0.5, 1].some((k) => riverDepth(d.x + d.dx * d.len * k, d.z + d.dz * d.len * k) > -6)));
 const decks = new Lines<Seg>(); for (const d of DECKS) decks.add(d, d.x, d.z, d.x + d.dx * d.len, d.z + d.dz * d.len, d.r);
 export const onDeck = (x: number, z: number) => decks.near(x, z).some((d) => away(d, x, z) <= d.r);
-const roads = new Lines<Seg & { street: Street }>(); for (const s of [...STREETS, ...RIM]) for (let i = 1; i < s.pts.length; i++) roads.add({ ...seg(s.pts[i - 1], s.pts[i], s.half), street: s }, ...s.pts[i - 1], ...s.pts[i], s.half + s.walk + 6);
+/** Distances to a street or river are known this far out. Beyond it there is just nothing near. */
+export const NEAR = 10;
+const roads = new Lines<Seg & { street: Street }>(); for (const s of [...STREETS, ...RIM]) for (let i = 1; i < s.pts.length; i++) roads.add({ ...seg(s.pts[i - 1], s.pts[i], s.half), street: s }, ...s.pts[i - 1], ...s.pts[i], s.half + s.walk + NEAR);
 /** Metres between a spot and the closest kerb; below zero on the road. Pavement counts as free ground when `walk` is false. */
 export function roadGap(x: number, z: number, walk = true, but?: Street) { let d = 99; for (const s of roads.near(x, z)) if (s.street !== but) d = Math.min(d, away(s, x, z) - s.r - (walk ? s.street.walk : 0)); return d; }
 
@@ -148,3 +150,10 @@ export function quarterAt(x: number, z: number): Quarter {
   if (z < -675) return x < -720 ? (z < -911 ? 'Fairview' : 'Novaliches') : x < -220 ? 'Diliman' : x < 220 ? (z < -911 ? 'Marikina' : 'Cubao') : x < 720 ? (z < -852 ? 'Marikina' : 'Pasig') : z < -852 ? 'Cainta' : 'Pasig';
   return x < -602 ? 'Novaliches' : x < -220 ? 'Diliman' : x < 90 ? 'San Juan' : x < 484 ? 'Ortigas' : x < 838 ? 'Pateros' : 'Muntinlupa';
 }
+
+/** Greens: which squares of the street grid are parks. */
+export const PARKS: [number, number][] = [[-838, -793], [-484, -911], [77, -911], [720, -439], [956, -911], [-956, -28], [602, 248], [220, -557]];
+/** The ground inside a square of the grid, pulled in by `inset` metres from the middle of the streets around it. */
+export function plot(cx: number, cz: number, inset: number, n = 5): Pt[][] { const i = XS.findIndex((x) => x > cx) - 1, j = ZS.findIndex((z) => z > cz) - 1, [x0, x1, z0, z1] = [XS[i] + inset, XS[i + 1] - inset, ZS[j] + inset, ZS[j + 1] - inset]; return Array.from({ length: n + 1 }, (_, a) => Array.from({ length: n + 1 }, (_, b) => bend(x0 + ((x1 - x0) * b) / n, z0 + ((z1 - z0) * a) / n))); }
+const greens = PARKS.map(([x, z]) => { const p = plot(x, z, 9, 3), l: Pt[] = [...p[0], ...p.slice(1).map((r) => r[3]), ...[...p[3]].reverse().slice(1), ...[p[2][0], p[1][0]]]; return l; });
+export const inPark = (x: number, z: number) => greens.some((l) => { let c = false; for (let i = 0, j = l.length - 1; i < l.length; j = i++) if (l[i][1] > z !== l[j][1] > z && x < ((l[j][0] - l[i][0]) * (z - l[i][1])) / (l[j][1] - l[i][1]) + l[i][0]) c = !c; return c; });

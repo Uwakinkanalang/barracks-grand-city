@@ -15,7 +15,8 @@ export const U = {
   /** Soft shade around the feet of buildings and trees, baked from above. */
   shade: { value: null as THREE.Texture | null },
 };
-export const LM = { x: 0, z: 130, size: 1140 };
+/** The ground covered by the maps of street light and of shade: the whole land and the bay in front of it. */
+export const LM = { x: 0, z: -230, w: 2400, h: 1860 };
 /**
  * Global illumination. The city's walls and ground hand on the sunlight that falls on them: a sunlit brick wall warms the pavement in front of it,
  * grass tints the wall beside it, and a narrow street gets less sky than a square. What each spot can see is baked once; the sun moves freely.
@@ -34,7 +35,7 @@ vec3 bounced(vec3 p,vec3 N,out float open){
   open=1.-low*.8*dot(vec4(px.a,nx.a,pz.a,nz.a),w)/dot(w,vec4(1.)); return E*uSunC*1.9; /* light that bounces more than once is folded into the first */
 }`;
 
-interface PatchOpts { /** For materials that take no light. */ unlit?: boolean; vertexNormal?: string; ground?: boolean; facade?: boolean; key: string; vertexPars?: string; vertexMain?: string; fragPars?: string; fragColor?: string; fragRough?: string; fragMetal?: string; fragEmissive?: string; fragLight?: string; fragNormal?: string; uniforms?: Record<string, THREE.IUniform> }
+interface PatchOpts { /** The compact geometry of render/tight.ts. */ tight?: boolean; /** For materials that take no light. */ unlit?: boolean; vertexNormal?: string; ground?: boolean; facade?: boolean; key: string; vertexPars?: string; vertexMain?: string; fragPars?: string; fragColor?: string; fragRough?: string; fragMetal?: string; fragEmissive?: string; fragLight?: string; fragNormal?: string; uniforms?: Record<string, THREE.IUniform> }
 
 const FACADE_PARS = /* glsl */`
 uniform sampler2DArray uFacade,uRelief,uLights;
@@ -59,10 +60,10 @@ export function patch<T extends THREE.Material>(mat: T, o: PatchOpts): T {
     s.vertexShader = s.vertexShader
       .replace('#include <common>', `#include <common>
 varying vec3 vWPos;
-${o.facade ? 'attribute vec2 aFuv; attribute float aLayer; attribute float aSeed; varying vec2 vFuv; flat varying float vLayer; flat varying float vSeed; varying vec3 vWN;' : ''}
+${o.facade ? (o.tight ? 'attribute vec2 aFuv; attribute vec4 aLs;' : 'attribute vec2 aFuv; attribute float aLayer; attribute float aSeed;') + ' varying vec2 vFuv; flat varying float vLayer; flat varying float vSeed; varying vec3 vWN;' : ''}
 ${o.vertexPars || ''}`)
       .replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>\n${o.vertexNormal || ''}`)
-      .replace('#include <begin_vertex>', `#include <begin_vertex>\n${o.vertexMain || ''}\n${o.facade ? 'vFuv=aFuv; vLayer=aLayer; vSeed=aSeed; vWN=normal;' : ''}`)
+      .replace('#include <begin_vertex>', `#include <begin_vertex>\n${o.vertexMain || ''}\n${o.facade ? (o.tight ? 'vFuv=aFuv; vLayer=aLs.x; vSeed=aLs.y/255.; vWN=normalize(normal);' : 'vFuv=aFuv; vLayer=aLayer; vSeed=aSeed; vWN=normal;') : ''}`)
       .replace('#include <project_vertex>', `#include <project_vertex>
 vec4 wpp=vec4(transformed,1.0);
 #ifdef USE_INSTANCING
@@ -72,7 +73,7 @@ vWPos=(modelMatrix*wpp).xyz;`);
     let f = s.fragmentShader
       .replace('#include <common>', `#include <common>
 uniform float uNight,uWet,uTime,uDay; uniform sampler2D uLightmap; varying vec3 vWPos;
-vec3 streetLight(vec3 p){ vec3 l=texture2D(uLightmap,(p.xz-vec2(${LM.x.toFixed(1)},${LM.z.toFixed(1)}))/${LM.size.toFixed(1)}+.5).rgb; return l*l*(.12+.88*smoothstep(15.0,2.0,p.y)); }
+vec3 streetLight(vec3 p){ vec3 l=texture2D(uLightmap,(p.xz-vec2(${LM.x.toFixed(1)},${LM.z.toFixed(1)}))/vec2(${LM.w.toFixed(1)},${LM.h.toFixed(1)})+.5).rgb; return l*l*(.12+.88*smoothstep(15.0,2.0,p.y)); }
 ${o.unlit ? '' : BOUNCE}
 ${o.facade ? FACADE_PARS : ''}
 ${o.fragPars || ''}`);

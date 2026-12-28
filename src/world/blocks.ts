@@ -3,7 +3,7 @@ import type { Sight, Solid } from '../render/sight';
 import type { Building, CityData } from './citymap';
 
 /** Buildings that hide what stands behind them. */
-export const solids = (city: CityData): Solid[] => city.buildings.filter((b) => b.solid && b.y < 1 && b.roof !== 'none').map((b) => ({ x: b.x, z: b.z, w: b.w, d: b.d, top: b.y + b.h }));
+export const solids = (city: CityData): Solid[] => [...city.buildings.filter((b) => b.solid && b.y < 1 && b.roof !== 'none').map((b) => ({ x: b.x, z: b.z, w: b.w, d: b.d, top: b.y + b.h })), ...city.houses.filter((h) => h.kind !== 'court').map((h) => ({ x: h.x, z: h.z, w: h.w, d: h.d, top: h.y + h.h, rot: h.rot }))];
 /** One block of buildings is one mesh. A block nobody can see is left out of the picture; near enough to throw a shadow into it, it still does that. */
 export class Blocks {
   private list: { mesh: THREE.Mesh; parts: Building[]; x: number; z: number; seen: boolean }[]; private stale = true; private castR = 100; /** How many are drawn. */ shown = 0;

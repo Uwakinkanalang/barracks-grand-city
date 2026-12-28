@@ -1,53 +1,51 @@
-import type { Building, CityData, REdge, RNode } from './citymap';
+import type { CityData, REdge, RNode } from './citymap';
 import { clamp } from '../core/math';
 
+/** The walls of a building: its middle, half its width and depth, and which way it is turned. */
+interface Walls { x: number; z: number; hx: number; hz: number; c: number; s: number }
 /** Road routing, traffic-signal timing and fast building queries. */
 export class Nav {
-  private cells = new Map<number, Building[]>();
+  private cells = new Map<number, Walls[]>();
   private static CELL = 30;
   /** The roads near each spot, in squares of `ROAD` metres. */
   private roads = new Map<number, REdge[]>(); private static ROAD = 60;
   constructor(readonly city: CityData) {
     const R = Nav.ROAD; for (const e of city.edges) for (let i = Math.floor(Math.min(e.x1, e.x2) / R); i <= Math.floor(Math.max(e.x1, e.x2) / R); i++) for (let j = Math.floor(Math.min(e.z1, e.z2) / R); j <= Math.floor(Math.max(e.z1, e.z2) / R); j++) { const k = i * 4096 + j, a = this.roads.get(k); if (a) a.push(e); else this.roads.set(k, [e]); }
-    for (const b of city.buildings) {
-      if (!b.solid || b.y > 3) continue;
-      const C = Nav.CELL;
-      for (let i = Math.floor((b.x - b.w / 2 - 2) / C); i <= Math.floor((b.x + b.w / 2 + 2) / C); i++)
-        for (let j = Math.floor((b.z - b.d / 2 - 2) / C); j <= Math.floor((b.z + b.d / 2 + 2) / C); j++) {
-          const k = i * 4096 + j, a = this.cells.get(k);
-          if (a) a.push(b); else this.cells.set(k, [b]);
-        }
-    }
+    const add = (b: { x: number; z: number; w: number; d: number }, rot: number) => {
+      const C = Nav.CELL, c = Math.cos(rot), s = Math.sin(rot), o: Walls = { x: b.x, z: b.z, hx: b.w / 2, hz: b.d / 2, c, s }, rx = Math.abs(c) * o.hx + Math.abs(s) * o.hz + 2, rz = Math.abs(s) * o.hx + Math.abs(c) * o.hz + 2;
+      for (let i = Math.floor((b.x - rx) / C); i <= Math.floor((b.x + rx) / C); i++) for (let j = Math.floor((b.z - rz) / C); j <= Math.floor((b.z + rz) / C); j++) { const k = i * 4096 + j, a = this.cells.get(k); if (a) a.push(o); else this.cells.set(k, [o]); }
+    };
+    for (const b of city.buildings) if (b.solid && b.y <= 3) add(b, 0); for (const h of city.houses) if (h.y <= 3 && h.kind !== 'court') add(h, h.rot);
   }
-  near(x: number, z: number): Building[] {
+  private near(x: number, z: number): Walls[] {
     return this.cells.get(Math.floor(x / Nav.CELL) * 4096 + Math.floor(z / Nav.CELL)) || [];
   }
   /** Push a circle out of any building. Mutates and returns p. */
   pushOut<T extends { x: number; z: number }>(p: T, r: number): T {
     for (const b of this.near(p.x, p.z)) {
-      const hx = b.w / 2 + r, hz = b.d / 2 + r, dx = p.x - b.x, dz = p.z - b.z;
-      if (Math.abs(dx) >= hx || Math.abs(dz) >= hz) continue;
-      const ox = hx - Math.abs(dx), oz = hz - Math.abs(dz);
-      if (ox < oz) p.x = b.x + Math.sign(dx || 1) * hx; else p.z = b.z + Math.sign(dz || 1) * hz;
+      const hx = b.hx + r, hz = b.hz + r, dx = p.x - b.x, dz = p.z - b.z, u = dx * b.c - dz * b.s, v = dx * b.s + dz * b.c; if (Math.abs(u) >= hx || Math.abs(v) >= hz) continue;
+      // Out by the shortest way, unless that only leads into the house next door.
+      const ways = ([[Math.sign(u || 1) * hx, v, hx - Math.abs(u)], [u, Math.sign(v || 1) * hz, hz - Math.abs(v)], [-Math.sign(u || 1) * hx, v, hx + Math.abs(u)], [u, -Math.sign(v || 1) * hz, hz + Math.abs(v)]] as const).map(([a, e, far]) => ({ x: b.x + a * b.c + e * b.s, z: b.z - a * b.s + e * b.c, far })).sort((a, e) => a.far - e.far), q = ways.find((w) => !this.inside(w.x, w.z, r - 0.01)) || ways[0]; p.x = q.x; p.z = q.z;
     }
     return p;
   }
   inside(x: number, z: number, r = 0) {
-    return this.near(x, z).some((b) => Math.abs(x - b.x) < b.w / 2 + r && Math.abs(z - b.z) < b.d / 2 + r);
+    return this.near(x, z).some((b) => { const dx = x - b.x, dz = z - b.z; return Math.abs(dx * b.c - dz * b.s) < b.hx + r && Math.abs(dx * b.s + dz * b.c) < b.hz + r; });
   }
   /** True when no building stands between two points at eye level. */
   clear(ax: number, az: number, bx: number, bz: number, pad = 0): boolean {
     const dx = bx - ax, dz = bz - az, len = Math.hypot(dx, dz), steps = Math.ceil(len / (Nav.CELL * 0.45));
-    const seen = new Set<Building>();
+    const seen = new Set<Walls>();
     for (let s = 0; s <= steps; s++) {
       const t = steps ? s / steps : 0;
       for (const b of this.near(ax + dx * t, az + dz * t)) {
         if (seen.has(b)) continue;
         seen.add(b);
         let t0 = 0, t1 = 1;
-        for (const [o, d, c, h] of [[ax, dx, b.x, b.w / 2 + pad], [az, dz, b.z, b.d / 2 + pad]]) {
-          if (Math.abs(d) < 1e-6) { if (Math.abs(o - c) > h) { t0 = 2; break; } continue; }
-          const a = (c - h - o) / d, e = (c + h - o) / d;
+        const ox = ax - b.x, oz = az - b.z;
+        for (const [o, d, h] of [[ox * b.c - oz * b.s, dx * b.c - dz * b.s, b.hx + pad], [ox * b.s + oz * b.c, dx * b.s + dz * b.c, b.hz + pad]]) {
+          if (Math.abs(d) < 1e-6) { if (Math.abs(o) > h) { t0 = 2; break; } continue; }
+          const a = (-h - o) / d, e = (h - o) / d;
           t0 = Math.max(t0, Math.min(a, e)); t1 = Math.min(t1, Math.max(a, e));
         }
         if (t0 <= t1) return false;

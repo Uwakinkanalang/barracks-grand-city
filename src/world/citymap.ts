@@ -1,6 +1,9 @@
 import { COURT, FENCE, GATE } from '../../server/hoops.mjs';
 import { Rng, smooth, clamp01 } from '../core/math';
 import { EDSA, LAND, RING, STREETS as LANES, coastShift, crossing, landHeight, meeting, outside, quarterAt, riverDepth, type Quarter } from './land';
+import { houses, type House } from './barrio';
+import { streetside } from './streetside';
+import type { Cable } from './wires';
 import { LINES, railPosts, trackAt, type Post } from './metro';
 import { placeLife, placePoles } from './wires';
 
@@ -38,7 +41,7 @@ export interface Building {
   roof: 'flat' | 'gable' | 'none' | 'parapet'; solid: boolean; block: number; ac: boolean; /** The wall with the shop's name on it: 0 faces +z, 1 faces -z. */ front?: 0 | 1;
 }
 export type PropType = 'lamp' | 'palm' | 'tree' | 'bush' | 'bench' | 'bin' | 'hydrant' | 'cone' | 'dumpster' | 'container' | 'tank' | 'pump' | 'barrel' | 'crate' | 'umbrella' | 'fence' | 'hedge' | 'barrier' | 'antenna' | 'watertower' | 'newsbox' | 'planter' | 'table' | 'lounger' | 'pole' | 'trafo' | 'drum' | 'cart' | 'monobloc' | 'laundry' | 'watertank';
-export interface Prop { type: PropType; x: number; y: number; z: number; rot: number; s: number; c?: string; len?: number }
+export interface Prop { type: PropType; x: number; y: number; z: number; rot: number; s: number; c?: string; len?: number; /** Stands in the wider city. */ out?: boolean }
 export type PoiType = 'hq' | 'gun' | 'clothes' | 'food' | 'store' | 'dealer' | 'garage' | 'police' | 'hospital' | 'property' | 'atm' | 'mission' | 'npc' | 'home' | 'gym' | 'work' | 'court';
 export interface Poi { id: string; type: PoiType; name: string; x: number; z: number; rot: number }
 export interface Slot { x: number; z: number; rot: number; pool: 'street' | 'lot' | 'work' | 'lux' }
@@ -49,7 +52,7 @@ export interface Ramp { x: number; z: number; rot: number; w: number; len: numbe
 
 export interface CityData {
   nodes: RNode[]; edges: REdge[]; types: BlockType[]; buildings: Building[]; props: Prop[]; pois: Poi[]; slots: Slot[];
-  signs: SignDef[]; lights: LampLight[]; ground: GroundRect[]; ramps: Ramp[]; tags: { x: number; y: number; z: number }[]; yards: Yard[]; /** Columns and other bare structures, solid but without walls. */ posts: Post[];
+  signs: SignDef[]; lights: LampLight[]; ground: GroundRect[]; ramps: Ramp[]; tags: { x: number; y: number; z: number }[]; yards: Yard[]; /** Columns and other bare structures, solid but without walls. */ posts: Post[]; /** The houses of the wider city, which may stand at any angle. */ houses: House[]; /** The wires along its streets. */ lines: Cable[];
 }
 /** A fenced block with a single way in on its south side. */
 export interface Yard { w: number; e: number; n: number; s: number; gate: number }
@@ -527,7 +530,7 @@ export function generateCity(seed = 7741): CityData {
   });
   const posts = [...railPosts(), ...landmarkPosts()]; clearView(signs, props, lights, pois, slots, posts); for (const s of signs) if (s.style === 'neon' && s.y < 6 && !s.blade) { const b = buildings.find((q) => Math.abs(s.x - q.x) < q.w / 2 && Math.abs(Math.abs(s.z - q.z) - q.d / 2) < 0.7 && s.y > q.y && s.y < q.y + q.h); if (b) b.front = s.z > b.z ? 0 : 1; }
   for (const l of LINES) for (const q of l.stations) { const p = trackAt(l, q.s), rot = Math.atan2(p.dx, p.dz); for (const k of [-1, 1]) signs.push({ text: q.name, x: p.x - p.dz * k * 7.14, y: l.y + 1.62, z: p.z + p.dx * k * 7.14, rot: rot - (k * Math.PI) / 2, w: 11, h: 1.35, color: l.stripe, style: 'board' }); }
-  const city = { yards, nodes, edges, types, buildings, props, pois, slots, signs, lights, ground, ramps, tags }; props.push(...placePoles(city, posts)); props.push(...placeLife(city, posts)); return { ...city, posts };
+  const city = { yards, nodes, edges, types, buildings, props, pois, slots, signs, lights, ground, ramps, tags }; props.push(...placePoles(city, posts)); props.push(...placeLife(city, posts)); const wide = streetside(); props.push(...wide.props); lights.push(...wide.lights); return { ...city, posts, houses: houses(), lines: wide.lines };
 }
 
 /** Quiapo church on Plaza Miranda, the monument and flag in Rizal Park, the arch into Binondo and the wheel by the bay. */

@@ -8,7 +8,7 @@ export const SAG_FLOOR = 5.6;
 /** How far from the middle of a block things stand beside the kerb. Worked out when asked for: this file and the city map need each other, so its numbers may not be there yet while loading. */
 const off = () => BLOCK_HALF - 0.9, WANT: Partial<Record<BlockType, number[]>> = { H: [-30, 0, 30], C: [-30, 0, 30], A: [-30, 0, 30], GS: [-30, 30], I: [-30, 30], HQ: [-30, 30], GR: [-30, 30], PL: [-30, 30], HO: [-30, 30] };
 
-type Bare = Omit<CityData, 'posts'>; type Posts = { x: number; z: number; w: number }[];
+type Bare = Omit<CityData, 'posts' | 'houses' | 'lines'>; type Posts = { x: number; z: number; w: number }[];
 /** Is this spot beside the kerb clear of doors, gates, parked cars and everything that already stands there? */
 function clear(city: Bare, posts: Posts) {
   const shops = city.signs.filter((s) => s.style === 'neon' && s.y < 6 && !s.blade), drives = city.ground.filter((g) => g.type === 'asphalt' && g.w < 12);
@@ -35,7 +35,7 @@ export function placeLife(city: Bare, posts: Posts): Prop[] {
 }
 
 export function cables(city: CityData): Cable[] {
-  const rng = new Rng(77), out: Cable[] = [], rows = new Map<string, Prop[]>(); for (const p of city.props) if (p.type === 'pole') { const k = p.rot ? 'z' + p.x.toFixed(1) : 'x' + p.z.toFixed(1); rows.set(k, [...(rows.get(k) || []), p]); }
+  const rng = new Rng(77), out: Cable[] = [], rows = new Map<string, Prop[]>(); for (const p of city.props) if (p.type === 'pole' && !p.out) { const k = p.rot ? 'z' + p.x.toFixed(1) : 'x' + p.z.toFixed(1); rows.set(k, [...(rows.get(k) || []), p]); }
   for (const [k, row] of rows) {
     const along = k[0] === 'x', q = (p: Prop) => (along ? p.x : p.z); row.sort((a, b) => q(a) - q(b));
     const pt = (p: Prop, y: number, off: number): [number, number, number] => (along ? [p.x, p.y + y, p.z + off] : [p.x + off, p.y + y, p.z]);

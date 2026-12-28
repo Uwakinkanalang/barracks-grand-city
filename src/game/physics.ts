@@ -1,5 +1,6 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import { COURT, FENCE } from '../../server/hoops.mjs';
+import { spot } from '../world/barrio';
 import { LAND, slabs } from '../world/land';
 import { BLOCK_HALF, BOUNDS, CURB, NX, NZ, blockX, blockZ, type CityData, COURT_Y, courtFence } from '../world/citymap';
 
@@ -24,6 +25,7 @@ export class Physics {
     box(0, CURB / 2, 334, 440, CURB / 2, 11);
     for (const r of city.ground) if (r.type !== 'walk' && r.type !== 'wood') box(r.x, r.y - 0.06, r.z, r.w / 2, 0.06, r.d / 2); // paving, lawns and driveways, exactly as high as they look
     for (const b of city.buildings) box(b.x, b.y + b.h / 2, b.z, b.w / 2, b.h / 2, b.d / 2, 0, 0.2);
+    for (const h of city.houses) if (h.kind === 'court') for (const s of [-1, 1]) for (const v of [-0.46, -0.16, 0.16, 0.46]) { const [x, z] = spot(h, s * (h.w / 2 - 0.4), v * h.d); box(x, 2.5, z, 0.2, 2.5, 0.2, h.rot, 0.2); } else box(h.x, h.y + h.h / 2, h.z, h.w / 2, h.h / 2, h.d / 2, h.rot, 0.2);
     for (const p of city.props) {
       const s = PROP_BOX[p.type];
       if (s) box(p.x, p.y + s[1] * p.s, p.z, s[0] * p.s, s[1] * p.s, s[2] * p.s, p.rot, 0.2);

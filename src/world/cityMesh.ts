@@ -126,7 +126,7 @@ export function buildCity(city: CityData, anisotropy: number): CityMeshes {
     const lum: Record<GroundTex, string> = { asphalt: '.095', walk: '.37', grass: '.12', tile: '.42', yard: '.27', sand: '.55', wood: '.25' }, hard = k === 'asphalt' || k === 'walk' || k === 'tile' || k === 'yard';
     const mat = patch(new THREE.MeshStandardMaterial({ map, normalMap, vertexColors: true, roughness: 0.94, normalScale: new THREE.Vector2(0.7, 0.7) }), {
       key: 'ground' + (hard ? 'h' : 's'), uniforms: { uNoise: { value: noise }, uShade: U.shade }, fragPars: 'uniform sampler2D uNoise,uShade; float puddle;',
-      fragColor: `vec3 nz=vec3(texture2D(uNoise,vWPos.xz*.011).r,texture2D(uNoise,vWPos.xz*.047+.3).r,0.); diffuseColor.rgb*=.72+.36*nz.x+.2*nz.y; { float gd=length(vViewPosition),dk=smoothstep(26.,4.,gd); if(dk>0.){ float d1=dot(texture2D(map,vMapUv*${(scale[k] / 1.7).toFixed(2)}).rgb,vec3(.333)); diffuseColor.rgb*=mix(1.,clamp(d1/${lum[k]},.55,1.6),dk*.8); } } diffuseColor.rgb*=texture2D(uShade,(vWPos.xz-vec2(${LM.x}.,${LM.z}.))/${LM.size}.+.5).r; puddle=${hard ? 'uWet*smoothstep(.5,.66,nz.y*.65+nz.x*.42)' : '0.0'}; diffuseColor.rgb*=1.0-${hard ? '.45' : '.25'}*uWet-.15*puddle;`,
+      fragColor: `vec3 nz=vec3(texture2D(uNoise,vWPos.xz*.011).r,texture2D(uNoise,vWPos.xz*.047+.3).r,0.); diffuseColor.rgb*=.72+.36*nz.x+.2*nz.y; { float gd=length(vViewPosition),dk=smoothstep(26.,4.,gd); if(dk>0.){ float d1=dot(texture2D(map,vMapUv*${(scale[k] / 1.7).toFixed(2)}).rgb,vec3(.333)); diffuseColor.rgb*=mix(1.,clamp(d1/${lum[k]},.55,1.6),dk*.8); } } diffuseColor.rgb*=texture2D(uShade,(vWPos.xz-vec2(${LM.x}.,${LM.z}.))/vec2(${LM.w}.,${LM.h}.)+.5).r; puddle=${hard ? 'uWet*smoothstep(.5,.66,nz.y*.65+nz.x*.42)' : '0.0'}; diffuseColor.rgb*=1.0-${hard ? '.45' : '.25'}*uWet-.15*puddle;`,
       fragRough: hard ? 'roughnessFactor=mix(mix(roughnessFactor,.42,uWet),.04,puddle);' : '',
     });
     const mesh = new THREE.Mesh(G[k].geometry(), mat); mesh.receiveShadow = true; mesh.renderOrder = 2; mesh.name = 'ground-' + k; group.add(mesh);
@@ -147,10 +147,15 @@ export function buildCity(city: CityData, anisotropy: number): CityMeshes {
 
 /** Contact shade: the ground darkens where walls and trees block the sky. */
 function shadeMap(city: CityData): THREE.Texture {
-  const S = 2048, [c, g] = makeCanvas(S, S), k = S / LM.size, X = (x: number) => (x - LM.x) * k + S / 2, Z = (z: number) => (z - LM.z) * k + S / 2; g.fillStyle = '#fff'; g.fillRect(0, 0, S, S);
-  for (const [blur, grow, a] of [[7, 1.4, 0.3], [2.5, 0.35, 0.42]]) { g.filter = `blur(${blur}px)`; g.fillStyle = `rgba(0,0,0,${a})`; for (const b of city.buildings) if (b.solid && b.y < 2 && b.w > 3) g.fillRect(X(b.x - b.w / 2 - grow), Z(b.z - b.d / 2 - grow), (b.w + grow * 2) * k, (b.d + grow * 2) * k); }
+  const W = matchMedia('(pointer: coarse)').matches ? 2048 : 4096, k = W / LM.w, H = Math.round(LM.h * k), [c, g] = makeCanvas(W, H), X = (x: number) => (x - LM.x) * k + W / 2, Z = (z: number) => (z - LM.z) * k + H / 2; g.fillStyle = '#fff'; g.fillRect(0, 0, W, H);
+  // All walls go on one sheet first, and the sheet is blurred once: a blur works on the whole map, so one for each building took over a minute.
+  const [sheet, q] = makeCanvas(W, H); for (const [blur, grow, a] of [[7, 1.4, 0.3], [2.5, 0.35, 0.42]]) {
+    q.setTransform(1, 0, 0, 1, 0, 0); q.clearRect(0, 0, W, H); q.fillStyle = '#000'; for (const b of city.buildings) if (b.solid && b.y < 2 && b.w > 3) q.fillRect(X(b.x - b.w / 2 - grow), Z(b.z - b.d / 2 - grow), (b.w + grow * 2) * k, (b.d + grow * 2) * k);
+    for (const h of city.houses) if (h.y < 1 && h.kind !== 'court') { const c = Math.cos(h.rot) * k, s = Math.sin(h.rot) * k; q.setTransform(c, -s, s, c, X(h.x), Z(h.z)); q.fillRect(-h.w / 2 - grow, -h.d / 2 - grow, h.w + grow * 2, h.d + grow * 2); }
+    g.filter = `blur(${blur}px)`; g.globalAlpha = a; g.drawImage(sheet, 0, 0); g.globalAlpha = 1; } sheet.width = sheet.height = 1;
   g.filter = 'none'; for (const p of city.props) { const r = (p.type === 'tree' ? 2.6 : p.type === 'bush' ? 1 : p.type === 'container' ? 3 : p.type === 'dumpster' ? 1.6 : 0) * k; if (!r) continue; const gr = g.createRadialGradient(X(p.x), Z(p.z), 0, X(p.x), Z(p.z), r); gr.addColorStop(0, 'rgba(0,0,0,.34)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(X(p.x) - r, Z(p.z) - r, r * 2, r * 2); }
-  const t = new THREE.CanvasTexture(c); t.flipY = false; t.colorSpace = THREE.NoColorSpace; t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; return t;
+  // One byte for each spot is enough: it only says how dark.
+  const px = g.getImageData(0, 0, W, H).data, one = new Uint8Array(W * H); for (let i = 0; i < one.length; i++) one[i] = px[i * 4]; const t = new THREE.DataTexture(one, W, H, THREE.RedFormat); t.unpackAlignment = 1; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; t.needsUpdate = true; c.width = c.height = 1; return t;
 }
 /** Manholes, drains, repairs and tyre-worn lanes. */
 function wear(city: CityData): MeshBuilder {
@@ -213,10 +218,10 @@ function hills(noise: THREE.Texture): THREE.Mesh {
 
 /** Top-down map of coloured street light, sampled by every material after dark. */
 function lightmap(city: CityData): THREE.Texture {
-  const S = 2048, [c, g] = makeCanvas(S, S), k = S / LM.size;
-  g.fillStyle = '#000'; g.fillRect(0, 0, S, S); g.globalCompositeOperation = 'lighter';
+  const W = 2048, k = W / LM.w, H = Math.round(LM.h * k), [c, g] = makeCanvas(W, H);
+  g.fillStyle = '#000'; g.fillRect(0, 0, W, H); g.globalCompositeOperation = 'lighter';
   for (const l of city.lights) {
-    const x = (l.x - LM.x) * k + S / 2, y = (l.z - LM.z) * k + S / 2, r = l.reach * k * 1.25, col = new THREE.Color(l.color), rgb = `${Math.round(col.r ** (1 / 2.2) * 255)},${Math.round(col.g ** (1 / 2.2) * 255)},${Math.round(col.b ** (1 / 2.2) * 255)}`, gr = g.createRadialGradient(x, y, 0, x, y, r);
+    if (!l.reach) continue; const x = (l.x - LM.x) * k + W / 2, y = (l.z - LM.z) * k + H / 2, r = l.reach * k * 1.25, col = new THREE.Color(l.color), rgb = `${Math.round(col.r ** (1 / 2.2) * 255)},${Math.round(col.g ** (1 / 2.2) * 255)},${Math.round(col.b ** (1 / 2.2) * 255)}`, gr = g.createRadialGradient(x, y, 0, x, y, r);
     gr.addColorStop(0, `rgba(${rgb},.62)`); gr.addColorStop(0.3, `rgba(${rgb},.36)`); gr.addColorStop(0.65, `rgba(${rgb},.1)`); gr.addColorStop(1, `rgba(${rgb},0)`); g.fillStyle = gr; g.fillRect(x - r, y - r, r * 2, r * 2);
   }
   const t = new THREE.CanvasTexture(c); t.flipY = false; t.colorSpace = THREE.NoColorSpace; t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;

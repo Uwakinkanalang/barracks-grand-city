@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { Rng } from '../core/math';
 import type { MeshBuilder } from '../render/shared';
-import { BANK, DECKS, KERB, LAND, RAIL_H, RIVERS, STREETS, WALLS, WALL_H, XS, ZS, bend, coastShift, crossing, footways, islands, landHeight, leaves, meeting, offset, riverDepth, shores, type Pt, type Street } from './land';
+import { BANK, DECKS, KERB, LAND, PARKS, RAIL_H, RIVERS, STREETS, WALLS, WALL_H, coastShift, crossing, footways, islands, landHeight, leaves, meeting, offset, plot, riverDepth, shores, type Pt, type Street } from './land';
 
 /** Draws the ground outside EDSA: land, river banks, winding roads, pavements, road paint and bridges. */
 export interface Tri { pos: Float32Array; idx: Uint32Array }
@@ -21,11 +21,6 @@ function beds() {
 }
 /** What cars and feet stand on outside EDSA. */
 export function landTriangles(): Tri[] { const b = beds(); return [...plains().map((l) => ({ pos: new Float32Array(l.p.flatMap(([x, z]) => [x, 0, z])), idx: new Uint32Array(l.idx) })), { pos: new Float32Array(b.pos), idx: new Uint32Array(b.idx) }]; }
-
-/** Greens: which squares of the street grid are parks. */
-export const PARKS: [number, number][] = [[-838, -793], [-484, -911], [77, -911], [720, -439], [956, -911], [-956, -28], [602, 248], [220, -557]];
-/** The ground inside a square of the grid, pulled in by `inset` metres from the middle of the streets around it. */
-export function plot(cx: number, cz: number, inset: number, n = 5): Pt[][] { const i = XS.findIndex((x) => x > cx) - 1, j = ZS.findIndex((z) => z > cz) - 1, [x0, x1, z0, z1] = [XS[i] + inset, XS[i + 1] - inset, ZS[j] + inset, ZS[j + 1] - inset]; return Array.from({ length: n + 1 }, (_, a) => Array.from({ length: n + 1 }, (_, b) => bend(x0 + ((x1 - x0) * b) / n, z0 + ((z1 - z0) * a) / n))); }
 
 export function drawLand(G: Record<'asphalt' | 'walk' | 'grass' | 'yard', MeshBuilder>, solid: MeshBuilder) {
   const C = new THREE.Color(), rng = new Rng(311);

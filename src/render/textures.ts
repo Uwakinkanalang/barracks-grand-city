@@ -106,7 +106,7 @@ export function noiseTexture(S = 256): THREE.Texture {
  * 0 for lamps, ceiling panels and televisions behind a window, which only burn when someone is in, and 1 for lights fixed to the building.
  */
 export function glowArray(): THREE.DataArrayTexture {
-  const S = 256, N = 14, data = new Uint8Array(S * S * 4 * N), rng = new Rng(29), WARM = ['255,190,110', '255,206,140', '255,170,90'];
+  const S = 256, N = 15, data = new Uint8Array(S * S * 4 * N), rng = new Rng(29), WARM = ['255,190,110', '255,206,140', '255,170,90'];
   for (let layer = 0; layer < N; layer++) {
     const [, g] = canvas(S, S), [, f] = canvas(S, S); for (const q of [g, f]) { q.fillStyle = '#000'; q.fillRect(0, 0, S, S); q.scale(0.5, 0.5); q.globalCompositeOperation = 'lighter'; }
     const spot = (c: CanvasRenderingContext2D, x: number, y: number, r: number, rgb: string, a = 1, squash = 1) => { c.save(); c.translate(x, y); c.scale(1, squash); const gr = c.createRadialGradient(0, 0, 0, 0, 0, r); gr.addColorStop(0, `rgba(${rgb},${a})`); gr.addColorStop(0.35, `rgba(${rgb},${a * 0.42})`); gr.addColorStop(1, `rgba(${rgb},0)`); c.fillStyle = gr; c.fillRect(-r, -r, r * 2, r * 2); c.restore(); }, bar = (c: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, rgb: string, a = 1) => { c.fillStyle = `rgba(${rgb},${a})`; c.fillRect(x, y, w, h); };

@@ -1,6 +1,5 @@
 import { drawMark, type Sign } from './marks';
-import { coastShift, shores, type Pt } from '../world/land';
-import { PARKS, plot } from '../world/landMesh';
+import { PARKS, coastShift, plot, shores, type Pt } from '../world/land';
 import { BLOCK_HALF, ISLAND, blockX, blockZ, NX, NZ, type CityData } from '../world/citymap';
 
 /** Something shown on a map: a symbol on a badge `size` pixels in radius. With `edge` it stays visible at the rim of the minimap. */
