@@ -72,8 +72,8 @@ import { Wanted } from './wanted';
 
 interface Preset { pr: number; min: number; shadow: number; radius: number; msaa: number; bloom: boolean; cars: number; peds: number; props: number; far: number }
 export const PRESETS: Record<Quality, Preset> = {
-  low: { pr: 0.7, min: 0.5, shadow: 0, radius: 50, msaa: 0, bloom: false, cars: 9, peds: 14, props: 0.55, far: 700 }, medium: { pr: 1, min: 0.6, shadow: 1024, radius: 62, msaa: 2, bloom: true, cars: 14, peds: 26, props: 0.8, far: 1100 },
-  high: { pr: 1.25, min: 0.75, shadow: 2048, radius: 85, msaa: 4, bloom: true, cars: 20, peds: 40, props: 1, far: 1500 }, ultra: { pr: 2, min: 1, shadow: 4096, radius: 120, msaa: 4, bloom: true, cars: 26, peds: 54, props: 1.3, far: 2000 },
+  low: { pr: 0.7, min: 0.5, shadow: 0, radius: 50, msaa: 0, bloom: false, cars: 16, peds: 14, props: 0.55, far: 700 }, medium: { pr: 1, min: 0.6, shadow: 1024, radius: 62, msaa: 2, bloom: true, cars: 30, peds: 30, props: 0.8, far: 1100 },
+  high: { pr: 1.25, min: 0.75, shadow: 2048, radius: 85, msaa: 4, bloom: true, cars: 38, peds: 40, props: 1, far: 1500 }, ultra: { pr: 2, min: 1, shadow: 4096, radius: 120, msaa: 4, bloom: true, cars: 46, peds: 54, props: 1.3, far: 2000 },
 };
 export interface Objective { text: string; at: { x: number; z: number } | null; r: number; ring: boolean; timer: number }
 

@@ -5,7 +5,7 @@ import { inPark, outside } from '../world/land';
 import { TrafficBrain } from './drivers';
 import type { Game } from './game';
 import { Npc } from './npc';
-import { laneSpot } from './spots';
+import { laneSpot, passing } from './spots';
 import type { Vehicle } from './vehicle';
 
 export const MIX = ['jeepney', 'jeepney', 'jeepney', 'jeepney', 'jeepney', 'tricycle', 'tricycle', 'tricycle', 'marlowe', 'marlowe', 'marlowe', 'pip', 'pip', 'ridgeback', 'ridgeback', 'haulmark', 'parcel', 'taxi', 'taxi', 'brawler', 'vanta', 'wasp', 'wasp'];
@@ -19,7 +19,7 @@ const now = () => performance.now() / 1000;
 export const filled = (i: number) => ((Math.imul(i + 1, 0x9e3779b1) >>> 0) / 4294967296) < 0.55;
 /** Keeps a bubble of traffic, parked cars and pedestrians around the player. */
 export class Traffic {
-  maxCars = 16; maxPeds = 30; private slotCar = new Map<number, Vehicle>(); private slotCool = new Map<number, number>(); private tick = 0; private pt = 0; /** Parked cars that were moved or damaged, by the spot they came from. */ private loose = new Map<number, Vehicle>();
+  maxCars = 16; maxPeds = 30; private slotCar = new Map<number, Vehicle>(); private slotCool = new Map<number, number>(); private tick = 0; private pt = 0; private swap = 0; /** Parked cars that were moved or damaged, by the spot they came from. */ private loose = new Map<number, Vehicle>();
   constructor(private g: Game) {}
   density() { const h = this.g.hour; return h < 5 ? 0.42 : h < 7 ? 0.7 : h < 20 ? 1 : h < 23 ? 0.85 : 0.55; }
   update(dt: number) {
@@ -32,11 +32,13 @@ export class Traffic {
   private cars() {
     const g = this.g, p = g.player; let n = 0, spare: Vehicle | null = null; const L = this.maxCars * this.density(); for (const v of [...g.vehicles]) { const d = Math.hypot(v.x - p.x, v.z - p.z); if (v.ghost && v.driver === 'ai' && d < 230) n++; if (!(v.brain instanceof TrafficBrain)) continue; n++; if (v.persistent) continue; if (d > 250) { if (!g.streets.pass(v)) g.removeVehicle(v); } else { v.parting = 0; if ((v.brain.stuck > 16 && this.hidden(v.x, v.z, 45, 400)) || (v.flipped > 6 && d > 60) || v.sunk) g.removeVehicle(v); else if (d > 80 && this.hidden(v.x, v.z, 70, 400)) spare = v; } } if (n > L * 1.4 + 2 && spare) g.removeVehicle(spare); // where two players meet there would be twice as many
     const kept = new Set([...this.slotCar.values(), ...g.police.units.map((u) => u.v)]); for (const v of [...g.vehicles]) if (v.driver === 'none' && !v.persistent && !kept.has(v) && v !== g.lastOwned && !v.remote && Math.hypot(v.x - p.x, v.z - p.z) > 200 && !g.streets.pass(v)) g.removeVehicle(v); // abandoned long ago
-    if (n >= L) return;
-    for (let k = 0; k < 6; k++) { const q = laneSpot(g.nav, p.x, p.z, 75, outside(p.x, p.z) ? 175 : 225); if (!q) return; const { edge: e, dir, lane, t } = q; if (!this.hidden(q.x, q.z, 75, 225) || g.vehicles.some((v) => Math.hypot(v.x - q.x, v.z - q.z) < 11)) continue; const cop = Math.random() < 0.06, s = specOf(cop ? 'cruiser' : pick(e.speed > 12 ? WIDE : SIDE)), v = g.spawnVehicle(s.id, pick(s.colors), q.x, q.z, q.heading); v.driver = 'ai'; v.brain = new TrafficBrain(g.drive, e, dir, lane, t); v.setSpeed(e.speed * 0.6); return; }
+    if (n >= L) { // cars that have gone past make room for others that are still to come
+      if ((this.swap -= 0.22) > 0) return; this.swap = 1.1; const gone = g.vehicles.find((v) => { const dx = p.x - v.x, dz = p.z - v.z, d = Math.hypot(dx, dz); return v.brain instanceof TrafficBrain && !v.persistent && d > 105 && (Math.sin(v.heading) * dx + Math.cos(v.heading) * dz) / d < -0.2 && this.hidden(v.x, v.z, 105, 400); }); if (gone) g.removeVehicle(gone); return;
+    }
+    for (let k = 0; k < 6; k++) { const max = outside(p.x, p.z) ? 175 : 225, q = Math.random() < 0.7 ? passing(g.nav, p.x, p.z, 75, max) : laneSpot(g.nav, p.x, p.z, 75, max); if (!q) return; const { edge: e, dir, lane, t } = q; if (!this.hidden(q.x, q.z, 75, 225) || g.vehicles.some((v) => Math.hypot(v.x - q.x, v.z - q.z) < 11)) continue; const cop = Math.random() < 0.06, s = specOf(cop ? 'cruiser' : pick(e.speed > 12 ? WIDE : SIDE)), v = g.spawnVehicle(s.id, pick(s.colors), q.x, q.z, q.heading); v.driver = 'ai'; v.brain = new TrafficBrain(g.drive, e, dir, lane, t); v.setSpeed(e.speed * 0.6); return; }
   }
   private parked() {
-    const g = this.g, p = g.player, S = g.city.slots, far = 150, most = this.maxCars * 1.6; for (const [i, v] of this.loose) if (!g.vehicles.includes(v)) this.loose.delete(i); for (const [i, v] of this.slotCar) { if (!g.vehicles.includes(v) || !this.still(v)) { this.slotCar.delete(i); this.slotCool.set(i, now() + 90); this.loose.set(i, v); g.net.send({ t: 'slot', i }); continue; } if (Math.hypot(S[i].x - p.x, S[i].z - p.z) > far + 45) { g.removeVehicle(v); this.slotCar.delete(i); } }
+    const g = this.g, p = g.player, S = g.city.slots, far = 150, most = Math.min(54, this.maxCars * 1.6); for (const [i, v] of this.loose) if (!g.vehicles.includes(v)) this.loose.delete(i); for (const [i, v] of this.slotCar) { if (!g.vehicles.includes(v) || !this.still(v)) { this.slotCar.delete(i); this.slotCool.set(i, now() + 90); this.loose.set(i, v); g.net.send({ t: 'slot', i }); continue; } if (Math.hypot(S[i].x - p.x, S[i].z - p.z) > far + 45) { g.removeVehicle(v); this.slotCar.delete(i); } }
     const dist = (i: number) => Math.hypot(S[i].x - p.x, S[i].z - p.z), free = S.map((_, i) => i).filter((i) => filled(i) && !this.slotCar.has(i) && !((this.slotCool.get(i) || 0) > now()) && dist(i) < far).sort((a, b) => dist(a) - dist(b)); if (!free.length) return; if (this.slotCar.size >= most) { const i = [...this.slotCar.keys()].reduce((a, b) => (dist(b) > dist(a) ? b : a)); if (dist(i) < dist(free[0]) + 20 || !this.unseen(S[i].x, S[i].z, 38, 400)) return; g.removeVehicle(this.slotCar.get(i)!); this.slotCar.delete(i); }
     let made = 0; for (const i of free) { if (made > 1 || this.slotCar.size >= most) break; const s = S[i]; if ((g.time > 3 && !this.unseen(s.x, s.z, 38, far + 1)) || g.vehicles.some((v) => Math.hypot(v.x - s.x, v.z - s.z) < 5)) continue; const pool = POOL[s.pool], spec = specOf(pool[(i * 7) % pool.length]), v = g.spawnVehicle(spec.id, spec.colors[(i * 3) % spec.colors.length], s.x, s.z, s.rot); this.slotCar.set(i, v); made++; }
   }

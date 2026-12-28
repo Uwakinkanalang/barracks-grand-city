@@ -4,7 +4,7 @@ import { int, num, word } from './clean.mjs';
  * The cars and people in the streets. Each of them is moved by the game of one player, its host, and everyone near it is shown that same one.
  * The server remembers who hosts what, so that a car can be taken over by whoever steals or rams it, and carries on when its host leaves.
  */
-const SEEN = 260, LOST = 300, FROM = 330, HUSH = 5000, HOLD = 2000, SPOT_MS = 90000, MOST = 90;
+const SEEN = 260, LOST = 300, FROM = 330, HUSH = 5000, HOLD = 2000, SPOT_MS = 90000, MOST = 130;
 const TAG = /^[cp][a-z0-9]{3,14}$/, HEX = /^#[0-9a-f]{6}$/i, LOOK = /^[a-z]{2,8}:\d{1,10}$/, KINDS = new Set(['ped', 'cop', 'swat', 'gang', 'boss', 'thief', 'actor']);
 const tag = (v) => (typeof v === 'string' && TAG.test(v) ? v : ''), r2 = (v) => Math.round(v * 100) / 100, spot = (e) => e.length > 11 && [e[1], e[2], e[3]].every((v) => typeof v === 'number' && Number.isFinite(v)), look = (v) => (typeof v === 'string' && LOOK.test(v) ? v : '');
 /** How many values change all the time. What comes after them is only sent the first time. */
