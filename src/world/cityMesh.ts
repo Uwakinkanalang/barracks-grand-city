@@ -4,6 +4,8 @@ import { LM, MeshBuilder, U, patch } from '../render/shared';
 import { bounceTexture } from './bounce';
 import { facadeArray, glowArray, groundTextures, makeCanvas, noiseTexture, type GroundTex } from '../render/textures';
 import { buildSigns } from './signs';
+import { LAND, coastShift } from './land';
+import { drawLand, landTriangles, paintLand } from './landMesh';
 import { Rng } from '../core/math';
 import { dress } from './dress';
 
@@ -62,8 +64,9 @@ export function buildingChunks(city: CityData, mat: THREE.Material): THREE.Mesh[
 
 function markings(city: CityData): MeshBuilder {
   const m = new MeshBuilder(), Y = 0.02, white = '#d9d9d2', yellow = '#d6a52c';
+  paintLand(m);
   for (const e of city.edges) {
-    if (e.kind === 'bridge' || e.kind === 'lane') continue;
+    if (e.kind === 'bridge' || e.kind === 'lane' || e.s !== undefined) continue;
     const rot = Math.atan2(e.dx, e.dz), free = e.kind === 'freeway', ra = city.nodes[e.a].r + (free ? 0 : 5), rb = city.nodes[e.b].r + (free ? 0 : 5);
     const strip = (off: number, w: number, a: number, b: number, c: string) => { if (b > a) { const t = (a + b) / 2; m.flat(e.x1 + e.dx * t - e.dz * off, e.z1 + e.dz * t + e.dx * off, w, b - a, Y, c, rot); } };
     const a = Math.min(ra, e.len / 2), b = e.len - Math.min(rb, e.len / 2);
@@ -92,13 +95,12 @@ export function buildCity(city: CityData, anisotropy: number): CityMeshes {
   const G: Record<GroundTex, MeshBuilder> = { asphalt: new MeshBuilder(), walk: new MeshBuilder(), grass: new MeshBuilder(), tile: new MeshBuilder(), yard: new MeshBuilder(), sand: new MeshBuilder(), wood: new MeshBuilder() };
   const scale: Record<GroundTex, number> = { asphalt: 9, walk: 6, grass: 5, tile: 8, yard: 11, sand: 9, wood: 1.5 };
   G.asphalt.flat(0, 0, CITY_X * 2 + 16, CITY_Z * 2 + 16, 0);
-  for (const e of city.edges) if (Math.abs((e.x1 + e.x2) / 2) > CITY_X || (e.z1 + e.z2) / 2 < -CITY_Z || e.kind === 'lane') {
+  for (const e of city.edges) if (e.s === undefined) if (Math.abs((e.x1 + e.x2) / 2) > CITY_X || (e.z1 + e.z2) / 2 < -CITY_Z || e.kind === 'lane') {
     const y = e.kind === 'lane' ? 0.13 : 0.004 + (e.id % 3) * 0.002, ext = e.kind === 'freeway' ? 5 : 0;
     G.asphalt.flat((e.x1 + e.x2) / 2, (e.z1 + e.z2) / 2, e.half * 2, e.len + ext, y, '#fff', Math.atan2(e.dx, e.dz));
   }
   G.asphalt.flat(ISLAND.x, 614, 26, 22, 0.125);
   for (const s of [-1, 1]) G.asphalt.flat(s * 425, CITY_Z, 24, 24, 0.003);
-  G.grass.flat(0, -30, 900, 756, -0.03);
   G.grass.flat(ISLAND.x, ISLAND.z + 6, 124, 92, 0.112);
   const CURB_C = '#c9c5bb';
   for (const r of city.ground) {
@@ -111,12 +113,13 @@ export function buildCity(city: CityData, anisotropy: number): CityMeshes {
   // Sand strip, sea bed and island are sampled from the same height function physics uses.
   const strip = (b: MeshBuilder, x0: number, x1: number, z0: number, z1: number, step: number, color = '#fff') => {
     const nx = Math.round((x1 - x0) / step), nz = Math.round((z1 - z0) / step), base = b.pos.length / 3, h = (x: number, z: number) => groundHeight(x, z, -50);
-    for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) { const x = x0 + ((x1 - x0) * i) / nx, z = z0 + ((z1 - z0) * j) / nz, y = h(x, z), n = new THREE.Vector3(h(x - 1, z) - h(x + 1, z), 2, h(x, z - 1) - h(x, z + 1)).normalize(), c = new THREE.Color(color); const w = Math.min(1, Math.max(0, (y + 1.3) * 2.2)); c.multiplyScalar(0.62 + 0.38 * w); b.pos.push(x, y, z); b.nor.push(n.x, n.y, n.z); b.uv.push(x, z); b.col.push(c.r, c.g, c.b); }
+    for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) { const x = x0 + ((x1 - x0) * i) / nx, z = z0 + ((z1 - z0) * j) / nz + coastShift(x), y = h(x, z), n = new THREE.Vector3(h(x - 1, z) - h(x + 1, z), 2, h(x, z - 1) - h(x, z + 1)).normalize(), c = new THREE.Color(color); const w = Math.min(1, Math.max(0, (y + 1.3) * 2.2)); c.multiplyScalar(0.62 + 0.38 * w); b.pos.push(x, y, z); b.nor.push(n.x, n.y, n.z); b.uv.push(x, z); b.col.push(c.r, c.g, c.b); }
     for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const a = base + j * (nx + 1) + i; b.idx.push(a, a + nx + 1, a + 1, a + 1, a + nx + 1, a + nx + 2); }
   };
   const sandStart = G.sand.idx.length;
-  strip(G.sand, -480, 480, 345, 465, 6); strip(G.sand, ISLAND.x - 140, ISLAND.x + 140, 510, 740, 5);
+  strip(G.sand, -LAND.x - 14, LAND.x + 14, 345, 465, 6); strip(G.sand, ISLAND.x - 140, ISLAND.x + 140, 510, 740, 5);
   trimeshes.push({ pos: new Float32Array(G.sand.pos), idx: new Uint32Array(G.sand.idx.slice(sandStart)) });
+  const solid = new MeshBuilder(); drawLand(G, solid); trimeshes.push(...landTriangles());
   for (const k of Object.keys(G) as GroundTex[]) {
     if (G[k].empty) continue;
     const { map, normalMap } = groundTextures(k); map.repeat.set(1 / scale[k], 1 / scale[k]); normalMap.repeat.copy(map.repeat); map.anisotropy = anisotropy;
@@ -132,7 +135,6 @@ export function buildCity(city: CityData, anisotropy: number): CityMeshes {
   mk.receiveShadow = true; mk.renderOrder = 1; group.add(mk);
   const wm = new THREE.Mesh(wear(city).geometry(), patch(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, transparent: true, opacity: 0.62, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), { key: 'wear', fragRough: 'roughnessFactor=mix(roughnessFactor,.35,uWet);' })); wm.receiveShadow = true; wm.renderOrder = -1; group.add(wm);
 
-  const solid = new MeshBuilder();
   bridge(solid, trimeshes);
   for (const r of city.ramps) ramp(solid, r, trimeshes);
   for (const e of city.edges) if (e.kind === 'freeway' && e.len > 40) solid.box((e.x1 + e.x2) / 2, 0, (e.z1 + e.z2) / 2, 0.55, 0.85, e.len - 34, '#b9b6ae', { rot: Math.atan2(e.dx, e.dz) });
@@ -154,7 +156,7 @@ function shadeMap(city: CityData): THREE.Texture {
 function wear(city: CityData): MeshBuilder {
   const m = new MeshBuilder(), rng = new Rng(41), Y = 0.016;
   const disc = (x: number, z: number, r: number, y: number, c: string) => { const uv = [0, 0, 1, 0, 1, 1, 0, 1]; for (let i = 0; i < 14; i += 2) { const p = (k: number) => [x + Math.cos((k / 14) * 6.2832) * r, y, z - Math.sin((k / 14) * 6.2832) * r]; m.quad([x, y, z], p(i), p(i + 1), p(i + 2), [0, 1, 0], uv, c); } };
-  for (const e of city.edges) { if (e.kind === 'bridge' || e.kind === 'lane') continue; const rot = Math.atan2(e.dx, e.dz), at = (t: number, off: number): [number, number] => [e.x1 + e.dx * t - e.dz * off, e.z1 + e.dz * t + e.dx * off], ra = city.nodes[e.a].r + 1, L = e.len - ra - city.nodes[e.b].r - 1; if (L < 12) continue;
+  for (const e of city.edges) { if (e.kind === 'bridge' || e.kind === 'lane' || e.s !== undefined) continue; const rot = Math.atan2(e.dx, e.dz), at = (t: number, off: number): [number, number] => [e.x1 + e.dx * t - e.dz * off, e.z1 + e.dz * t + e.dx * off], ra = city.nodes[e.a].r + 1, L = e.len - ra - city.nodes[e.b].r - 1; if (L < 12) continue;
     const lanes = e.kind === 'freeway' ? [-7.6, -3.2, 3.2, 7.6] : e.kind === 'avenue' ? [-5.9, -2, 2, 5.9] : [-2.6, 2.6]; for (const l of lanes) for (const s of [-0.78, 0.78]) { const [x, z] = at(ra + L / 2, l + s); m.flat(x, z, 0.62, L, Y - 0.004, '#46474a', rot); }
     if (e.kind === 'freeway') continue; for (let k = 0; k < Math.floor(L / 26); k++) { const [x, z] = at(ra + rng.next() * L, rng.pick(lanes) + rng.range(-0.3, 0.3)); disc(x, z, 0.44, Y, '#2b2c2e'); disc(x, z, 0.37, Y + 0.002, '#56585a'); disc(x, z, 0.3, Y + 0.004, '#3a3b3d'); }
     for (let k = 0; k < Math.floor(L / 30); k++) { const [x, z] = at(ra + rng.next() * L, rng.range(-5.5, 5.5)); m.flat(x, z, rng.range(1.2, 2.8), rng.range(1.6, 5.5), Y - 0.002, rng.chance(0.6) ? '#37383b' : '#5d5e61', rot); }
@@ -190,11 +192,11 @@ function ramp(m: MeshBuilder, r: { x: number; z: number; rot: number; w: number;
   tris.push(toTri(m, i0, v0));
 }
 
-const HILLS = { n: 210, rings: 20 };
+const HILLS = { n: 340, rings: 20 };
 /** The slope beyond EDSA: corner `i` of ring `j`, both of which may lie in between. */
 export function hillside(noise: THREE.Texture) {
   const d = (noise as THREE.DataTexture).image.data as Uint8Array, nz = (x: number, z: number) => d[(((Math.floor(z) % 256) + 256) % 256) * 1024 + (((Math.floor(x) % 256) + 256) % 256) * 4] / 255, { n, rings } = HILLS;
-  const corner = (i: number, j: number) => { const a = Math.PI * 0.94 + (i / n) * Math.PI * 1.12, dist = j * j * 1.78, dx = Math.cos(a), dz = Math.sin(a), k = Math.min(442 / Math.abs(dx || 1e-6), (dz < 0 ? 400 : 430) / Math.abs(dz || 1e-6)), x = dx * (k + dist), z = dz * (k + dist); return { x, z, dz, y: j === 0 ? -0.5 : Math.pow(j / rings, 1.1) * (45 + 130 * nz(x * 0.16 + 40, z * 0.16) + 52 * nz(x * 0.5, z * 0.5) + 24 * nz(x * 1.7, z * 1.7)) * (dz > 0.05 ? Math.max(0.06, 1 - dz * 5) : 1) }; };
+  const corner = (i: number, j: number) => { const a = Math.PI * 0.94 + (i / n) * Math.PI * 1.12, dist = j * j * 1.78, dx = Math.cos(a), dz = Math.sin(a), k = Math.min((LAND.x - 4) / Math.abs(dx || 1e-6), (dz < 0 ? -LAND.north - 4 : 430) / Math.abs(dz || 1e-6)), x = dx * (k + dist), z = dz * (k + dist); return { x, z, dz, y: j === 0 ? -0.5 : Math.pow(j / rings, 1.1) * (45 + 130 * nz(x * 0.16 + 40, z * 0.16) + 52 * nz(x * 0.5, z * 0.5) + 24 * nz(x * 1.7, z * 1.7)) * (dz > 0.05 ? Math.max(0.06, 1 - dz * 5) : 1) }; };
   return { nz, corner, at: (i: number, j: number) => { const I = Math.floor(i), J = Math.floor(j), u = i - I, v = j - J, [a, b, c, e] = [corner(I, J), corner(I + 1, J), corner(I, J + 1), corner(I + 1, J + 1)], mix = (k: 'x' | 'y' | 'z') => (a[k] * (1 - u) + b[k] * u) * (1 - v) + (c[k] * (1 - u) + e[k] * u) * v; return { x: mix('x'), y: mix('y'), z: mix('z'), dz: a.dz }; } };
 }
 function hills(noise: THREE.Texture): THREE.Mesh {

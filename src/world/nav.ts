@@ -5,7 +5,10 @@ import { clamp } from '../core/math';
 export class Nav {
   private cells = new Map<number, Building[]>();
   private static CELL = 30;
+  /** The roads near each spot, in squares of `ROAD` metres. */
+  private roads = new Map<number, REdge[]>(); private static ROAD = 60;
   constructor(readonly city: CityData) {
+    const R = Nav.ROAD; for (const e of city.edges) for (let i = Math.floor(Math.min(e.x1, e.x2) / R); i <= Math.floor(Math.max(e.x1, e.x2) / R); i++) for (let j = Math.floor(Math.min(e.z1, e.z2) / R); j <= Math.floor(Math.max(e.z1, e.z2) / R); j++) { const k = i * 4096 + j, a = this.roads.get(k); if (a) a.push(e); else this.roads.set(k, [e]); }
     for (const b of city.buildings) {
       if (!b.solid || b.y > 3) continue;
       const C = Nav.CELL;
@@ -53,14 +56,17 @@ export class Nav {
     return true;
   }
   nearestEdge(x: number, z: number, filter?: (e: REdge) => boolean) {
-    let best = this.city.edges[0], bd = Infinity, bt = 0;
-    for (const e of this.city.edges) {
+    let best = this.city.edges[0], bd = Infinity, bt = 0; const R = Nav.ROAD, I = Math.floor(x / R), J = Math.floor(z / R);
+    // Look in ever wider squares, until nothing further out can be closer.
+    for (let ring = 0; ring < 60 && bd > (ring - 1) * R; ring++) for (let i = -ring; i <= ring; i++) for (let j = -ring; j <= ring; j += Math.abs(i) === ring ? 1 : ring * 2 || 1) for (const e of this.roads.get((I + i) * 4096 + J + j) || []) {
       if (filter && !filter(e)) continue;
       const t = clamp((x - e.x1) * e.dx + (z - e.z1) * e.dz, 0, e.len), d = Math.hypot(x - e.x1 - e.dx * t, z - e.z1 - e.dz * t);
       if (d < bd) { bd = d; best = e; bt = t; }
     }
     return { edge: best, t: bt, dist: bd, x: best.x1 + best.dx * bt, z: best.z1 + best.dz * bt };
   }
+  /** The roads within about `r` metres. */
+  around(x: number, z: number, r: number): REdge[] { const R = Nav.ROAD, out = new Set<REdge>(); for (let i = Math.floor((x - r) / R); i <= Math.floor((x + r) / R); i++) for (let j = Math.floor((z - r) / R); j <= Math.floor((z + r) / R); j++) for (const e of this.roads.get(i * 4096 + j) || []) out.add(e); return [...out]; }
   /** Freeways have a barrier down the middle, so routes run along the right-hand carriageway. */
   private keepRight(p: { x: number; z: number }[], freeway: boolean[]) {
     const dir = (i: number) => { const a = p[i], b = p[i + 1], l = Math.hypot(b.x - a.x, b.z - a.z) || 1; return { x: (b.x - a.x) / l, z: (b.z - a.z) / l }; };
@@ -79,20 +85,19 @@ export class Nav {
     const { nodes, edges } = this.city, s = this.nearestEdge(ax, az), g = this.nearestEdge(bx, bz);
     const end = g.dist < 3 ? [{ x: bx, z: bz }] : [{ x: g.x, z: g.z }, { x: bx, z: bz }];
     if (s.edge === g.edge) return this.keepRight([{ x: s.x, z: s.z }, ...end], [s.edge.kind === 'freeway']);
-    const cost = new Map<number, number>(), from = new Map<number, number>(), open: number[] = [];
+    const cost = new Map<number, number>(), from = new Map<number, number>(), open: [number, number][] = [], shut = new Set<number>(); // the open crossings as a heap, the most promising first
+    const push = (n: number, f: number) => { let i = open.push([f, n]) - 1; while (i) { const p = (i - 1) >> 1; if (open[p][0] <= f) break; open[i] = open[p]; i = p; } open[i] = [f, n]; }, pop = () => { const top = open[0], last = open.pop()!; if (open.length) { let i = 0; for (;;) { let c = i * 2 + 1; if (c >= open.length) break; if (c + 1 < open.length && open[c + 1][0] < open[c][0]) c++; if (open[c][0] >= last[0]) break; open[i] = open[c]; i = c; } open[i] = last; } return top[1]; };
     const h = (n: RNode) => Math.hypot(n.x - g.x, n.z - g.z);
-    cost.set(s.edge.a, s.t); cost.set(s.edge.b, s.edge.len - s.t); open.push(s.edge.a, s.edge.b);
+    cost.set(s.edge.a, s.t); cost.set(s.edge.b, s.edge.len - s.t); for (const n of [s.edge.a, s.edge.b]) push(n, cost.get(n)! + h(nodes[n]));
     let goal = -1, goalCost = Infinity;
     while (open.length) {
-      let bi = 0;
-      for (let i = 1; i < open.length; i++) if (cost.get(open[i])! + h(nodes[open[i]]) < cost.get(open[bi])! + h(nodes[open[bi]])) bi = i;
-      const n = open.splice(bi, 1)[0], c = cost.get(n)!;
+      const n = pop(), c = cost.get(n)!; if (shut.has(n)) continue; shut.add(n);
       if (c >= goalCost) break;
       if (n === g.edge.a && c + g.t < goalCost) { goal = n; goalCost = c + g.t; }
       if (n === g.edge.b && c + g.edge.len - g.t < goalCost) { goal = n; goalCost = c + g.edge.len - g.t; }
       for (const ei of nodes[n].edges) {
         const e = edges[ei], m = e.a === n ? e.b : e.a, nc = c + e.len;
-        if (nc < (cost.get(m) ?? Infinity)) { cost.set(m, nc); from.set(m, n); if (!open.includes(m)) open.push(m); }
+        if (nc < (cost.get(m) ?? Infinity)) { cost.set(m, nc); from.set(m, n); shut.delete(m); push(m, nc + h(nodes[m])); }
       }
     }
     const ids: number[] = [];

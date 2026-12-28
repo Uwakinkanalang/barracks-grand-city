@@ -1,16 +1,18 @@
 import { drawMark, type Sign } from './marks';
-import { BLOCK_HALF, BOUNDS, ISLAND, blockX, blockZ, NX, NZ, type CityData } from '../world/citymap';
+import { coastShift, shores, type Pt } from '../world/land';
+import { PARKS, plot } from '../world/landMesh';
+import { BLOCK_HALF, ISLAND, blockX, blockZ, NX, NZ, type CityData } from '../world/citymap';
 
 /** Something shown on a map: a symbol on a badge `size` pixels in radius. With `edge` it stays visible at the rim of the minimap. */
 export interface Blip extends Sign { x: number; z: number; size: number; edge?: boolean }
-const S = 1.5, X0 = -500, Z0 = -470, W = 1000, H = 1260;
+const S = 1.1, X0 = -1230, Z0 = -1190, W = 2460, H = 1980;
 const TINT: Record<string, string> = { H: '#4f6b4c', A: '#54684f', D: '#5b6470', C: '#6a5d63', I: '#66645b', P: '#3f7a48', B: '#77705c', PD: '#4a6288', HO: '#7a5a5a', DL: '#5a6a74', GS: '#666a5e', PK: '#565a5e', GR: '#6e5c50', HQ: '#7d6a34', PL: '#74705f', SP: '#5a6a78' };
 
 /** City plan drawn once, then rotated and scaled for both the minimap and the full map. */
 export class MapArt {
   readonly img: HTMLCanvasElement;
   constructor(city: CityData) {
-    const c = (this.img = document.createElement('canvas')); c.width = W * S; c.height = H * S; const g = c.getContext('2d')!; g.scale(S, S); g.translate(-X0, -Z0); g.fillStyle = '#24475a'; g.fillRect(X0, Z0, W, H); g.fillStyle = '#3f5240'; g.fillRect(X0, Z0, W, 345 - Z0); g.fillStyle = '#b7a57c'; g.fillRect(X0, 345, W, 29); g.fillStyle = '#8f7a5a'; g.fillRect(BOUNDS.minX, 323, BOUNDS.maxX - BOUNDS.minX, 22); g.fillStyle = '#b7a57c'; g.beginPath(); g.ellipse(ISLAND.x, ISLAND.z, ISLAND.rx * 1.03, ISLAND.rz * 1.03, 0, 0, 7); g.fill(); g.fillStyle = '#4d6a4a'; g.beginPath(); g.ellipse(ISLAND.x, ISLAND.z, ISLAND.rx * 0.82, ISLAND.rz * 0.82, 0, 0, 7); g.fill();
+    const c = (this.img = document.createElement('canvas')); c.width = W * S; c.height = H * S; const g = c.getContext('2d')!; g.scale(S, S); g.translate(-X0, -Z0); g.fillStyle = '#24475a'; g.fillRect(X0, Z0, W, H); const area = (l: Pt[], c: string) => { g.fillStyle = c; g.beginPath(); l.forEach((p, i) => (i ? g.lineTo(...p) : g.moveTo(...p))); g.closePath(); g.fill(); }, sand: Pt[] = []; for (let x = X0; x <= X0 + W; x += 20) sand.push([x, 374 + coastShift(x)]); area([...sand, [X0 + W, 200], [X0, 200]], '#b7a57c'); for (const l of shores()) area(l, '#5a6152'); for (const [x, z] of PARKS) { const p = plot(x, z, 8, 3); area([...p[0], ...p.slice(1).map((r) => r[3]), ...[...p[3]].reverse(), ...[...p.slice(0, 3)].reverse().map((r) => r[0])], '#3f7a48'); } g.fillStyle = '#8f7a5a'; g.fillRect(-448, 323, 896, 22); g.fillStyle = '#b7a57c'; g.beginPath(); g.ellipse(ISLAND.x, ISLAND.z, ISLAND.rx * 1.03, ISLAND.rz * 1.03, 0, 0, 7); g.fill(); g.fillStyle = '#4d6a4a'; g.beginPath(); g.ellipse(ISLAND.x, ISLAND.z, ISLAND.rx * 0.82, ISLAND.rz * 0.82, 0, 0, 7); g.fill();
     g.lineCap = 'round'; for (const pass of [0, 1]) for (const e of city.edges) { g.strokeStyle = pass ? (e.kind === 'freeway' ? '#d9a24a' : '#c3bda9') : '#23272a'; g.lineWidth = e.half * 2 * (pass ? 0.66 : 1); g.beginPath(); g.moveTo(e.x1, e.z1); g.lineTo(e.x2, e.z2); g.stroke(); }
     for (let r = 0; r < NZ; r++) for (let q = 0; q < NX; q++) { g.fillStyle = TINT[city.types[r * NX + q]]; g.fillRect(blockX(q) - BLOCK_HALF, blockZ(r) - BLOCK_HALF, BLOCK_HALF * 2, BLOCK_HALF * 2); } for (const b of city.buildings) if (b.y < 2) { g.fillStyle = 'rgba(24,26,28,.42)'; g.fillRect(b.x - b.w / 2, b.z - b.d / 2, b.w, b.d); }
   }

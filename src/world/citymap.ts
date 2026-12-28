@@ -1,5 +1,6 @@
 import { COURT, FENCE, GATE } from '../../server/hoops.mjs';
 import { Rng, smooth, clamp01 } from '../core/math';
+import { EDSA, LAND, RING, STREETS as LANES, coastShift, crossing, landHeight, meeting, outside, quarterAt, riverDepth, type Quarter } from './land';
 import { LINES, railPosts, trackAt, type Post } from './metro';
 import { placeLife, placePoles } from './wires';
 
@@ -13,18 +14,21 @@ export const blockX = (c: number) => (c - 3.5) * PITCH;
 export const blockZ = (r: number) => (r - 3) * PITCH;
 export const CITY_X = roadX(NX), CITY_Z = roadZ(NZ);
 export const WATER_Y = -1.1;
-export const BOUNDS = { minX: -448, maxX: 448, minZ: -404, maxZ: 760 };
+export const BOUNDS = { minX: -LAND.x + 4, maxX: LAND.x - 4, minZ: LAND.north + 4, maxZ: 760 };
 export const ISLAND = { x: 90, z: 625, rx: 95, rz: 75 };
 export const BRIDGE = { x: 90, z0: 335, z1: 556, half: 7 };
 
-export type RoadKind = 'avenue' | 'street' | 'freeway' | 'bridge' | 'lane';
+export type RoadKind = 'avenue' | 'street' | 'freeway' | 'bridge' | 'lane' | 'boulevard' | 'road';
 export interface RNode { id: number; x: number; z: number; edges: number[]; light: boolean; phase: number; r: number }
 export interface REdge {
   id: number; a: number; b: number; x1: number; z1: number; x2: number; z2: number; len: number; dx: number; dz: number;
   half: number; lanes: number[]; speed: number; kind: RoadKind; name: string; traffic: boolean;
+  /** Outside EDSA: which street this is a piece of, and whether that one runs north to south. */ s?: number; ns?: boolean;
 }
+/** Does this road run north to south, more or less? */
+export const northSouth = (e: REdge) => e.ns ?? Math.abs(e.dz) > 0.5;
 export type BlockType = 'H' | 'A' | 'D' | 'C' | 'I' | 'P' | 'B' | 'PD' | 'HO' | 'DL' | 'GS' | 'PK' | 'GR' | 'HQ' | 'PL' | 'SP';
-export type District = 'Quezon City' | 'Mandaluyong' | 'Taguig' | 'Quiapo' | 'Ermita' | 'Makati' | 'Pasay' | 'Intramuros' | 'Malate' | 'Corregidor' | 'EDSA' | 'Manila Bay';
+export type District = 'Quezon City' | 'Mandaluyong' | 'Taguig' | 'Quiapo' | 'Ermita' | 'Makati' | 'Pasay' | 'Intramuros' | 'Malate' | 'Corregidor' | 'EDSA' | 'Manila Bay' | Quarter;
 
 /** Facade texture layers, see render/textures.ts */
 export const F = { glass: 0, darkGlass: 1, ribbon: 2, brick: 3, stucco: 4, deco: 5, stone: 6, metal: 7, siding: 8, shop: 9, plain: 10, roof: 11, garage: 12, balcony: 13, /** Corrugated roofing. */ yero: 14 } as const;
@@ -77,11 +81,14 @@ export function groundHeight(x: number, z: number, y = 100): number {
     const b = bridgeY(z);
     if (y > b - 2.2) return b;
   }
+  const far = outside(x, z); if (far) z -= coastShift(x);
+  if (far && z < 345) return landHeight(x, z + coastShift(x), y);
   if (z > 323) {
+    if (far && riverDepth(x, z + coastShift(x)) > 0) return Math.min(landHeight(x, z + coastShift(x), y), -((z - 345) / 40) * 1.1);
     const id = islandDist(x, z);
     if (id < 1.4) return 0.1 - smooth(0.86, 1.36, id) * 6;
     if (z < 345) return Math.abs(x) < 440 ? CURB : 0;
-    if (z < 385) return CURB - ((z - 345) / 40) * 1.1;
+    if (z < 385) return (Math.abs(x) < 440 ? CURB : 0) - ((z - 345) / 40) * 1.1;
     return Math.max(-6, -0.95 - ((z - 385) / 55) * 5);
   }
   if (Math.abs(x) < CITY_X && Math.abs(z) < CITY_Z) {
@@ -101,7 +108,7 @@ export const isWater = (x: number, z: number) => x < 1500 && groundHeight(x, z) 
 export function districtAt(x: number, z: number): District {
   if (islandDist(x, z) < 1.15) return 'Corregidor';
   if (z > 372) return 'Manila Bay';
-  if (Math.abs(x) > CITY_X + 20 || z < -CITY_Z - 20) return 'EDSA';
+  if (outside(x, z)) return quarterAt(x, z); if (Math.abs(x) > CITY_X + 20 || z < -CITY_Z - 20) return 'EDSA';
   if (z > 217) return x < -90 ? 'Intramuros' : x < 180 ? 'Malate' : 'Pasay';
   if (z < -45) return x >= 90 ? 'Taguig' : x < 0 ? 'Quezon City' : 'Mandaluyong';
   if (x < -90) return 'Quiapo';
@@ -120,6 +127,7 @@ function buildRoads() {
     const conf = {
       avenue: { half: 8, lanes: [2, 5.6], speed: 14 }, street: { half: 8, lanes: [2.3], speed: 11.5 },
       freeway: { half: 12, lanes: [3.4, 7.4], speed: 23 }, bridge: { half: 7, lanes: [3.2], speed: 14 }, lane: { half: 5, lanes: [2.3], speed: 8 },
+      boulevard: { half: 10, lanes: [3.3, 7.1], speed: 15 }, road: { half: 5.5, lanes: [2.5], speed: 9 },
     }[kind];
     const e: REdge = { id: edges.length, a, b, x1: A.x, z1: A.z, x2: B.x, z2: B.z, len, dx: (B.x - A.x) / len, dz: (B.z - A.z) / len, kind, name, traffic, ...conf };
     edges.push(e); A.edges.push(e.id); B.edges.push(e.id);
@@ -129,17 +137,15 @@ function buildRoads() {
   for (let j = 0; j <= NZ; j++) for (let i = 0; i <= NX; i++) node(roadX(i), roadZ(j), true);
   for (let j = 0; j <= NZ; j++) for (let i = 0; i < NX; i++) edge(g(i, j), g(i + 1, j), 'street', STREETS[j]);
   for (let i = 0; i <= NX; i++) for (let j = 0; j < NZ; j++) edge(g(i, j), g(i, j + 1), 'avenue', AVENUES[i]);
-  // Freeway loop around the west, north and east sides, joined to the grid in five places.
-  const FX = 425, FZ = -380, R = 80, W = 12;
-  const loop: number[] = [node(-FX, CITY_Z, false, W), node(-FX, roadZ(4), true, W)];
-  for (let k = 0; k <= 5; k++) { const a = (k / 5) * Math.PI / 2; loop.push(node(-FX + R - Math.cos(a) * R, FZ + R - Math.sin(a) * R, false, 1)); }
-  const north = node(0, FZ, true, W); loop.push(north);
-  for (let k = 0; k <= 5; k++) { const a = (1 - k / 5) * Math.PI / 2; loop.push(node(FX - R + Math.cos(a) * R, FZ + R - Math.sin(a) * R, false, 1)); }
-  loop.push(node(FX, roadZ(4), true, W), node(FX, CITY_Z, false, W));
+  // Freeway loop around the west, north and east sides, joined to the grid in five places and to the streets outside in many more.
+  const spots = new Map<number, number>(), loop = RING.map((p) => { const n = node(p.x, p.z, p.k !== undefined, p.k === undefined ? 1 : EDSA.half); if (p.k !== undefined) spots.set(p.k, n); return n; }), on = (x: number, z: number) => loop[RING.findIndex((p) => p.x === x && p.z === z)];
   for (let k = 0; k < loop.length - 1; k++) edge(loop[k], loop[k + 1], 'freeway', 'EDSA');
-  edge(loop[0], g(0, 7), 'street', 'Roxas Blvd'); edge(g(8, 7), loop[loop.length - 1], 'street', 'Roxas Blvd');
-  edge(loop[1], g(0, 4), 'street', 'Osmeña Hwy'); edge(g(8, 4), loop[loop.length - 2], 'street', 'Osmeña Hwy');
-  edge(north, g(4, 0), 'avenue', 'Quirino Ave');
+  edge(on(-425, 315), g(0, 7), 'street', 'Roxas Blvd'); edge(g(8, 7), on(425, 315), 'street', 'Roxas Blvd');
+  edge(on(-425, 45), g(0, 4), 'street', 'Osmeña Hwy'); edge(g(8, 4), on(425, 45), 'street', 'Osmeña Hwy');
+  edge(on(0, -380), g(4, 0), 'avenue', 'Quirino Ave');
+  // The winding streets outside. Every bend is a small crossing of two pieces.
+  const corner = (k: number) => { let n = spots.get(k); if (n === undefined) { const all = meeting(k), [x, z] = crossing(k); spots.set(k, (n = node(x, z, all.length > 2 && all.some((s) => s.kind !== 'road'), Math.max(...all.map((s) => s.half))))); } return n; };
+  LANES.forEach((s, i) => { let a = corner(s.a); for (let k = 1; k < s.pts.length; k++) { const b = k < s.pts.length - 1 ? node(s.pts[k][0], s.pts[k][1], false, 1) : corner(s.b), e = edges[edge(a, b, s.kind as RoadKind, s.name)]; e.s = i; e.ns = s.ns; a = b; } });
   // Causeway and island drive carry no ambient traffic, but GPS and pursuits use them.
   const b0 = node(BRIDGE.x, BRIDGE.z1 + 6, false, 5), b1 = node(BRIDGE.x, 612, false, 5);
   edge(g(5, 7), b0, 'bridge', 'Corregidor Causeway', false); edge(b0, b1, 'lane', 'Malinta Drive', false);

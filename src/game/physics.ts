@@ -1,5 +1,6 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import { COURT, FENCE } from '../../server/hoops.mjs';
+import { LAND, slabs } from '../world/land';
 import { BLOCK_HALF, BOUNDS, CURB, NX, NZ, blockX, blockZ, type CityData, COURT_Y, courtFence } from '../world/citymap';
 
 export { RAPIER };
@@ -13,9 +14,12 @@ export class Physics {
   private ray = new RAPIER.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: -1, z: 0 });
   constructor(city: CityData, trimeshes: { pos: Float32Array; idx: Uint32Array }[], signals: { x: number; z: number }[] = []) {
     this.world = new RAPIER.World({ x: 0, y: -14.5, z: 0 }); this.world.timestep = STEP;
-    const box = (x: number, y: number, z: number, hx: number, hy: number, hz: number, rot = 0, friction = 0.6) => this.box(x, y, z, hx, hy, hz, rot, friction);
+    // Every loose shape costs time in every step, moving or not. So the city's boxes go into one combined shape for each kind of grip.
+    const sets = new Map<number, { s: RAPIER.Shape[]; p: RAPIER.Vector3[]; r: RAPIER.Quaternion[] }>();
+    const box = (x: number, y: number, z: number, hx: number, hy: number, hz: number, rot = 0, friction = 0.6) => { let l = sets.get(friction); if (!l) sets.set(friction, (l = { s: [], p: [], r: [] })); l.s.push(new RAPIER.Cuboid(hx, hy, hz)); l.p.push(new RAPIER.Vector3(x, y, z)); l.r.push(new RAPIER.Quaternion(0, Math.sin(rot / 2), 0, Math.cos(rot / 2))); };
     box(0, -1, -60, 520, 1, 405); // ground, top at y = 0, ending where the sand begins
-    box(0, -7, 640, 520, 1, 190); // sea bed
+    box(0, -7, 640, LAND.x + 60, 1, 260); // sea bed
+    for (const s of slabs()) box(s.x, s.y, s.z, s.hx, s.hy, s.hz, s.rot);
     for (let r = 0; r < NZ; r++) for (let c = 0; c < NX; c++) box(blockX(c), CURB / 2, blockZ(r), BLOCK_HALF, CURB / 2, BLOCK_HALF);
     box(0, CURB / 2, 334, 440, CURB / 2, 11);
     for (const r of city.ground) if (r.type !== 'walk' && r.type !== 'wood') box(r.x, r.y - 0.06, r.z, r.w / 2, 0.06, r.d / 2); // paving, lawns and driveways, exactly as high as they look
@@ -31,6 +35,7 @@ export class Physics {
     for (const e of city.edges) if (e.kind === 'freeway' && e.len > 40) box((e.x1 + e.x2) / 2, 0.42, (e.z1 + e.z2) / 2, 0.28, 0.42, (e.len - 34) / 2, Math.atan2(e.dx, e.dz), 0.1);
     const B = BOUNDS, mx = (B.minX + B.maxX) / 2, mz = (B.minZ + B.maxZ) / 2, hx = (B.maxX - B.minX) / 2 + 2, hz = (B.maxZ - B.minZ) / 2 + 2;
     box(B.minX - 1, 20, mz, 1, 40, hz, 0, 0); box(B.maxX + 1, 20, mz, 1, 40, hz, 0, 0); box(mx, 20, B.minZ - 1, hx, 40, 1, 0, 0); box(mx, 20, B.maxZ + 1, hx, 40, 1, 0, 0);
+    for (const [friction, l] of sets) this.world.createCollider(RAPIER.ColliderDesc.compound(l.s, l.p, l.r).setCollisionGroups(groups(G_STATIC, 0xffff)).setFriction(friction));
     for (const t of trimeshes) this.world.createCollider(RAPIER.ColliderDesc.trimesh(t.pos, t.idx).setCollisionGroups(groups(G_STATIC, 0xffff)).setFriction(0.7));
   }
   box(x: number, y: number, z: number, hx: number, hy: number, hz: number, rot = 0, friction = 0.6, member = G_STATIC) {
