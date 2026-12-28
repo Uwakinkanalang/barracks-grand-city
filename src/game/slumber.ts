@@ -1,7 +1,7 @@
 import { damp } from '../core/math';
 import type { Remote } from '../net/net';
 import type { Room, RoomKind } from '../world/interiors';
-import { ASLEEP, NESTLE, RAISED, SIT, abed, beside, crossed, lane, level, type Bed } from './bed';
+import { ASLEEP, NESTLE, RAISED, SIT, abed, beside, crossed, headward, lane, level, type Bed } from './bed';
 import type { Game } from './game';
 import type { Pin } from './player';
 
@@ -21,7 +21,7 @@ export class Slumber {
   /** The city gave the player a place, moved them over, or says who holds whom. */
   tied(was: string) {
     const g = this.g, p = g.player, now = g.company.tie; if (!inBed(now)) return; this.lost = 0; if (!this.bed) { const R = p.interior ? g.rooms[p.interior as RoomKind] : null, b = R?.bed, at = b && beside(b); if (b && at && p.alive && !g.tasks.now && !p.vehicle && Math.hypot(p.x - at.x, p.z - at.z) < 1.8) return this.lie(R!); g.company.loose(); g.hud.toast('You walked away from the bed'); return; }
-    const old = placeOf(inBed(was) ? was : 'bed:0'), a = old.with, b = this.place.with; if (b && (b !== a || (this.place.kiss && !old.kiss))) { g.audio.rustle(1); g.hud.strikes.heart(p.x, p.y + 0.9, p.z - 0.5); this.hearts = 2.5; g.hud.toast(`You are ${this.place.kiss ? 'kissing' : 'cuddling with'} ${g.net.nameOf(b)}`, 'good'); } else if (a && !b) g.hud.toast(old.kiss ? 'You lie side by side again' : `${g.net.nameOf(a)} let go`);
+    const old = placeOf(inBed(was) ? was : 'bed:0'), a = old.with, b = this.place.with; if (b && (b !== a || (this.place.kiss && !old.kiss))) { g.audio.rustle(1); const up = headward(this.bed, 0.5); g.hud.strikes.heart(p.x + up.x, p.y + 0.9, p.z + up.z); this.hearts = 2.5; g.hud.toast(`You are ${this.place.kiss ? 'kissing' : 'cuddling with'} ${g.net.nameOf(b)}`, 'good'); } else if (a && !b) g.hud.toast(old.kiss ? 'You lie side by side again' : `${g.net.nameOf(a)} let go`);
   }
   /** There is no place in the bed after all. */
   refused() { if (this.bed && !this.rising && !this.g.company.tie) this.g.tasks.tap(); }
@@ -31,8 +31,8 @@ export class Slumber {
   private move(pin: Pin, to: number, b: Bed) { const g = this.g; if (crossed(this.t, to, 1.2) || crossed(this.t, to, 2.75)) g.audio.rustle(crossed(this.t, to, 2.75) ? 1 : 0.6); this.t = to; Object.assign(pin, abed(b, to, this.x, this.low, this.up)); }
   private lie(R: Room) {
     const g = this.g, b = R.bed!; g.kitchen.packUp(); this.x = this.goal(b); const pin = abed(b, 0, this.x); this.t = this.low = this.up = 0; this.rested = this.rising = false; this.exit = null; this.lost = 0;
-    g.tasks.start({ label: 'Get up', pin, view: Math.atan2(-b.side * 0.62, -0.78) - pin.h, done: () => this.rise(pin), quit: () => this.out(), also: () => this.offer(), tick: (dt) => {
-      if (this.t > SIT) { this.x = damp(this.x, this.goal(b), 1.8, dt); const kiss = this.kissing, nestle = this.held && !kiss && !this.place.half; this.low = damp(this.low, kiss ? level(g.player.look.scale) : nestle ? NESTLE : 0, 1.8, dt); this.up = damp(this.up, kiss ? RAISED : nestle ? NESTLE * 0.4 : 0, 1.8, dt); if (kiss && (this.hearts -= dt) < 0) { this.hearts = 3.5; g.hud.strikes.heart(g.player.x, g.player.y + 0.9, g.player.z - 0.6); } } this.move(pin, this.t + dt, b); if (this.rested || this.t < ASLEEP + 0.9) return; this.rested = true; g.fade(0, 1); g.after(0.8, () => { const from = g.hour; g.rest(); g.hud.night(from, g.hour); }); g.after(2.3, () => g.fade(1, 0));
+    g.tasks.start({ label: 'Get up', pin, view: Math.atan2(-b.side * 0.62, -0.78) + (b.rot || 0) - pin.h, done: () => this.rise(pin), quit: () => this.out(), also: () => this.offer(), tick: (dt) => {
+      if (this.t > SIT) { this.x = damp(this.x, this.goal(b), 1.8, dt); const kiss = this.kissing, nestle = this.held && !kiss && !this.place.half; this.low = damp(this.low, kiss ? level(g.player.look.scale) : nestle ? NESTLE : 0, 1.8, dt); this.up = damp(this.up, kiss ? RAISED : nestle ? NESTLE * 0.4 : 0, 1.8, dt); if (kiss && (this.hearts -= dt) < 0) { this.hearts = 3.5; const up = headward(b, 0.6); g.hud.strikes.heart(g.player.x + up.x, g.player.y + 0.9, g.player.z + up.z); } } this.move(pin, this.t + dt, b); if (this.rested || this.t < ASLEEP + 0.9) return; this.rested = true; g.fade(0, 1); g.after(0.8, () => { const from = g.hour; g.rest(); g.hud.night(from, g.hour); }); g.after(2.3, () => g.fade(1, 0));
     } }); if (g.tasks.now?.pin !== pin) return g.company.loose(); this.bed = b; g.cam.pitch = -0.34;
   }
   /** The side to get up on: never across someone else. Where the far side stands against the wall, the picture goes dark for a moment instead. */

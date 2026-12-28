@@ -13,6 +13,7 @@ import { starter } from '../render/characters';
 import { FACES, SLIDERS } from '../render/faces';
 import { creator } from './creator';
 import { machine } from './arcade';
+import { decor } from './decor';
 import { remote } from './remote';
 import { larder } from './larder';
 import { LEGEND, freeSpot, markSvg, spread } from './marks';
@@ -26,18 +27,20 @@ const TAPS: [string, string][] = [['Move or steer', 'Stick on the left'], ['Spri
 
 export class Menus {
   private root = document.getElementById('ui')!; private back: (() => void) | null = null; open = ''; /** Draws the open panel again after the money changed. */ redraw: (() => void) | null = null; private padT = 0;
-  constructor(private g: Game) { addEventListener('keydown', (e) => { if (!this.open) return; if (e.code === 'Escape') { e.preventDefault(); this.back?.(); } if (e.code === 'ArrowDown' || e.code === 'ArrowUp') { e.preventDefault(); this.focus(e.code === 'ArrowDown' ? 1 : -1); } }); }
+  constructor(private g: Game) { addEventListener('keydown', (e) => { if (!this.open) return; if (e.code === 'Escape') { e.preventDefault(); this.back?.(); } if (this.open === 'decor' && g.decor.key(e)) { e.preventDefault(); return; } if (e.code === 'ArrowDown' || e.code === 'ArrowUp') { e.preventDefault(); this.focus(e.code === 'ArrowDown' ? 1 : -1); } }); }
   private focus(d: number) { const b = [...this.root.querySelectorAll<HTMLElement>('button:not([disabled]),input')]; if (!b.length) return; const i = b.indexOf(document.activeElement as HTMLElement), n = b[(i + d + b.length) % b.length]; n.focus(); n.scrollIntoView({ block: 'nearest' }); this.g.audio.ui('move'); }
   /** Gamepad navigation while a menu is open. */
   pad(dt: number) { if (!this.open || (this.padT -= dt) > 0) return; const p = [...(navigator.getGamepads?.() || [])].find((q) => q?.connected); if (!p) return; const y = p.axes[1], d = p.buttons[13]?.pressed || y > 0.6 ? 1 : p.buttons[12]?.pressed || y < -0.6 ? -1 : 0; if (d) { this.focus(d); this.padT = 0.17; } else if (p.buttons[0]?.pressed) { (document.activeElement as HTMLElement)?.click?.(); this.padT = 0.3; } else if (p.buttons[1]?.pressed) { this.back?.(); this.padT = 0.3; } }
-  private show(name: string, e: HTMLElement, back: (() => void) | null) { this.g.phone?.close(true); this.g.fitting?.end(); this.redraw = null; this.root.replaceChildren(e); this.open = name; this.back = back; this.g.input.unlock(); this.g.input.enabled = false; (e.querySelector('[data-focus]') as HTMLElement | null)?.focus({ preventScroll: true }); }
+  private show(name: string, e: HTMLElement, back: (() => void) | null) { this.g.phone?.close(true); this.g.fitting?.end(); if (name !== 'decor') this.g.decor?.end(); this.redraw = null; this.root.replaceChildren(e); this.open = name; this.back = back; this.g.input.unlock(); this.g.input.enabled = false; (e.querySelector('[data-focus]') as HTMLElement | null)?.focus({ preventScroll: true }); }
   /** Step up to an arcade machine. */
   machine(id: GameId, again = false) { this.g.hold(); const m = machine(this.g, id, (q) => this.machine(q, true)); m.el.classList.toggle('again', again); this.show('machine', m.el, m.close); this.redraw = m.redraw; }
   /** Watch the television in this room, with the remote below the picture. */
   tv() { const g = this.g; g.hold(); const r = remote(g, () => this.close()); this.show('tv', r.el, () => this.close()); g.tv.draw = r.draw; }
   /** Look into the fridge, with a list of what is in it. */
   fridge(home: string) { const g = this.g; g.hold(); const r = larder(g, home, () => this.close()); this.show('fridge', r.el, () => this.close()); g.kitchen.draw = r.draw; }
-  close() { this.g.fitting?.end(); this.redraw = null; this.root.replaceChildren(); this.open = ''; this.back = null; this.g.resume(); }
+  /** Move the furniture, seen from above. */
+  decor() { const g = this.g; g.hold(); const r = decor(g, () => this.close()); this.show('decor', r.el, () => this.close()); g.decor.draw = r.draw; }
+  close() { this.g.fitting?.end(); this.g.decor?.end(); this.redraw = null; this.root.replaceChildren(); this.open = ''; this.back = null; this.g.resume(); }
   private nav(items: [string, () => void, boolean?][]) { const n = h('<div class="nav"></div>'); items.forEach(([t, f, off], i) => { const b = h(`<button${off ? ' disabled' : ''}${i === 0 || (i === 1 && items[0][2]) ? ' data-focus' : ''}></button>`); b.textContent = t; b.onclick = () => { this.g.audio.start(); this.g.audio.ui('ok'); f(); }; n.append(b); }); return n; }
   title() {
     const s = profile.getState(), e = h('<div class="screen title"><div class="col"><h1 class="logo">BARRACKS<span>GRAND CITY</span></h1><p class="now" role="status"></p></div></div>'), now = e.querySelector('.now')!, fresh = () => this.creator(), change = () => this.creator(true), A = account, note = A.on ? h('<p class="now keeps"></p>') : null;

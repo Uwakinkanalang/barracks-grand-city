@@ -24,7 +24,7 @@ export interface WeaponState { mag: number; ammo: number }
 
 export type Open = 'all' | 'ask' | 'none';
 /** A home the player owns: how it is painted and who may walk in. */
-export interface HomeState { wall: number; accent: number; open: Open; /** Portions of food in the fridge, by name. */ fridge?: Stock; /** Guests may not use the kitchen and the TV. */ keep?: boolean }
+export interface HomeState { wall: number; accent: number; open: Open; /** Portions of food in the fridge, by name. */ fridge?: Stock; /** Guests may not use the kitchen and the TV. */ keep?: boolean; /** Where the furniture stands, when it was moved: see server/plan.mjs. */ plan?: string }
 export interface Wire { id: string; to: string; name: string; amount: number; /** The city the other person lives in. */ city: string }
 export interface Profile {
   started: boolean;

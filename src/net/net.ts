@@ -135,7 +135,7 @@ export class Net {
   private handle(m: any) {
     const g = this.g, H = g.hud; switch (m.t) {
       case 'welcome': this.me = m.you; this.room = m.room || []; for (const p of m.people) this.who(p); for (const [id, s] of m.states) this.saw(id, s); g.streets.slots(m.slots || []); g.tv.again(); g.syncClock(m.hour, true); this.tell(m.now); if (settings.getState().calm) this.send({ t: 'calm', on: true }); if (!teller.live) for (const w of pendingWires(this.city)) this.send({ t: 'wire', id: w.id, to: w.to, amount: w.amount }); break;
-      case 'person': { const old = this.people.get(m.p.id); this.who(m.p); if (m.p.id !== this.me && !!old?.on !== m.p.on) H.toast(m.p.on ? `${m.p.name} joined the city` : `${m.p.name} left the city`); break; }
+      case 'person': { const old = this.people.get(m.p.id); this.who(m.p); g.life.repaint(m.p.id); if (m.p.id !== this.me && !!old?.on !== m.p.on) H.toast(m.p.on ? `${m.p.name} joined the city` : `${m.p.name} left the city`); break; }
       case 'hit': g.company.hear(m); break; case 'greet': g.company.greet(m); break; case 'tie': g.company.tied(m); break; case 'bed': g.slumber.refused(); break; case 'treat': g.treats.heard(m); break; case 'passed': g.treats.passed(m); break; case 'pantry': g.hosts.asked(m); break; case 'served': g.hosts.served(m); break;
       case 's': for (const [id, s] of m.s) this.saw(id, s); break;
       case 'w': case 'taken': case 'blow': case 'din': case 'anew': case 'slot': g.streets.hear(m); break;
@@ -151,7 +151,8 @@ export class Net {
       case 'staff': this.staff = m.list; break;
       case 'ask': this.asks.push({ ...m, left: 45 }); g.audio.ui('star'); break;
       case 'unask': this.asks = this.asks.filter((a) => a.id !== m.id); break;
-      case 'visit': { const o = this.people.get(m.owner); if (o?.homes[m.home]) g.life.enterHome(m.home, m.owner, o.homes[m.home]); break; }
+      case 'visit': { const o = this.people.get(m.owner); if (o?.homes[m.home]) g.life.enterHome(m.home, m.owner, { ...o.homes[m.home], plan: m.plan }); break; }
+      case 'plan': g.life.moved(m.home, m.owner, m.plan); break;
       case 'out': if (g.life.guest) { g.leaveRoom(); H.toast(m.text, 'warn'); } break;
       case 'tv': g.tv.heard(m); break;
       case 'wager': this.bets.get(m.a?.id)?.(m.a); break;

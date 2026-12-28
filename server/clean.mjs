@@ -1,6 +1,8 @@
 // Everything a client says about itself is rebuilt field by field, so nothing unexpected is stored or passed on.
 import fs from 'node:fs';
 import { stock } from './pantry.mjs';
+import { cleanPlan } from './plan.mjs';
+export { cleanPlan };
 
 export const LIFE = JSON.parse(fs.readFileSync(new URL('../src/game/life.json', import.meta.url), 'utf8'));
 export const HOMES = new Map(LIFE.homes.map((h) => [h.id, h])), SHOPS = new Map(LIFE.biz.map((b) => [b.id, b])), BIZ = new Set(Object.keys(LIFE.work).filter((b) => b !== 'freight'));
@@ -22,7 +24,7 @@ const words = (l, max) => [...new Set((Array.isArray(l) ? l : []).map((w) => wor
 /** A row of sliders, left out when nobody touched them. The numbers of sliders are those in src/render/faces.ts. */
 const dials = (name, l, n, first) => { if (!Array.isArray(l)) return {}; const v = Array.from({ length: n }, (_, i) => (first && !i ? int(l[0], 0, first) : int(l[i], -100, 100)) || 0); return v.some(Boolean) ? { [name]: v } : {}; };
 export const cleanLook = (l) => ({ gender: l?.gender === 1 ? 1 : 0, skin: HEX.test(l?.skin) ? l.skin : '#a9744f', hair: int(l?.hair, 0, 6, 1), hairColor: HEX.test(l?.hairColor) ? l.hairColor : '#1b1512', outfit: word(l?.outfit) || 'fatigue', accessory: int(l?.accessory, 0, 511), ...dials('face', l?.face, 28, 9), ...dials('body', l?.body, 6), ...(HEX.test(l?.eyes) ? { eyes: l.eyes } : {}) });
-export const cleanHomes = (o) => { const r = {}; for (const [id, h] of entries(o)) if (HOMES.has(id)) { const fridge = stock(h?.fridge); r[id] = { wall: int(h?.wall, 0, 11), accent: int(h?.accent, 0, 11), open: ['all', 'ask', 'none'].includes(h?.open) ? h.open : 'ask', ...(h?.keep === true ? { keep: true } : {}), ...(Object.keys(fridge).length ? { fridge } : {}) }; } return r; };
+export const cleanHomes = (o) => { const r = {}; for (const [id, h] of entries(o)) if (HOMES.has(id)) { const fridge = stock(h?.fridge), plan = cleanPlan(h?.plan); r[id] = { wall: int(h?.wall, 0, 11), accent: int(h?.accent, 0, 11), open: ['all', 'ask', 'none'].includes(h?.open) ? h.open : 'ask', ...(h?.keep === true ? { keep: true } : {}), ...(Object.keys(fridge).length ? { fridge } : {}), ...(plan ? { plan } : {}) }; } return r; };
 export const cleanBiz = (o) => { const r = {}; for (const [id, b] of entries(o)) if (BIZ.has(id)) r[id] = { level: int(b?.level, 1, 3, 1), hiring: b?.hiring === true, share: near(num(b?.share, 0, 1, 0.5)) }; return r; };
 export function cleanState(s) {
   if (!Array.isArray(s) || s.length < 13) return null; const v = s[13];

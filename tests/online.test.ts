@@ -30,6 +30,11 @@ describe('online play', () => {
   it('gives each person their own identity without revealing their secret', async () => {
     const a = new Player('Asha'), b = new Player('Bruno'); const w = await a.join(); expect(JSON.stringify(w)).not.toMatch(/secret|key/); await b.join(); const copy = new Player('Asha', 'someone-elses-token-1'); await expect(copy.join()).rejects.toThrow(/already uses that name/); const again = new Player('Asha'); await again.join(); expect(again.id).toBe(a.id); await new Promise((r) => setTimeout(r, 40)); expect(a.closed).toMatch(/another window/); await again.leave(); await b.leave();
   });
+  it('shows how a home is furnished only to whoever is inside', async () => {
+    const o = new Player('Owner'), v = new Player('Vee'), w = new Player('Walker'), loft = { wall: 2, accent: 3, open: 'all', plan: 'sofa1,-120,85,6' }; await o.join({ homes: { loft } }); const seen = await v.join(); await w.join(); expect(JSON.stringify(seen)).not.toContain('sofa1'); v.send({ t: 'visit', owner: o.id, home: 'loft' }); expect(await v.get('visit')).toMatchObject({ owner: o.id, home: 'loft', plan: 'sofa1,-120,85,6' });
+    o.send({ t: 'me', homes: { loft: { ...loft, plan: 'sofa1,0,0,0;<b>;tv1' } } }); expect(await v.get('plan')).toEqual({ t: 'plan', owner: o.id, home: 'loft', plan: 'sofa1,0,0,0;tv1' }); expect(JSON.stringify(await v.get('person', (m) => m.p.id === o.id && m.p.on))).not.toContain('sofa1'); o.send({ t: 'me', homes: { loft: { ...loft, wall: 5, plan: 'sofa1,0,0,0;tv1' } } }); await v.none('plan', 80); await w.none('plan', 10);
+    o.send({ t: 'me', homes: { loft: { wall: 5, accent: 3, open: 'all' } } }); expect(await v.get('plan')).toMatchObject({ plan: '' }); v.send({ t: 'left' }); await new Promise((r) => setTimeout(r, 30)); o.send({ t: 'me', homes: { loft } }); await v.none('plan', 80); await Promise.all([o.leave(), v.leave(), w.leave()]);
+  });
   it('opens a home to visitors only as its owner chose', async () => {
     const o = new Player('Owner'), v = new Player('Vee'); await o.join({ homes: { loft: { wall: 2, accent: 3, open: 'ask' } } }); await v.join();
     v.send({ t: 'state', s: at(3300, 0, `home:loft:${o.id}`) }); expect((await o.get('s')).s[0][1][9]).toBe('hidden'); // walking in uninvited shows nobody anything
