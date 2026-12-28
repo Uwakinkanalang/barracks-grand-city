@@ -23,7 +23,7 @@ function through(c: Vehicle, ax: number, az: number, bx: number, bz: number, pad
 /** Sparring partners shrug it off: they catch their breath instead of staying down. */
 const SPAR_HP = 600;
 export class Npc implements CharView {
-  id = ids++; x: number; y: number; z: number; heading = rand(-3, 3); rig = new Rig(); look: Look; hp: number; state: NpcState; t = 0; age = 0; persistent = false; gone = false; female: boolean;
+  id = ids++; x: number; y: number; z: number; heading = rand(-3, 3); rig = new Rig(); look: Look; hp: number; state: NpcState; t = 0; age = 0; persistent = false; /** Part of a street event: whoever hits them has them in their own game from then on. */ loose = false; gone = false; female: boolean;
   weapon: WeaponId = 'fists'; homeX: number; homeZ: number; alerted = false; onDown: (() => void) | null = null; car: Vehicle | null = null; cash = Math.floor(rand(8, 60)); name = ''; blip = ''; followSpeed = 4.6;
   /** Set while another player's game decides what this person does. */ ghost: Ghost | null = null; /** The name everyone's game knows them by. */ tag = ''; /** Since when nobody here looks after them. */ parting = 0; /** Shots fired and blows dealt. */ shots = 0; private shoved = -9;
   /** Where this person is sitting or about to. */ seat: Seat | null = null; private tired = rand(2, 9);
@@ -105,7 +105,7 @@ export class Npc implements CharView {
   scare(x: number, z: number) { if (this.ghost || this.kind !== 'ped' || this.state === 'dead' || this.state === 'down') return; this.fx = x; this.fz = z; if (this.state !== 'flee' && this.state !== 'cower') { this.dash = false; this.state = Math.random() < 0.24 ? 'cower' : 'flee'; this.t = rand(6, 11); } else this.t = Math.max(this.t, 5); }
   /** Whoever they were after is gone. */
   private forget() { this.alerted = false; this.state = 'guard'; this.t = rand(3, 7); this.burst = 0; }
-  alert(g: Game) { if (this.ghost || !this.hostile || this.alerted) return; this.alerted = true; this.state = 'fight'; this.cd = rand(0.4, 1.1); for (const n of g.npcs) if (n !== this && (n.kind === 'gang' || n.kind === 'boss') && this.kind !== 'cop' && Math.hypot(n.x - this.x, n.z - this.z) < 26) n.alert(g); }
+  alert(g: Game) { if (this.ghost || !this.hostile || this.alerted) return; this.alerted = true; this.state = 'fight'; this.cd = rand(0.4, 1.1); if (this.crook) for (const n of g.npcs) if (n !== this && n.crook && n.state !== 'dead' && Math.hypot(n.x - this.x, n.z - this.z) < 26 && (!n.ghost || g.streets.claim(n))) n.alert(g); }
   /** The first car standing between here and a point: people see it coming and walk around the corner that is the shortest way, over the road if they must. */
   private around(g: Game, x: number, z: number) {
     const dx = x - this.x, dz = z - this.z, l = Math.hypot(dx, dz), far = Math.min(1, 11 / l), tx = this.x + dx * far, tz = this.z + dz * far, still = (g.vehicles as Vehicle[]).filter((c) => Math.abs(c.x - this.x) < 18 && Math.abs(c.z - this.z) < 18 && Math.hypot(c.vx, c.vz) < 1.2 && Math.abs(c.y - this.y) < 2.5 && !(c === this.car && this.state === 'board'));

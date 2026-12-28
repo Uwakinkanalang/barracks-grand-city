@@ -76,8 +76,9 @@ A city can log players in with Discord, so their profile follows them to any dev
 ## Events and admins
 
 - **Event Plaza.** In Bay City, by the bay, with a microphone on every map: a stage people can walk onto and a hundred numbered tiles in front of it.
-- **Admins** can call a giant that throws rocks and cars and carries money, turn everyone in the streets into zombies, change the time and weather, and more. See [docs/ACCOUNTS.md](docs/ACCOUNTS.md#admins).
-- **Blood** can be switched off in the settings.
+- **Admins** can call a giant that throws rocks and cars and carries money, turn everyone in the streets into zombies, change the time and weather, run like lightning with Flash or let a player do so, and more. See [docs/ACCOUNTS.md](docs/ACCOUNTS.md#admins).
+- **Gangs** leave you alone until you hit one of them. Then they and their friends hit back.
+- **Blood** and **motion blur** can be switched off in the settings.
 
 ## Phone
 

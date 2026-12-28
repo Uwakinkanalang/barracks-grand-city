@@ -51,7 +51,7 @@ export class Streets {
   }
   private man(n: Npc, full: boolean): Line {
     const r = n.rig, e: Line = [this.name(n, 'p'), n2(n.x), n2(n.y), n2(n.z), n2(n.heading), n1(r.speed), n.state, r.stance, r.weapon, r.aim > 0.5 ? 1 : 0, n2(r.aimPitch), n.shots & 255, Math.max(0, Math.ceil(n.hp))];
-    if (full) e.push(n.kind, n.look.code || `${n.kind}:${n.id}`, n.persistent || n.kind !== 'ped' ? 1 : 0); return e;
+    if (full) e.push(n.kind, n.look.code || `${n.kind}:${n.id}`, !n.loose && (n.persistent || n.kind !== 'ped') ? 1 : 0); return e;
   }
   /** Everything this game looks after that somebody else can see. */
   private tell() {
@@ -81,7 +81,7 @@ export class Streets {
   /** From now on this game looks after it. The city has the last word: if somebody else was first, it goes to them. */
   claim(o: Vehicle | Npc) { const q = o.ghost; if (!q) return !(o as Vehicle).remote; if (q.keep) return false; this.own(q); this.send({ t: 'take', id: q.tag }); return true; }
   private mine(tag: string) { const g = this.g; return this.told.has(tag) || g.vehicles.some((v) => v.tag === tag && !v.remote) || g.npcs.some((n) => n.tag === tag && !n.ghost); }
-  private own(q: Ghost) { this.ghosts.delete(q.tag); this.told.set(q.tag, ''); const v = q.car, n = q.man; if (v) { v.wake(); v.parting = 0; if (v.driver === 'ai' && !v.dead) v.brain = TrafficBrain.join(this.g.drive, v); } if (n) { n.persistent = false; n.parting = 0; n.wake(this.g); } }
+  private own(q: Ghost) { this.ghosts.delete(q.tag); this.told.set(q.tag, ''); const v = q.car, n = q.man; if (v) { v.wake(); v.parting = 0; if (v.driver === 'ai' && !v.dead) v.brain = TrafficBrain.join(this.g.drive, v); } if (n) { n.persistent = false; n.loose = n.kind !== 'ped'; n.parting = 0; n.wake(this.g); } }
   /** Somebody else looks after it from now on. */
   private yield_(tag: string, by: string) {
     const g = this.g, v = tag[0] === 'c' ? g.vehicles.find((c) => c.tag === tag && !c.remote) : null, n = tag[0] === 'p' ? g.npcs.find((c) => c.tag === tag && !c.ghost) : null; this.told.delete(tag); if (!v && !n) return; const q = new Ghost(tag);

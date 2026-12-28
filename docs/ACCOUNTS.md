@@ -125,7 +125,8 @@ On your own computer, start the server with `--owner`: whoever plays on that com
 
 | Command | What it does |
 |---|---|
-| `/god` `/fly` `/ghost` `/speed 3` `/jump` | Cannot be hurt, fly, be invisible, run faster, jump higher. The same command again ends it |
+| `/god` `/fly` `/ghost` `/jump` | Cannot be hurt, fly, be invisible, jump higher. The same command again ends it. You can shoot and hit while flying |
+| `/flash` or `/speed` | Run like lightning. The same command again ends it. See [Flash](#flash) |
 | `/heal` `/armor` `/guns` `/wanted 0` | For yourself, or add a player's name |
 | `/car jeepney` `/fix` | A vehicle beside you; repair the one you drive |
 | `/go plaza` `/go name` `/bring name` | Go to a place or a player, or bring a player (or `all`) to you |
@@ -136,6 +137,27 @@ On your own computer, start the server with `--owner`: whoever plays on that com
 | `/say text` | A message on everyone's screen |
 | `/freeze` `/free` `/kick` `/ban` `/unban` | Followed by a name |
 | `/help` | All of them |
+
+While you type, a list shows what fits. **Enter** runs the line that is lit up, so you do not need to type all of it; a command that needs more, such as `/car`, is filled in and waits.
+
+### Flash
+
+Run up to 280 km/h, up walls and over water, with a dash and a high jump. Admins always have it. Other players only have it if an admin gives it to them. **Admin**, then **Flash** in the menu has everything on one page: search for a player, give it or take it away, switch it on or off for them, set how fast, see who is running, and read the history.
+
+| Command | What it does |
+|---|---|
+| `/flash on` `/flash off` | For yourself. This is all that players who were given Flash can do |
+| `/flash give name` `/flash remove name` | Let a player use it, or take it away. It also stops at once |
+| `/flash on name` `/flash off name` | Switch it for someone who has it |
+| `/flash speed name 4` or `/speed 4` | The level, 1 to 5: Enhanced, Super, Lightning, Extreme, Maximum Speed Force |
+| `/flash max 3` | The highest level anyone gets |
+| `/flash status name` `/flash list` | Who has it and who is running |
+| `/flash all off` | Off for everyone; they can start again |
+| `/flash all stop` `/flash all allow` | Emergency: only admins can use it until you allow it again |
+
+On a computer, hold **Shift** to run, **R** to dash and **Space** to jump. On a phone, push the stick all the way out and use the lightning button. The speeds are in `src/game/flashlevels.json`.
+
+The server decides who may use it, keeps the list and the last 300 changes with its other data, and watches how fast everyone moves: a page that runs faster than it may is put back where it was.
 
 With Bcash, the giant carries money only once every ten minutes, however often it is called, and its money counts towards the usual limit on what a player can earn in an hour.
 
