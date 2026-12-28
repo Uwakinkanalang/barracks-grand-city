@@ -80,7 +80,7 @@ export class Phone {
   }
   nearest(t: Poi['type']) { const p = this.g.player.interior ? this.g.returnTo : this.g.player; return this.g.city.pois.filter((q) => q.type === t).map((q) => ({ q, d: Math.hypot(q.x - p.x, q.z - p.z) })).sort((a, b) => a.d - b.d)[0]; }
   /** Why a car or a cab cannot come right now, or nothing if it can. */
-  busy(): string { const g = this.g, p = g.player; return g.wanted.stars ? 'Not while the police are after you' : g.missions.active ? 'Finish your mission first' : g.jobs.now ? 'Finish your shift first' : p.interior ? 'Step outside first' : p.guest ? 'Get out of the vehicle first' : g.tasks.now || p.busy || (!p.vehicle && p.stance !== 'ground') ? 'Not right now' : ''; }
+  busy(): string { const g = this.g, p = g.player; return p.cheat?.held ? 'You cannot move right now' : g.wanted.stars ? 'Not while the police are after you' : g.missions.active ? 'Finish your mission first' : g.jobs.now ? 'Finish your shift first' : p.interior ? 'Step outside first' : p.guest ? 'Get out of the vehicle first' : g.tasks.now || p.busy || (!p.vehicle && p.stance !== 'ground') ? 'Not right now' : ''; }
   fare(q: { x: number; z: number }) { return rideFare(Math.hypot(q.x - this.g.player.x, q.z - this.g.player.z)); }
   /** A cab across town. The trip itself is skipped. */
   ride(q: Place): string {

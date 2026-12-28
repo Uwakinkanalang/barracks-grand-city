@@ -31,6 +31,9 @@ export class Hud {
   }
   private set(k: string, e: Element, html: string) { if (this.last[k] !== html) { this.last[k] = html; e.innerHTML = html; } }
   toast(t: string, kind = '') { if (this.toasts.children.length > 3) this.toasts.firstChild?.remove(); const e = el('toast ' + kind, '', this.toasts); e.textContent = t; setTimeout(() => e.remove(), 3200); }
+  /** Something an admin says to the whole city. */
+  shout(name: string, text: string) { this.loud?.remove(); const e = (this.loud = el('shout cut', '<b></b><p></p>', this.root)); e.children[0].textContent = name; e.children[1].textContent = text; setTimeout(() => e.remove(), 6000 + text.length * 60); }
+  private loud: HTMLElement | null = null;
   banner(a: string, b = '') { this.ban.innerHTML = '<b></b><span></span>'; this.ban.children[0].textContent = a; this.ban.children[1].textContent = b; this.banT = 3.4; }
   big(t: string) { this.bigEl.textContent = t; this.bigEl.classList.remove('go'); void this.bigEl.offsetWidth; this.bigEl.classList.add('go'); }
   say(who: string, text: string) { this.lines.push({ who, text, t: 1.7 + text.length * 0.052 }); if (this.lines.length > 6) this.lines.shift(); }

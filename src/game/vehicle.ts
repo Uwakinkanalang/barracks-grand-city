@@ -116,7 +116,8 @@ export class Vehicle implements VehicleView {
     }
     this.grounded = contacts; this.slip = contacts ? slip : 0; this.lean = damp(this.lean, moto ? (idle && sp < 1 ? -0.14 : clamp(-this.steerNow * sp * 0.14, -0.72, 0.72)) : 0, 7, dt); // left alone, a bike rests on its stand
     if (moto) this.balance(up, R(0, 0, 1, new THREE.Vector3()), wake); if (!contacts) { const t = m * (moto ? 5 : 7) * dt * 0.2; b.applyTorqueImpulse({ x: -up.z * t, y: 0, z: up.x * t }, wake); } // in the air, drift back toward wheels-down
-    if (this.y < WATER_Y - 0.75 && this.x < 1500) { const d = clamp01(WATER_Y - this.y); b.applyImpulse({ x: -v.x * m * 0.03, y: (GRAV * 0.72 * d - v.y * 1.2) * m * dt, z: -v.z * m * 0.03 }, wake); this.sunk = true; }
+    if (contacts && this.phys.pull !== 1) b.applyImpulse({ x: 0, y: -GRAV * (1 - this.phys.pull) * m * dt, z: 0 }, wake); // tyres always grip as usual: less gravity only shows once a car is in the air
+    if (this.y < WATER_Y - 0.75 && this.x < 1500) { const d = clamp01(WATER_Y - this.y); b.applyImpulse({ x: -v.x * m * 0.03, y: (GRAV * this.phys.pull * 0.72 * d - v.y * 1.2) * m * dt, z: -v.z * m * 0.03 }, wake); this.sunk = true; }
     const nv = b.linvel(); this.pre.set(nv.x, nv.y, nv.z);
   }
   /** Read back the result and turn sudden velocity changes into damage. */

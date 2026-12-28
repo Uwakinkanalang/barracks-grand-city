@@ -11,11 +11,17 @@ export const groups = (member: number, filter: number) => ((member << 16) | filt
 export const STEP = 1 / 60;
 export const PROP_BOX: Record<string, [number, number, number]> = { lamp: [0.14, 3, 0.14], palm: [0.24, 3, 0.24], tree: [0.24, 2, 0.24], container: [1.22, 1.3, 3.05], tank: [2.6, 3.5, 2.6], dumpster: [1.1, 0.7, 0.65], pump: [0.45, 0.9, 0.3], watertower: [2.2, 6, 2.2], pole: [0.17, 4.5, 0.17], cart: [0.85, 0.7, 0.5], watertank: [0.6, 0.9, 0.6], atm: [0.45, 1, 0.24] };
 
+/** Normal gravity for things. People fall a little faster, which makes jumping feel right. */
+const GRAVITY = 14.5;
 export class Physics {
+  private k = 1;
+  /** How strong gravity is, as a part of what is normal. */
+  get pull() { return this.k; }
+  set pull(k: number) { this.k = k; this.world.gravity = { x: 0, y: -GRAVITY * k, z: 0 }; this.world.bodies.forEach((b) => { if (b.isDynamic()) b.wakeUp(); }); }
   readonly world: RAPIER.World;
   private ray = new RAPIER.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: -1, z: 0 });
   constructor(city: CityData, trimeshes: { pos: Float32Array; idx: Uint32Array }[], signals: { x: number; z: number }[] = []) {
-    this.world = new RAPIER.World({ x: 0, y: -14.5, z: 0 }); this.world.timestep = STEP;
+    this.world = new RAPIER.World({ x: 0, y: -GRAVITY, z: 0 }); this.world.timestep = STEP;
     // Every loose shape costs time in every step, moving or not. So the city's boxes go into one combined shape for each kind of grip.
     const sets = new Map<number, { s: RAPIER.Shape[]; p: RAPIER.Vector3[]; r: RAPIER.Quaternion[] }>();
     const box = (x: number, y: number, z: number, hx: number, hy: number, hz: number, rot = 0, friction = 0.6) => { let l = sets.get(friction); if (!l) sets.set(friction, (l = { s: [], p: [], r: [] })); l.s.push(new RAPIER.Cuboid(hx, hy, hz)); l.p.push(new RAPIER.Vector3(x, y, z)); l.r.push(new RAPIER.Quaternion(0, Math.sin(rot / 2), 0, Math.cos(rot / 2))); };
