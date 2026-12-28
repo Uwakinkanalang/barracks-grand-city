@@ -16,6 +16,14 @@ interface Lod { n: number; i: number; w: number; idx: number; p: number; q: numb
 export const LEVELS = 4;
 /** People drawn with either of the two finest levels cast the shadow of this one. */
 const SHADE = 2;
+/**
+ * Far away, shapes get so rough that a shirt and the body under it would cut through each other. So what is under other clothes is
+ * drawn thinner there: how far it moves towards the middle of the body at the two rough levels (as a part of the way), fully from one height on and not at all from another.
+ */
+const THINNER: Partial<Record<PartName, { by: [number, number]; none: number; full: number; mid?: number }>> = { head: { by: [0.14, 0.4], none: 1.54, full: 1.5 }, headf: { by: [0.14, 0.4], none: 1.54, full: 1.5 }, chest: { by: [0.12, 0.42], none: 1.52, full: 1.46, mid: 1.33 }, torso: { by: [0, 0.3], none: 1.52, full: 1.46 }, ...Object.fromEntries((['pants', 'cargo', 'shorts', 'minis', 'hakama', 'pleats'] as const).map((n) => [n, { by: [0.12, 0.3], none: 0.84, full: 0.91 }])) };
+export function thinned(name: PartName, lod: number, pos: Int16Array): Int16Array {
+  const t = lod >= SHADE ? THINNER[name] : undefined, by = t?.by[lod - SHADE]; if (!t || !by) return pos; const out = pos.slice(), mid = t.mid && t.mid * 16000; for (let i = 0; i < pos.length; i += 4) { const k = Math.min(1, Math.max(0, (pos[i + 1] / 16000 - t.none) / (t.full - t.none))) * by; out[i] = Math.round(pos[i] * (1 - k)); out[i + 2] = Math.round(pos[i + 2] * (1 - k)); if (mid) out[i + 1] = Math.round(pos[i + 1] + (mid - pos[i + 1]) * k * 0.6); } return out;
+}
 interface Head { arm: number; leg: number; eye: number[]; items: Record<string, Lod[]> }
 type Sculpts = { head: Head; body: ArrayBuffer };
 let file: Sculpts | null = null, wardrobe: Sculpts | null = null;
@@ -202,7 +210,7 @@ export class PeopleMeshes {
     this.build = (name, { head, body }) => {
       const lods = head.items[name]; if (!lods) throw new Error('Missing sculpt ' + name);
       return lods.map((l, k) => {
-        const g = new THREE.InstancedBufferGeometry(), P = new THREE.BufferAttribute(new Int16Array(body, l.p, l.n * 4), 4), Q = new Int8Array(body, l.q, l.n * 4), nor = new THREE.BufferAttribute(Q, 4, true), ao = new Uint8Array(l.n); for (let v = 0; v < l.n; v++) ao[v] = Math.max(0, Q[v * 4 + 3]) * 2;
+        const g = new THREE.InstancedBufferGeometry(), Q = new Int8Array(body, l.q, l.n * 4), P = new THREE.BufferAttribute(thinned(name, k, new Int16Array(body, l.p, l.n * 4)), 4), nor = new THREE.BufferAttribute(Q, 4, true), ao = new Uint8Array(l.n); for (let v = 0; v < l.n; v++) ao[v] = Math.max(0, Q[v * 4 + 3]) * 2;
         g.setAttribute('position', P); g.setAttribute('aP', P); g.setAttribute('normal', nor); g.setAttribute('aAo', new THREE.BufferAttribute(ao, 1, true)); g.setAttribute('aM', new THREE.BufferAttribute(new Int8Array(body, l.m, l.n * 4), 4)); g.setAttribute('aS', new THREE.BufferAttribute(new Uint8Array(body, l.s, l.n * 4), 4)); if (l.t !== undefined) g.setAttribute('aT', new THREE.BufferAttribute(new Int8Array(body, l.t, l.n * 4), 4)); if (l.c !== undefined) g.setAttribute('aFu', new THREE.BufferAttribute(new Int16Array(body, l.c, l.n * 2), 2)); g.setIndex(new THREE.BufferAttribute(l.w === 2 ? new Uint16Array(body, l.idx, l.i) : new Uint32Array(body, l.idx, l.i), 1));
         const row = new THREE.InstancedBufferAttribute(new Float32Array(max), 1); row.setUsage(THREE.DynamicDrawUsage); g.setAttribute('aRow', row); g.instanceCount = 0;
         const m = new THREE.Mesh(g, name === 'eyes' ? eyes : /^(hair|brows)/.test(name) ? hair : /^head/.test(name) ? heads[k >= SHADE ? 1 : 0] : ['hands', 'grip', 'arms', 'forearms', 'yoke', 'torso', 'chest', 'legs', 'thighs'].includes(name) ? skin : ROBES.has(name) ? robe : cloth); m.customDepthMaterial = depth; m.frustumCulled = false; m.castShadow = !/^(eyes|chest|brows)/.test(name) && k >= SHADE; m.receiveShadow = true; m.visible = false; m.name = `${name}-${k}`; this.group.add(m); const b: Batch = { mesh: m, row, n: 0, shade: 0 }; m.onBeforeShadow = () => { g.instanceCount = b.n + b.shade; }; m.onAfterShadow = () => { g.instanceCount = b.n; }; return b;
