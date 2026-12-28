@@ -33,7 +33,7 @@ export class Admin {
   // ------------------------------------------------------------ what changes for everyone
   sets(w?: { weather?: unknown; gravity?: unknown }) {
     const g = this.g, sky = SKIES.includes(w?.weather as Weather) ? (w!.weather as Weather) : null, k = Number(w?.gravity), pull = k >= 0.05 && k <= 2 ? k : 1; if (sky !== order.weather) { order.weather = sky; g.sky.setWeather(weatherNow(), 1); }
-    if (pull !== this.pull) this.say(pull === 1 ? 'Gravity is back to normal' : pull < 0.3 ? 'An admin switched to moon gravity' : 'An admin turned the gravity down', ''); this.pull = g.phys.pull = pull;
+    if (pull !== this.pull) this.say(pull === 1 ? 'Gravity is back to normal' : pull < 0.3 ? 'Gravity is as weak as on the moon' : 'Gravity is weaker now', ''); this.pull = g.phys.pull = pull;
   }
 
   // ------------------------------------------------------------ orders from the city
@@ -51,7 +51,7 @@ export class Admin {
       case 'wanted': { const n = Math.min(5, Math.max(0, Math.round(m.n || 0))), at = p.interior ? g.returnTo : p; g.wanted.clear(); g.police.reset(true); if (n) g.wanted.atLeast(n, at.x, at.z); else this.say(by ? `${by} called the police off` : 'The police are gone'); break; }
       case 'fix': if (p.wheel) { this.mend(p.wheel); this.say('Good as new'); } else this.say('Get into a vehicle first', 'warn'); break;
       case 'car': this.car(m.id || ''); break;
-      case 'put': this.put(m.x!, m.z!, by ? `${by} brought you here` : `You are with ${m.to}`, !by); break;
+      case 'put': this.put(m.x!, m.z!, m.to ? `You are with ${m.to}` : by ? `${by} brought you here` : 'You were brought here', !!m.to); break;
       case 'go': this.go(m.to || ''); break;
       case 'freeze': c.held = !!m.on; if (c.held) this.stop(); if (c.held) this.say(by ? `${by} froze you. You cannot move for now` : 'You cannot move for now', 'warn'); else this.say('You can move again'); break;
       case 'help': this.show(); break;

@@ -21,7 +21,7 @@ import { album } from '../world/pieces';
 import { KEPT, spoken, type Said } from './chat';
 
 export interface Biz { level: number; hiring: boolean; share: number; staff: number }
-export interface Person { id: string; name: string; look: Appearance; homes: Record<string, HomeState>; biz: Record<string, Biz>; on: boolean; /** Keeps out of fights with other players. */ calm?: boolean; /** An admin nobody can see right now. */ ghost?: boolean; /** The hotel they stay in, and the number of their room. */ stay?: { id: string; no: number } }
+export interface Person { id: string; name: string; look: Appearance; homes: Record<string, HomeState>; biz: Record<string, Biz>; on: boolean; /** Keeps out of fights with other players. */ calm?: boolean; /** The hotel they stay in, and the number of their room. */ stay?: { id: string; no: number } }
 /** A key card for the hotel room of another player. */
 export interface RoomKey { owner: string; id: string; no: number; plus: boolean }
 export interface Contract { owner: string; biz: string; worker: string; share: number; jobs: number; earned: number; made: number; ownerName: string; workerName: string }
@@ -134,8 +134,8 @@ export class Net {
   wager(q: Bet, ms = 9000): Promise<Settled | null> { return new Promise((r) => { const done = (a: Settled | null) => { clearTimeout(t); this.bets.delete(q.id); r(a); }, t = setTimeout(() => done(null), ms); this.bets.set(q.id, done); this.send({ t: 'wager', q }); }); }
   send(m: object) { if (this.on && this.ws?.readyState === 1) this.ws.send(JSON.stringify(m)); }
   private biz() { const s = profile.getState(), o: Record<string, object> = {}; for (const p of PROPERTIES) { const q = s.properties[p.id]; if (q) { const h = hiringOf(p.id); o[p.id] = { level: q.level, hiring: h.on, share: h.share }; } } return o; }
-  private who(p: Person) { this.people.set(p.id, p); if (p.id === this.me) { if (account.in) account.name = p.name; return; } const r = this.remotes.get(p.id); if (!p.on || p.ghost) { r?.gone(); this.remotes.delete(p.id); } else if (r) { r.name = p.name; r.wear(p.look); } }
-  private saw(id: string, s: State) { const p = this.people.get(id); if (!p || p.ghost || id === this.me) return; let r = this.remotes.get(id); if (!r) this.remotes.set(id, (r = new Remote(this.g, id, p.name, p.look))); r.push(s); }
+  private who(p: Person) { this.people.set(p.id, p); if (p.id === this.me) { if (account.in) account.name = p.name; return; } const r = this.remotes.get(p.id); if (!p.on) { r?.gone(); this.remotes.delete(p.id); } else if (r) { r.name = p.name; r.wear(p.look); } }
+  private saw(id: string, s: State) { const p = this.people.get(id); if (!p || id === this.me) return; let r = this.remotes.get(id); if (!r) this.remotes.set(id, (r = new Remote(this.g, id, p.name, p.look))); r.push(s); }
   private handle(m: any) {
     const g = this.g, H = g.hud; switch (m.t) {
       case 'welcome': album.from(this.url); this.me = m.you; this.room = m.room || []; for (const p of m.people) this.who(p); for (const [id, s] of m.states) this.saw(id, s); g.streets.slots(m.slots || []); g.tv.again(); g.syncClock(m.hour, true); this.tell(m.now); g.admin.welcome(m.rank || ''); g.admin.sets(m.world); if (settings.getState().calm) this.send({ t: 'calm', on: true }); if (!teller.live) for (const w of pendingWires(this.city)) this.send({ t: 'wire', id: w.id, to: w.to, amount: w.amount }); break;
@@ -145,7 +145,7 @@ export class Net {
       case 'w': case 'taken': case 'blow': case 'din': case 'anew': case 'slot': g.streets.hear(m); break;
       case 'hoop': g.hoops.hear(m); break;
       case 'clock': g.syncClock(m.hour, !!m.set); this.tell(m.now); break;
-      case 'order': g.admin.order(m); break; case 'world': g.admin.sets(m); break; case 'shout': H.shout(m.name, m.text); g.audio.ui('star'); break;
+      case 'order': g.admin.order(m); break; case 'world': g.admin.sets(m); break; case 'shout': H.shout(m.text); g.audio.ui('star'); break;
       case 'rank': if (g.admin.ranked(m.rank)) { H.toast(`${m.by || 'Whoever runs the city'} made you an admin. Type / in the chat, or open Admin in the menu`, 'good'); g.audio.ui('star'); } else if (!m.rank) H.toast('You are no longer an admin', 'warn'); break;
       case 'chat': this.room = [...this.room.slice(1 - KEPT), { from: m.from, name: m.name, text: m.text, at: m.at || Date.now() + cityClock.skew }]; H.social.line(m.name, m.text, m.from === this.me); g.phone.ui.draw(); break;
       case 'book': this.book = { ...blank(), ...m }; g.phone.ui.draw(); break;
