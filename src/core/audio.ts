@@ -76,6 +76,12 @@ export class GameAudio {
   snip() { this.burst(0.05, 0.03, 'highpass', 5200, 3600, 0.1); this.burst(0.07, 0.025, 'bandpass', 3900, 5200, 0.1, 3, 0.05); }
   dry() { this.burst(0.09, 0.03, 'highpass', 3200, 3000); }
   honk(x: number, z: number, voice: Voice = 'car') { if (!this.gate('honk', 700)) return; const [v, p] = this.at(x, z, 18); if (voice === 'diesel' || voice === 'putt') { let s = 0; for (const [n, d] of HORNS[voice]) { if (n) for (const k of [1, 1.26]) this.tone(0.075 * v, d + 0.03, 'sawtooth', hz(n) * k, undefined, p, s); s += d; } return; } const f = 340 + Math.random() * 120; this.tone(0.1 * v, 0.34, 'sawtooth', f, f, p); this.tone(0.1 * v, 0.34, 'sawtooth', f * 1.26, f * 1.26, p); }
+  /** A zombie: a long, wet groan from deep in the throat. */
+  groan(x: number, z: number, high: boolean) { if (!this.gate('groan', 260)) return; const [v, p] = this.at(x, z, 13), f = (high ? 148 : 84) * (0.85 + Math.random() * 0.3), d = 0.9 + Math.random() * 0.9, up = Math.random() < 0.4 ? 1.35 : 0.72; this.tone(0.15 * v, d, 'sawtooth', f, f * up, p, 0, undefined, undefined, 0.2); this.tone(0.11 * v, d * 0.95, 'sawtooth', f * 1.03, f * up * 0.98, p, 0.03, undefined, undefined, 0.24); this.burst(0.13 * v, d, 'bandpass', high ? 760 : 520, high ? 430 : 300, p, 3.4, 0.04); }
+  /** Teeth. */
+  crunch(x: number, z: number) { const [v, p] = this.at(x, z, 10); for (let i = 0; i < 3; i++) this.burst(0.26 * v, 0.05, 'bandpass', 1500 - i * 260, 420, p, 1.4, i * 0.055); this.burst(0.2 * v, 0.16, 'lowpass', 700, 130, p, 0.8, 0.05); }
+  /** Hands on the bonnet of a car. */
+  thud(x: number, z: number) { const [v, p] = this.at(x, z, 12); this.burst(0.34 * v, 0.12, 'lowpass', 640, 90, p); this.tone(0.3 * v, 0.14, 'triangle', 132, 74, p); }
   yelp(x: number, z: number, high: boolean) { if (!this.gate('yelp', 160)) return; const [v, p] = this.at(x, z, 12), f = (high ? 560 : 300) * (0.9 + Math.random() * 0.25); this.tone(0.09 * v, 0.26, 'triangle', f, f * 1.5, p); this.tone(0.05 * v, 0.24, 'sawtooth', f * 1.02, f * 1.4, p); }
   /** The whole tune for a call, or just its opening notes for a message. */
   ring(i: number, long: boolean) { const r = RINGTONES[i] || RINGTONES[0], v = r.wave === 'square' ? 0.05 : r.wave === 'sawtooth' ? 0.11 : 0.15; for (const [n, at, d] of long ? r.notes : r.notes.slice(0, 3)) { this.tone(v, d + 0.12, r.wave, hz(n), undefined, 0, at); if (r.wave === 'triangle' || r.wave === 'sine') this.tone(v * 0.25, d, 'sine', hz(n + 12), undefined, 0, at); } }

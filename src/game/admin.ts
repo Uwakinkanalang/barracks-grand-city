@@ -29,13 +29,13 @@ export class Admin {
   ranked(rank: string) { const had = this.rank; this.rank = rank === 'host' || rank === 'admin' ? rank : ''; if (!this.rank) this.off(); this.g.menus?.redraw?.(); return this.rank && !had; }
   private off() { const g = this.g, held = g.player.cheat.held; g.god = false; Object.assign(g.player.cheat, uncheated(), { held }); this.ghost = false; }
   /** The player has left the city. */
-  reset() { this.rank = ''; this.last = null; this.off(); this.g.player.cheat.held = false; this.sets({ weather: null, gravity: 1 }); }
+  reset() { this.rank = ''; this.last = null; this.off(); this.g.player.cheat.held = false; this.sets({ weather: null, gravity: 1, zombies: false }); }
   private say(t: string, kind = 'good') { this.g.hud.toast(t, kind); }
 
   // ------------------------------------------------------------ what changes for everyone
-  sets(w?: { weather?: unknown; gravity?: unknown }) {
+  sets(w?: { weather?: unknown; gravity?: unknown; zombies?: unknown }) {
     const g = this.g, sky = SKIES.includes(w?.weather as Weather) ? (w!.weather as Weather) : null, k = Number(w?.gravity), pull = k >= 0.05 && k <= 2 ? k : 1; if (sky !== order.weather) { order.weather = sky; g.sky.setWeather(weatherNow(), 1); }
-    if (pull !== this.pull) this.say(pull === 1 ? 'Gravity is back to normal' : pull < 0.3 ? 'Gravity is as weak as on the moon' : 'Gravity is weaker now', ''); this.pull = g.phys.pull = pull;
+    if (pull !== this.pull) this.say(pull === 1 ? 'Gravity is back to normal' : pull < 0.3 ? 'Gravity is as weak as on the moon' : 'Gravity is weaker now', ''); this.pull = g.phys.pull = pull; g.undead.set(w?.zombies === true);
   }
 
   // ------------------------------------------------------------ orders from the city
@@ -95,7 +95,7 @@ export class Admin {
       open('Players', 'Go to them, bring them here, heal, freeze or remove them', () => this.players()), open('Get a vehicle', 'Any car, bike, jeepney or tricycle, right here', () => this.list('Get a vehicle', 'It appears at the side of the road with you in it.', () => VEHICLES.map((v) => this.do(v.name, v.id, 'car ' + v.id)))),
       this.do('Nothing can hurt you', 'Also protects what you drive', 'god', g.god), this.do('Fly', g.input.touch.on ? 'Jump goes up, crouch goes down' : 'Space goes up, C goes down, Shift is fast', 'fly', c.fly), this.do('Be invisible', 'Nobody can see you, or find you on the map', 'ghost', this.ghost), this.do('Run faster', 'Three times as fast', 'speed', c.speed > 1), this.do('Jump higher', 'And land softly', 'jump', c.jump > 1),
       this.do('Heal yourself', 'Full health and stamina', 'heal'), this.do('Full armor', '', 'armor'), this.do('Every weapon', 'Fully loaded', 'guns'), this.do('Call the police off', 'No more stars', 'wanted 0'), this.do('Repair your vehicle', '', 'fix'), this.do('Go to your map marker', 'Tap or click the map to set one', 'go'),
-      open('Time of day', 'For everyone', pick('time', 'Time of day')), open('Weather', 'For everyone', pick('weather', 'Weather')), open('Gravity', 'For everyone', pick('gravity', 'Gravity')), open('Message to everyone', 'Shown big on every screen', () => { g.menus.close(); g.hud.social.open('/say '); }), this.do('Who is banned', 'Type /unban and a name to let someone back in', 'unban'),
+      open('Time of day', 'For everyone', pick('time', 'Time of day')), open('Weather', 'For everyone', pick('weather', 'Weather')), open('Gravity', 'For everyone', pick('gravity', 'Gravity')), this.do('Giant', 'A Kapre walks the city and drops money when it is hurt. Again sends it away', 'monster', !!g.giant.here), this.do('Zombies', 'Everyone in the streets wants to eat the players. Again ends it', 'zombies', g.undead.on), open('Message to everyone', 'Shown big on every screen', () => { g.menus.close(); g.hud.social.open('/say '); }), this.do('Who is banned', 'Type /unban and a name to let someone back in', 'unban'),
     ] };
   }
   private players() { const g = this.g; this.list('Players', 'Choose who it is for.', () => { const l = g.net.others; return l.length ? [...l.map((p): Row => ({ label: p.name, note: g.net.remotes.has(p.id) ? 'In the city now' : 'Not in sight', act: () => g.menus.panel(this.person(p.id)) })), this.do('Bring everyone here', '', 'bring all'), this.do('Heal everyone', '', 'heal all'), this.do('Freeze everyone', 'Nobody can move, except admins', 'freeze all'), this.do('Let everyone move again', '', 'free all')] : [{ label: 'Nobody else is here right now', off: true }]; }); }
