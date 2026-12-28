@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { BIKE, spot, type Act, type Perch } from '../render/boarding';
 import type { CharView, Look, Rig } from '../render/characters';
-import { astride, rigOf, seatOf } from '../render/vehicles';
+import { astride, rigOf, seatOf, type VehicleSpec } from '../render/vehicles';
 import { groundHeight } from '../world/citymap';
 import type { Game } from './game';
 import type { Vehicle } from './vehicle';
@@ -22,6 +22,8 @@ export function clearSide(g: Game, v: Vehicle, side: 1 | -1) {
   if (v.spec.off && side < 0) return false; /* the sidecar is in the way */ const s = spot(rigOf(v.spec.id), side, v.spec.off), room = (x: number, z: number, r: number) => { const q = v.point(x, 0.3, z), wx = q.x, wz = q.z, y = q.y; if (g.nav.inside(wx, wz, r)) return false; for (const o of g.vehicles) if (o !== v && Math.abs(o.x - wx) < 6 && Math.abs(o.z - wz) < 6 && Math.abs(o.y - y) < 1.6 && o.touch(wx, wz, r)) return false; return true; }; if (!room(s.x, s.z, 0.26) || !room(s.x, s.z + 0.35, 0.22)) return false;
   const a = v.point(side * (v.spec.wid / 2 + 0.15), 1, s.z + 0.3).clone(), b = v.point(side * (v.spec.wid / 2 + 0.95), 1, s.z + 0.3), dx = b.x - a.x, dz = b.z - a.z, l = Math.hypot(dx, dz) || 1; return g.phys.cast(a.x, a.y, a.z, dx / l, 0, dz / l, l) < 0;
 }
+/** Where to walk to before getting in. A tricycle is as solid as a car all round, so nobody gets closer than its side: the last step is part of swinging a leg over. */
+export function besideOf(s: VehicleSpec, side: 1 | -1) { const q = spot(rigOf(s.id), side, s.off); return s.off ? { ...q, x: Math.max(q.x, s.wid / 2 + 0.33) } : q; }
 type P = { x: number; z: number };
 /** Does the straight line between two points cross a box of this half width and half length around the middle? */
 const crosses = (a: P, b: P, w: number, l: number) => { let t0 = 0, t1 = 1; for (const [p, d, h] of [[a.x, b.x - a.x, w], [a.z, b.z - a.z, l]]) { if (Math.abs(d) < 1e-9) { if (Math.abs(p) >= h) return false; continue; } let q = (-h - p) / d, r = (h - p) / d; if (q > r) [q, r] = [r, q]; t0 = Math.max(t0, q); t1 = Math.min(t1, r); } return t0 < t1 - 1e-6; };
