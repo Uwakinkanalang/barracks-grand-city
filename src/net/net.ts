@@ -16,6 +16,7 @@ import { packAct, unpackAct } from '../render/boarding';
 import { hoopOf, hoopWord } from '../render/ballplay';
 import { DODGE, MOVES, REEL, type Move } from '../render/moves';
 import { REPOSE, Rig, lookFrom, type Look, type Stance } from '../render/characters';
+import { heroLook } from '../render/herolook';
 import { VEHICLES } from '../render/vehicles';
 import { album } from '../world/pieces';
 import { KEPT, spoken, type Said } from './chat';
@@ -50,10 +51,14 @@ export function address(s: string): string {
 
 /** Another player in the city, shown slightly in the past so their movement stays smooth between updates. */
 export class Remote {
-  rig = new Rig(); look: Look; car: Vehicle | null = null; x = 0; y = 0; z = 0; heading = 0; inst = ''; out = { x: 0, z: 0 }; quiet = 0; /** Health from 0 to 100, or -1 while their page does not say. */ hp = -1; /** Who leads them by the hand, or whose car they sit in, as in Company. */ tie = ''; /** Which train they ride in, and where they are in it. */ rail: Wire | null = null; private buf: { t: number; s: State }[] = []; private acts = -1; private move: Move | null = null; private arc = 0; private hot = 0; private act = 0;
-  constructor(private g: Game, readonly id: string, public name: string, look: Appearance) { this.look = lookFrom(look); this.rig.snap = true; }
+  rig = new Rig(); /** Their own clothes, whatever they turn into. */ clothes: Look; car: Vehicle | null = null; x = 0; y = 0; z = 0; heading = 0; inst = ''; out = { x: 0, z: 0 }; quiet = 0; /** Health from 0 to 100, or -1 while their page does not say. */ hp = -1; /** Who leads them by the hand, or whose car they sit in, as in Company. */ tie = ''; /** Which train they ride in, and where they are in it. */ rail: Wire | null = null; private buf: { t: number; s: State }[] = []; private acts = -1; private move: Move | null = null; private arc = 0; private hot = 0; private act = 0;
+  constructor(private g: Game, readonly id: string, public name: string, look: Appearance) { this.clothes = lookFrom(look); this.rig.snap = true; }
+  /** What they look like now: as a hero, or as themselves. */
+  get look(): Look { const h = this.g.hero?.of(this.id); return h ? heroLook(this.clothes, h) : this.clothes; }
   push(s: State) { const t = clock(), last = this.buf.at(-1); this.buf.push({ t: last ? Math.max(t, last.t + 0.001) : t, s }); if (this.buf.length > 24) this.buf.shift(); }
-  wear(l: Appearance) { this.look = lookFrom(l); if (this.car) this.g.setCrew(this.car, this.look); }
+  wear(l: Appearance) { this.clothes = lookFrom(l); this.turned(); }
+  /** They changed clothes, or turned into somebody else. */
+  turned() { if (this.car) this.g.setCrew(this.car, this.look); }
   update(dt: number) {
     const B = this.buf, g = this.g; if (!B.length) return; const t = clock() - DELAY; while (B.length > 2 && B[1].t <= t) B.shift(); const a = B[0], b = B[1] || a, far = !a.s[13] !== !b.s[13] || Math.hypot(b.s[0] - a.s[0], b.s[2] - a.s[2]) > 25, /* on foot it is where the player is, in a car where the car is: nothing lies in between */ k = b === a || far ? (t >= b.t ? 1 : 0) : Math.min(1, Math.max(0, (t - a.t) / (b.t - a.t))), S = k > 0.5 ? b.s : a.s, over = Math.min(0.3, Math.max(0, t - b.t)); this.quiet = clock() - B.at(-1)!.t;
     this.x = mix(a.s[0], b.s[0], k); this.y = mix(a.s[1], b.s[1], k); this.z = mix(a.s[2], b.s[2], k); this.heading = a.s[3] + wrapAngle(b.s[3] - a.s[3]) * k; this.inst = S[9]; this.hp = S[14] ?? -1; this.tie = S[15] || ''; const W = S[16], wa = a.s[16], wb = b.s[16]; this.rail = W ? (wa && wb && wa[0] === wb[0] && wa[1] === wb[1] && wa[2] === wb[2] ? [W[0], W[1], W[2], mix(wa[3], wb[3], k), mix(wa[4], wb[4], k)] : W) : null; /* the train is where this player's own screen shows it, so they stand still in it */ if (this.rail) { const q = g.rail.seen(this.rail); this.x = q.x; this.y = q.y + (S[5] === 'railsit' ? SIT : 0); this.z = q.z; } this.out = { x: S[11], z: S[12] }; const C = S[13];

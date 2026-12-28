@@ -7,7 +7,8 @@ import './ui/style.css';
 import { Game } from './game/game';
 import { arriving, whoAmI } from './net/account';
 import { RAPIER } from './game/physics';
-import { loadPeople, loadSkin, loadWardrobe } from './render/people';
+import { heroesAt, loadPeople, loadSkin, loadWardrobe } from './render/people';
+import heroesUrl from './assets/heroes.bin?url';
 import peopleUrl from './assets/people.bin?url';
 import wardrobeUrl from './assets/wardrobe.bin?url';
 import { loadCars } from './render/vehicles';
@@ -34,6 +35,7 @@ const boot = document.getElementById('boot')!, bar = boot.querySelector<HTMLElem
 const step = async (n: number, t: string) => { bar.style.transform = `scaleX(${n})`; msg.textContent = t; await new Promise((r) => setTimeout(r, 30)); };
 /** The costumes follow once the game is running. If the connection drops, it tries again. */
 const costumes = (left = 6) => { void loadWardrobe(wardrobeUrl).catch(() => { if (left) setTimeout(() => costumes(left - 1), 10000); }); };
+heroesAt(heroesUrl);
 /** Phones and tablets get smaller pictures. */
 const small = matchMedia('(pointer: coarse)').matches;
 async function start() {

@@ -41,9 +41,9 @@ export class Mirror {
   portraits(done: (face: number, picture: HTMLCanvasElement) => void) { this.queue = Array.from({ length: FACES + 1 }, (_, face) => ({ face, done })); }
   /** Take the next one, if there is any. `draw` draws the scene as it is now. Afterwards everything is as it was, except what is on the canvas. */
   picture(draw: () => void) {
-    const q = this.queue.shift(); if (!q) return false; const g = this.g, p = g.player, c = g.cam.cam, was = { look: p.look, h: p.heading, at: c.position.clone(), turn: c.quaternion.clone(), fov: c.fov, view: c.view && { ...c.view } }, { width: w, height: h } = g.canvas, side = Math.min(w, h);
-    p.look = lookFrom({ ...profile.getState().look, accessory: 0, face: q.face ? [q.face, ...SLIDERS.map(() => 0)] : undefined }); p.heading = FROM + TURN; c.clearViewOffset(); this.frame(VIEWS.face.mid * p.look.scale, (0.3 * h) / side, 1.1); c.updateMatrixWorld(); draw();
+    const q = this.queue.shift(); if (!q) return false; const g = this.g, p = g.player, c = g.cam.cam, was = { look: p.clothes, h: p.heading, at: c.position.clone(), turn: c.quaternion.clone(), fov: c.fov, view: c.view && { ...c.view } }, { width: w, height: h } = g.canvas, side = Math.min(w, h);
+    p.clothes = lookFrom({ ...profile.getState().look, accessory: 0, face: q.face ? [q.face, ...SLIDERS.map(() => 0)] : undefined }); p.heading = FROM + TURN; c.clearViewOffset(); this.frame(VIEWS.face.mid * p.look.scale, (0.3 * h) / side, 1.1); c.updateMatrixWorld(); draw();
     const to = document.createElement('canvas'); to.width = to.height = SMALL; to.getContext('2d')!.drawImage(g.canvas, (w - side) / 2, (h - side) / 2, side, side, 0, 0, SMALL, SMALL);
-    p.look = was.look; p.heading = was.h; c.position.copy(was.at); c.quaternion.copy(was.turn); c.fov = was.fov; if (was.view?.enabled) c.setViewOffset(was.view.fullWidth, was.view.fullHeight, was.view.offsetX, was.view.offsetY, was.view.width, was.view.height); else c.updateProjectionMatrix(); c.updateMatrixWorld(); q.done(q.face, to); return true;
+    p.clothes = was.look; p.heading = was.h; c.position.copy(was.at); c.quaternion.copy(was.turn); c.fov = was.fov; if (was.view?.enabled) c.setViewOffset(was.view.fullWidth, was.view.fullHeight, was.view.offsetX, was.view.offsetY, was.view.width, was.view.height); else c.updateProjectionMatrix(); c.updateMatrixWorld(); q.done(q.face, to); return true;
   }
 }

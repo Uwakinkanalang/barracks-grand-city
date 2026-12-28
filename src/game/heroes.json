@@ -28,29 +28,29 @@
   ],
   "heroes": [
     { "id": "bantay", "name": "Bantay", "about": "Guardian of the sky over the bay", "tags": ["sky", "strong", "guardian"], "powers": ["fly", "lift", "heat", "ice", "jump", "xray"], "forms": [
-      { "id": "watch", "name": "Sky Watch", "suit": "#0f5c5a", "second": "#e9e2cf", "trim": "#d99a2b", "aura": "#4fe0c8", "might": 1 },
-      { "id": "storm", "name": "Typhoon Watch", "suit": "#28323f", "second": "#7fb7c4", "trim": "#f2f6f7", "aura": "#a8e6ff", "might": 1.6 } ] },
+      { "id": "watch", "name": "Sky Watch", "suit": "#0f5c5a", "second": "#e9e2cf", "trim": "#d99a2b", "aura": "#4fe0c8", "might": 1, "wear": { "parts": ["suit", "boots", "mantle", "cape"], "print": 10, "kind": 0 } },
+      { "id": "storm", "name": "Typhoon Watch", "suit": "#28323f", "second": "#7fb7c4", "trim": "#f2f6f7", "aura": "#a8e6ff", "might": 1.6, "wear": { "parts": ["suit", "boots", "mantle", "cape", "cowl"], "print": 10, "kind": 1, "cape": "#3b4a5e" } } ] },
     { "id": "kidlat", "name": "Kidlat", "about": "Courier who outran a thunderstorm", "tags": ["fast", "lightning", "runner"], "powers": ["run", "dash", "jump", "bolt"], "forms": [
-      { "id": "spark", "name": "Spark", "suit": "#3a2a6b", "second": "#eceaf6", "trim": "#7de3f4", "aura": "#b59cff", "might": 1 },
-      { "id": "surge", "name": "Surge", "suit": "#eceaf6", "second": "#3a2a6b", "trim": "#ff7ad1", "aura": "#e4d8ff", "might": 1.7 } ] },
+      { "id": "spark", "name": "Spark", "suit": "#3a2a6b", "second": "#eceaf6", "trim": "#7de3f4", "aura": "#b59cff", "might": 1, "wear": { "parts": ["suit", "boots", "visor"], "print": 11, "kind": 0 } },
+      { "id": "surge", "name": "Surge", "suit": "#eceaf6", "second": "#3a2a6b", "trim": "#ff7ad1", "aura": "#e4d8ff", "might": 1.7, "wear": { "parts": ["suit", "boots", "visor", "fins"], "print": 11, "kind": 1 } } ] },
     { "id": "lambat", "name": "Lambat", "about": "Net maker's child who swings between towers", "tags": ["swing", "climb", "net"], "powers": ["line", "climb", "snare", "sense", "jump"], "forms": [
-      { "id": "harbor", "name": "Harbor", "suit": "#2f6b4f", "second": "#c9cfc4", "trim": "#e8a33d", "aura": "#8fe3b0", "might": 1 },
-      { "id": "night", "name": "Night Tide", "suit": "#16262e", "second": "#3f7f86", "trim": "#c8f1e6", "aura": "#5fd0d8", "might": 1.3 },
-      { "id": "brass", "name": "Brass Rig", "suit": "#6a4a24", "second": "#2b3a35", "trim": "#d8b25a", "aura": "#f0cf82", "might": 1.7, "adds": ["dome"] } ] },
+      { "id": "harbor", "name": "Harbor", "suit": "#2f6b4f", "second": "#c9cfc4", "trim": "#e8a33d", "aura": "#8fe3b0", "might": 1, "wear": { "parts": ["suit", "boots", "bandana"], "print": 12, "kind": 0 } },
+      { "id": "night", "name": "Night Tide", "suit": "#16262e", "second": "#3f7f86", "trim": "#c8f1e6", "aura": "#5fd0d8", "might": 1.3, "wear": { "parts": ["suit", "boots", "bandana", "cowl"], "print": 12, "kind": 1, "cape": "#1c3038" } },
+      { "id": "brass", "name": "Brass Rig", "suit": "#6a4a24", "second": "#2b3a35", "trim": "#d8b25a", "aura": "#f0cf82", "might": 1.7, "adds": ["dome"], "wear": { "parts": ["suit", "boots", "visor", "bandana", "limbs"], "print": 12, "kind": 2 } } ] },
     { "id": "bakal", "name": "Bakal", "about": "Mechanic in armor built from jeepney chrome", "tags": ["armor", "machine", "jeepney"], "powers": ["fly", "bolt", "ray", "rocket", "dome"], "forms": [
-      { "id": "route", "name": "First Route", "suit": "#c3c9cf", "second": "#1f8f9c", "trim": "#e0468a", "aura": "#9ff0ff", "might": 1 },
-      { "id": "express", "name": "Night Express", "suit": "#20242c", "second": "#c3c9cf", "trim": "#7bdc4a", "aura": "#b6ff8a", "might": 1.5 },
-      { "id": "hauler", "name": "Heavy Hauler", "suit": "#4d6a34", "second": "#d9dcd6", "trim": "#f0c23a", "aura": "#e6f59a", "might": 2.4, "adds": ["lift"] } ] },
+      { "id": "route", "name": "First Route", "suit": "#c3c9cf", "second": "#1f8f9c", "trim": "#e0468a", "aura": "#9ff0ff", "might": 1, "wear": { "parts": ["suit", "armor", "casque", "jets"], "print": 13, "kind": 0 } },
+      { "id": "express", "name": "Night Express", "suit": "#20242c", "second": "#c3c9cf", "trim": "#7bdc4a", "aura": "#b6ff8a", "might": 1.5, "wear": { "parts": ["suit", "armor", "casque", "jets", "fins"], "print": 13, "kind": 1 } },
+      { "id": "hauler", "name": "Heavy Hauler", "suit": "#4d6a34", "second": "#d9dcd6", "trim": "#f0c23a", "aura": "#e6f59a", "might": 2.4, "adds": ["lift"], "wear": { "parts": ["suit", "armor", "casque", "jets", "racks"], "print": 13, "kind": 2 } } ] },
     { "id": "sinag", "name": "Sinag", "about": "Fighter who carries the light of the day", "tags": ["light", "fighter", "forms"], "powers": ["fly", "bolt", "ray", "orb", "blink", "jump"], "forms": [
-      { "id": "dawn", "name": "Dawn", "suit": "#f3ead9", "second": "#8c3b4a", "trim": "#e9a86b", "aura": "#ffd2a8", "might": 1 },
-      { "id": "noon", "name": "High Noon", "suit": "#fbf7ec", "second": "#3b6f8c", "trim": "#fff0a6", "aura": "#fff6c9", "might": 1.6 },
-      { "id": "dusk", "name": "Dusk", "suit": "#5a2f57", "second": "#e58a5b", "trim": "#f7d0b0", "aura": "#ff9f8a", "might": 2.1 },
-      { "id": "eclipse", "name": "Eclipse", "suit": "#121118", "second": "#d9d5e6", "trim": "#8f84c9", "aura": "#f1eeff", "might": 3, "adds": ["sense"] } ] },
+      { "id": "dawn", "name": "Dawn", "suit": "#f3ead9", "second": "#8c3b4a", "trim": "#e9a86b", "aura": "#ffd2a8", "might": 1, "wear": { "parts": ["suit", "boots", "tabard"], "print": 14, "kind": 0 } },
+      { "id": "noon", "name": "High Noon", "suit": "#fbf7ec", "second": "#3b6f8c", "trim": "#fff0a6", "aura": "#fff6c9", "might": 1.6, "wear": { "parts": ["suit", "boots", "tabard", "halo"], "print": 14, "kind": 1, "hair": "#f4ead0", "eyes": true } },
+      { "id": "dusk", "name": "Dusk", "suit": "#5a2f57", "second": "#e58a5b", "trim": "#f7d0b0", "aura": "#ff9f8a", "might": 2.1, "wear": { "parts": ["suit", "boots", "tabard", "halo", "cape"], "print": 14, "kind": 2, "cape": "#3d2140", "hair": "#d98f86", "eyes": true } },
+      { "id": "eclipse", "name": "Eclipse", "suit": "#121118", "second": "#d9d5e6", "trim": "#8f84c9", "aura": "#f1eeff", "might": 3, "adds": ["sense"], "wear": { "parts": ["suit", "boots", "tabard", "halo", "cape", "mantle"], "print": 14, "kind": 3, "cape": "#1b1926", "hair": "#cfcbe0", "eyes": true } } ] },
     { "id": "anino", "name": "Anino", "about": "Street dancer whose shadows came alive", "tags": ["shadow", "clones", "night"], "powers": ["twins", "disc", "dash", "blink", "jump"], "forms": [
-      { "id": "shade", "name": "Shade", "suit": "#24272b", "second": "#1f7a63", "trim": "#cfe8dc", "aura": "#3fc79c", "might": 1 },
-      { "id": "deep", "name": "Deep Shade", "suit": "#0d1512", "second": "#5b2436", "trim": "#e5647f", "aura": "#c23a5c", "might": 2 } ] },
+      { "id": "shade", "name": "Shade", "suit": "#24272b", "second": "#1f7a63", "trim": "#cfe8dc", "aura": "#3fc79c", "might": 1, "wear": { "parts": ["suit", "boots", "cowl", "bandana", "tabard"], "print": 15, "kind": 0, "cape": "#2d3236", "eyes": true } },
+      { "id": "deep", "name": "Deep Shade", "suit": "#0d1512", "second": "#5b2436", "trim": "#e5647f", "aura": "#c23a5c", "might": 2, "wear": { "parts": ["suit", "boots", "cowl", "bandana", "tabard", "cape", "fins"], "print": 15, "kind": 1, "cape": "#160f16", "eyes": true } } ] },
     { "id": "perlas", "name": "Perlas", "about": "Diver with the calm and force of the sea", "tags": ["pearl", "sea", "shield"], "powers": ["xray", "palms", "dome", "dash", "jump"], "forms": [
-      { "id": "reef", "name": "Reef", "suit": "#f1ece6", "second": "#e5745f", "trim": "#2c6f86", "aura": "#ffc4b8", "might": 1 },
-      { "id": "abyss", "name": "Abyss", "suit": "#10394a", "second": "#f1ece6", "trim": "#58e0cf", "aura": "#7ff0e4", "might": 1.8 } ] }
+      { "id": "reef", "name": "Reef", "suit": "#f1ece6", "second": "#e5745f", "trim": "#2c6f86", "aura": "#ffc4b8", "might": 1, "wear": { "parts": ["suit", "boots", "crest", "tabard"], "print": 16, "kind": 0 } },
+      { "id": "abyss", "name": "Abyss", "suit": "#10394a", "second": "#f1ece6", "trim": "#58e0cf", "aura": "#7ff0e4", "might": 1.8, "wear": { "parts": ["suit", "boots", "crest", "tabard", "mantle", "cape"], "print": 16, "kind": 1, "cape": "#0d2c3a", "eyes": true } } ] }
   ]
 }

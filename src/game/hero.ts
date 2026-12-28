@@ -48,7 +48,7 @@ export class Heroes {
   /** Coming into the city, or back into it. */
   welcome(m: any) { this.take(m); this.others.clear(); if (m?.others && typeof m.others === 'object') for (const [id, o] of Object.entries<any>(m.others)) { const k = guise(o?.id, o?.form); if (k) this.others.set(id, k); } }
   heard(m: any) {
-    const g = this.g, H = g.hud; if (m.id !== undefined) { const k = guise(m.on, m.form); if (k) this.others.set(String(m.id), k); else this.others.delete(String(m.id)); return; }
+    const g = this.g, H = g.hud; if (m.id !== undefined) { const k = guise(m.on, m.form); if (k) this.others.set(String(m.id), k); else this.others.delete(String(m.id)); g.net?.remotes?.get(String(m.id))?.turned?.(); return; }
     const had = this.may, was = this.now; this.take(m); const n = this.now, fresh = this.may.filter((h) => !had.includes(h)).map((h) => HEROES.find((k) => k.id === h)!.name);
     if (n && (n.hero !== was?.hero || n.form !== was?.form)) { H.toast(`${n.hero.name}: ${n.form.name}`, 'good'); g.audio.zap(was ? 0.6 : 1); } else if (was && !n) H.toast('You are yourself again');
     else if (fresh.length && !g.admin.on) { H.toast(`You can be ${fresh.join(' and ')} now. ${g.input.touch.on ? 'Choose it in the menu' : `Type /hero ${this.may.at(-1)} in the chat`}`, 'good'); g.audio.ui('star'); } g.menus.redraw?.();

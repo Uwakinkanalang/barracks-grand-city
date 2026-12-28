@@ -14,7 +14,7 @@ beforeEach(() => { profile.setState(newProfile(), true); panel = null; vi.stubGl
 const size = (w: number, h: number) => { W = w; H = h; vi.stubGlobal('innerWidth', w); vi.stubGlobal('innerHeight', h); };
 function studio() {
   const cam = new THREE.PerspectiveCamera(60, W / H, 0.05, 500), g: any = { mode: 'creator', creatorYaw: 0, cam: { cam, pos: new THREE.Vector3(), yaw: 0 }, canvas: { width: W, height: H } }, pos = new THREE.Vector3(-160, 0.1, 338);
-  g.player = { x: -160, y: 0.1, z: 338, pos, heading: 0, look: lookFrom(profile.getState().look), refreshLook: vi.fn(() => { g.player.look = lookFrom({ ...profile.getState().look, ...g.mirror.bare }); }) }; g.mirror = new Mirror(g); return { g, cam, M: g.mirror as Mirror, run: (n = 90) => { for (let i = 0; i < n; i++) g.mirror.aim(1 / 60); cam.updateMatrixWorld(); cam.updateProjectionMatrix(); } };
+  g.player = { x: -160, y: 0.1, z: 338, pos, heading: 0, clothes: lookFrom(profile.getState().look), get look() { return this.clothes; }, refreshLook: vi.fn(() => { g.player.clothes = lookFrom({ ...profile.getState().look, ...g.mirror.bare }); }) }; g.mirror = new Mirror(g); return { g, cam, M: g.mirror as Mirror, run: (n = 90) => { for (let i = 0; i < n; i++) g.mirror.aim(1 / 60); cam.updateMatrixWorld(); cam.updateProjectionMatrix(); } };
 }
 /** Where a height above the feet shows up on the screen, in pixels. */
 const onScreen = (s: ReturnType<typeof studio>, y: number) => { const v = new THREE.Vector3(-160, 0.1 + y, 338).project(s.cam); return { x: ((v.x + 1) / 2) * W, y: ((1 - v.y) / 2) * H }; };

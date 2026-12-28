@@ -63,7 +63,7 @@ export const HAIR_NAMES = ['Shaved', 'Short Crop', 'Buzz Cut', 'Long', 'Top Knot
 /** What someone has on their head while the model of their haircut is still on its way, and which cuts lie flat under a cap. */
 const MEANWHILE: Record<number, number> = { 7: 1, 8: 1, 9: 1, 10: 4, 11: 3 }, FLATTEN = new Set([4, 5, 6, 7, 8, 9]);
 /** Everything the renderer needs to dress one person. */
-export interface Look { /** The word this look was made from, see `mint`. */ code?: string; pal: Float32Array; parts: number[]; gender: number; scale: number; bulk: number; shape: number; hair: number; print: number; weave: number; /** Second colour of a costume's pattern. */ trim: number[]; /** What to draw instead while the costumes are still on their way. */ spare?: Look; /** Muscle, shoulders, waist and hips, from -1 to 1. */ build: number[]; /** A face of their own, see faces.ts. */ face?: number[]; faceKey?: string }
+export interface Look { /** The word this look was made from, see `mint`. */ code?: string; pal: Float32Array; parts: number[]; gender: number; scale: number; bulk: number; shape: number; hair: number; print: number; weave: number; /** Second colour of a costume's pattern. */ trim: number[]; /** What to draw instead while the costumes are still on their way. */ spare?: Look; /** Made from pieces that arrive later: those of the costumes, or those of the heroes. */ costume?: boolean; hero?: boolean; /** Muscle, shoulders, waist and hips, from -1 to 1. */ build: number[]; /** A face of their own, see faces.ts. */ face?: number[]; faceKey?: string }
 const HEX = /^#[0-9a-f]{6}$/i, col = new THREE.Color(), bit = (n: PartName) => PARTS.indexOf(n), EYES = ['#4a3020', '#5c3d22', '#3b2a1c', '#6a7a4a', '#5a7f9c', '#7a6a4c'];
 interface Extras { print?: number; weave?: number; bulk?: number; shape?: number; eyes?: string }
 function makeLook(gender: number, skin: string, hair: number, hairColor: string, o: Outfit, parts: Extra[], acc: string, scale = 1, x: Extras = {}): Look {
@@ -79,7 +79,7 @@ export function lookFrom(a: Appearance): Look {
   const o = OUTFITS.find((q) => q.id === a.outfit) || OUTFITS[0], p = ACC_PARTS.filter((_, i) => a.accessory & (1 << i));
   const look = makeLook(a.gender, a.skin, a.accessory & HEADGEAR && FLATTEN.has(a.hair) ? 2 : a.hair, a.hairColor, o, p, o.acc || '#3b4a3a', 1, HEX.test(a.eyes || '') ? { eyes: a.eyes } : {}), [tall, wide, ...build] = buildOf(a.body);
   look.scale *= 1 + tall * 0.0007; look.bulk = wide * (wide > 0 ? 0.0115 : 0.009); look.build = build.map((v) => v / 100); look.face = faceOf(a.face); if (look.face) look.faceKey = `${a.gender}:${look.face.join()}`;
-  if (look.parts.some((q) => COSTUME_BITS.has(q))) look.spare = lookFrom({ ...a, hair: MEANWHILE[a.hair] ?? a.hair, outfit: o.costume ? OUTFITS[0].id : a.outfit, accessory: a.accessory & 127 }); return look;
+  if (look.parts.some((q) => COSTUME_BITS.has(q))) look.costume = true, look.spare = lookFrom({ ...a, hair: MEANWHILE[a.hair] ?? a.hair, outfit: o.costume ? OUTFITS[0].id : a.outfit, accessory: a.accessory & 127 }); return look;
 }
 const TOPS = ['#c9544a', '#3d6fa3', '#e6dfd0', '#4b8a64', '#2d3038', '#d8a23c', '#7d5a9a', '#c77f9b', '#8c9aa6', '#6f4b3a', '#e2e6ea', '#1f4a56'], PANTS = ['#2f3b52', '#3b3a38', '#6b6250', '#1f2127', '#8a7a5e', '#4c5a6a', '#5b3f35'];
 /** Picks one of `l`, each as often as its weight says. */
@@ -172,6 +172,9 @@ export class Rig {
   play(c: Clip, pace = 1) { this.left = wrapAngle(this.turn); this.clip = c; this.ct = 0; this.pace = pace; }
   /** How far the eyes are shut. */ lids = 0; private blink = 1 + Math.random() * 4;
   /** How much of a zombie someone is, from 0 to 1, how far into a bite, and how bloody they are. */ undead = 0; maul = 0; blood = 0;
+  /** How far a cape is lifted by the air, from 0 to 1, and how brightly a hero's suit is flaring up. */ wind = 0; charge = 0;
+  /** The faster someone goes, the higher a cape flies. Lying flat in the air it only ripples. */
+  private blow(dt: number) { const s = this.stance, v = this.speed, to = s === 'soar' ? 0.08 + Math.min(0.3, v * 0.006) : s === 'air' || s === 'swing' ? 0.5 : s === 'move' ? clamp01((v - 1.5) / 14) * 0.85 : 0; this.wind += (to - this.wind) * (1 - Math.exp(-4 * dt)); this.charge = Math.max(0, this.charge - dt * 1.1); }
   snap = false; /** Height of the ground under the left and right foot, relative to where the body stands. */ under = [0, 0];
   /** Which way someone moves compared with where they face, and how fast they turn. */
   private travel(dt: number) {
@@ -207,7 +210,7 @@ export class Rig {
     this.lids = out ? this.lids + (1 - this.lids) * (1 - Math.exp(-4 * dt)) : shut > this.lids ? shut : Math.max(shut, this.lids - dt * 5);
   }
   update(dt: number) {
-    const t = this.t, set = (b: number, x: number, y = 0, z = 0) => { t[b * 3] = x; t[b * 3 + 1] = y; t[b * 3 + 2] = z; }; t.fill(0); this.time += dt; this.tp = 0; this.rest(dt);
+    const t = this.t, set = (b: number, x: number, y = 0, z = 0) => { t[b * 3] = x; t[b * 3 + 1] = y; t[b * 3 + 2] = z; }; t.fill(0); this.time += dt; this.tp = 0; this.rest(dt); this.blow(dt);
     const T = this.time, v = this.speed, armed = !this.clasp && this.weapon !== 'fists' && this.weapon !== 'bat' && this.weapon !== 'blade', long = this.weapon === 'rifle' || this.weapon === 'shotgun' || this.weapon === 'smg'; let auto = true, y = 0, rate = 16;
     this.punch = Math.max(0, this.punch - dt * 2.9); this.recoil = Math.max(0, this.recoil - dt * 7); this.hit = Math.max(0, this.hit - dt * 3.4);
     if (this.perch && (this.stance === 'sit' || this.stance === 'ride' || this.stance === 'board')) { // hands and feet decide, the joints follow
@@ -319,8 +322,8 @@ const ABOVE = new Set(PARTS.map((n, i) => (/^(headf?|browsf?|eyes|hair\d|cap|off
 const SHED = new Set(PARTS.map((n, i) => (/^(cap|officer|helmet|shades|specs|bandana|vest|plates|pads|pack)$/.test(n) ? i : -1)).filter((i) => i >= 0));
 /** The weave that means: a wrap around the chest, beneath a coat that stands open. */
 export const WRAP = 9;
-/** Swords at the hip are put aside by anyone who sits, rides, swims or lies down: they would go through the seat. */
-const BLADES = new Set([PARTS.indexOf('swords'), PARTS.indexOf('katana')]), UPRIGHT = new Set<Stance>(['move', 'air', 'soar', 'swing', 'cling', 'handsup', 'cower', 'phone', 'talk', 'arrest', 'work', 'dance', 'reach', 'cook', 'hug', 'kiss']);
+/** Swords at the hip, a cape and whatever a hero carries on the back are put aside by anyone who sits, rides, swims or lies down: they would go through the seat. */
+export const BLADES: ReadonlySet<number> = new Set((['swords', 'katana', 'cape', 'tabard', 'limbs', 'halo', 'jets', 'racks'] as const).map((n) => PARTS.indexOf(n))); const UPRIGHT = new Set<Stance>(['move', 'air', 'soar', 'swing', 'cling', 'handsup', 'cower', 'phone', 'talk', 'arrest', 'work', 'dance', 'reach', 'cook', 'hug', 'kiss']);
 const GRIP = PARTS.indexOf('grip'), HANDS = PARTS.indexOf('hands'), JACKET = PARTS.indexOf('jacket'), ZIP = PARTS.indexOf('ziptop'), HATS = [PARTS.indexOf('cap'), PARTS.indexOf('officer'), PARTS.indexOf('helmet')], FACE_ONLY = new Set([PARTS.indexOf('eyes'), PARTS.indexOf('brows'), PARTS.indexOf('browsf')]);
 export class CharacterRenderer {
   readonly group = new THREE.Group(); private data: Float32Array; private tex: THREE.DataTexture; private meshes: PeopleMeshes; private faces = new FaceLayers(); private fix = limbFix(); private n = 0; private guns = new Map<WeaponId, THREE.InstancedMesh>(); private phones = new THREE.InstancedMesh(handset(), new THREE.MeshBasicMaterial({ vertexColors: true }), 24); private M = new THREE.Matrix4(); private eye = new THREE.Vector3(); private zoom = 1; readonly detail = new Detail(); private spots = smudge(); private sight: Sight | null = null;
@@ -332,10 +335,10 @@ export class CharacterRenderer {
   /** Detail follows how large someone appears on screen, so zooming in sharpens them too. */
   begin(cam?: THREE.PerspectiveCamera, sight: Sight | null = null) { this.sight = sight; this.n = 0; this.detail.begin(); this.meshes.begin(); this.faces.begin(); if (cam) { this.eye.copy(cam.position); this.zoom = Math.tan((cam.fov * Math.PI) / 360) / 0.55; } for (const g of this.guns.values()) g.count = 0; this.phones.count = this.spots.count = 0; }
   add(c: CharView) {
-    if (c.look.spare && !this.meshes.dressed) c = Object.create(c, { look: { value: c.look.spare } }) as CharView;
+    { const worn = this.meshes.worn(c.look); if (worn !== c.look) c = Object.create(c, { look: { value: worn } }) as CharView; }
     if (this.n >= this.max || c.visible === false) return; const unseen = !!this.sight && !c.own && !this.sight.sees(c.x, c.y - 0.2, c.z, 1.1, 2.4); if (unseen && Math.hypot(c.x - this.eye.x, c.z - this.eye.z) > 26) return;
     const slot = this.n++, row = slot * TW * 4, D = this.data, r = c.rig, W = tmpW; skeleton(c, W, D, row, this.fix);
-    D.set(c.look.pal, row + 48 * 4); const L = c.look, e = row + 61 * 4; D[e] = L.gender; D[e + 1] = L.bulk; D[e + 2] = L.shape; D[e + 3] = r.lids; D[e + 4] = L.hair + L.gender * 100; D[e + 5] = L.parts.includes(JACKET) ? 1 : L.parts.includes(ZIP) ? 2 : 0; D[e + 6] = HATS.some((h) => L.parts.includes(h)) ? 1 : 0; D[e + 7] = L.weave + L.print * 10; D.set(L.trim, e + 8); const face = this.faces.of(L); D[e + 12] = face ? face.layer + 1 : 0; if (face) D.set(face.eye, e + 13); D.set(L.build, e + 16); D[row + 48 * 4 + 3] = Math.floor(clamp01(r.blood) * 99) + 100 * Math.round(r.undead * 9) + Math.min(0.99, L.shape); if (unseen) { for (const p of L.parts) if (!FACE_ONLY.has(p)) this.meshes.shadow(p, slot); return; } // only the shadow can reach the picture
+    D.set(c.look.pal, row + 48 * 4); const L = c.look, e = row + 61 * 4; D[e] = L.gender; D[e + 1] = L.bulk; D[e + 2] = L.shape; D[e + 3] = r.lids; D[e + 4] = L.hair + L.gender * 100; D[e + 5] = L.parts.includes(JACKET) ? 1 : L.parts.includes(ZIP) ? 2 : 0; D[e + 6] = HATS.some((h) => L.parts.includes(h)) ? 1 : 0; D[e + 7] = L.weave + L.print * 10; D.set(L.trim, e + 8); D[row + 59 * 4 + 3] = L.hero ? r.wind : 0; D[row + 60 * 4 + 3] = L.hero ? r.charge : 0; const face = this.faces.of(L); D[e + 12] = face ? face.layer + 1 : 0; if (face) D.set(face.eye, e + 13); D.set(L.build, e + 16); D[row + 48 * 4 + 3] = Math.floor(clamp01(r.blood) * 99) + 100 * Math.round(r.undead * 9) + Math.min(0.99, L.shape); if (unseen) { for (const p of L.parts) if (!FACE_ONLY.has(p)) this.meshes.shadow(p, slot); return; } // only the shadow can reach the picture
     const far = Math.hypot(c.x - this.eye.x, c.y + 1 - this.eye.y, c.z - this.eye.z) * this.zoom, lod = this.detail.of(far); if (lod < 3) for (const f of shade(c, W)) if (this.spots.count < 96) { const s = Math.sin(f.yaw), k = Math.cos(f.yaw), w = 0.33 * f.size, l = 0.56 * f.size; this.M.set(k * w, 0, s * l, f.x, 0, 1, 0, f.y + 0.012, -s * w, 0, k * l, f.z, 0, 0, 0, 1); this.spots.setMatrixAt(this.spots.count++, this.M); } const bare = r.stance === 'asleep' || r.stance === 'abed', put = !UPRIGHT.has(r.stance); for (const p of L.parts) if ((bare && SHED.has(p)) || (put && BLADES.has(p))) continue; else if (c.own && ABOVE.has(p)) this.meshes.shadow(p, slot); else if (lod < 3 || !FACE_ONLY.has(p)) this.meshes.add(p, lod, slot);
     this.meshes.add(r.weapon !== 'fists' || r.punch > 0 || r.clip || r.guard || r.carry || r.held || r.dish || r.stance === 'cook' || r.stance === 'reach' || r.stance === 'bench' || r.stance === 'squat' || r.stance === 'work' || r.stance === 'sit' || r.stance === 'ride' || r.stance === 'phone' ? GRIP : HANDS, lod, slot);
     const phone = r.held && r.stance === 'move' && !r.carry && !r.filming, g = phone ? this.phones : showsWeapon(r) ? this.guns.get(r.weapon) : undefined; if (g && g.count < (phone ? 24 : 40)) {

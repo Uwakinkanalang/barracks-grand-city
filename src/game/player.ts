@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { clamp, clamp01, damp, dampAngle, rand, wrapAngle } from '../core/math';
 import { profile, settings, type WeaponId } from '../core/store';
+import { heroLook } from '../render/herolook';
 import { Rig, lookFrom, type CharView, type Look, type Stance } from '../render/characters';
 import { REEL } from '../render/moves';
 import { BOUNDS, WATER_Y, groundHeight } from '../world/citymap';
@@ -32,12 +33,15 @@ const CEILING = 220;
 export class Player implements CharView {
   /** What an admin changed about them. */ cheat = uncheated(); /** Coming down from flying, which does no harm. */ private soft = false; private flew = false; /** A press of the dash button that still counts. */ private wantDash = 0; /** In the middle of a dash: which way, and for how long. */ private bolt: { x: number; z: number; t: number } | null = null; /** Running up a wall, and which way it is. */ climbing = false; private wall = { x: 0, z: 1 }; private grip = 0; /** How far the body has leaned back to run up it. */ private slope = 0;
   pin: Pin | null = null; /** Walking up to someone: where to stand and which way to face. Moving away calls it off. */ stroll: { x: number; z: number; h: number; loose?: boolean; /** Done as soon as they are there. */ brief?: boolean } | null = null; /** Which room, and whose, the player is in. Players only see others in the same one. */ inst = ''; carry = false; /** Has the basketball in hand. */ ball = false; /** Playing basketball, so clicks do not throw punches. */ sport = false; /** Standing still to shoot. */ planted = false; private leap: { x: number; z: number; t: number } | null = null; /** Counts punches and shots so other players see them. */ acts = 0;
-  x = 0; y = 0; z = 0; heading = 0; speed = 0; hp = 100; armor = 0; stamina = 100; /** Seconds left of having eaten well, which makes running easier. */ fed = 0; alive = true; crouch = false; aiming = false; stance: 'ground' | 'air' | 'swim' | 'down' = 'ground'; vehicle: Vehicle | null = null; interior: string | null = null; rig = new Rig(); look: Look; visible = true; pos = new THREE.Vector3();
+  x = 0; y = 0; z = 0; heading = 0; speed = 0; hp = 100; armor = 0; stamina = 100; /** Seconds left of having eaten well, which makes running easier. */ fed = 0; alive = true; crouch = false; aiming = false; stance: 'ground' | 'air' | 'swim' | 'down' = 'ground'; vehicle: Vehicle | null = null; interior: string | null = null; rig = new Rig(); /** Their own clothes, whatever they turn into. */ clothes: Look; visible = true; pos = new THREE.Vector3();
   private prev = new THREE.Vector3(); private vx = 0; private vy = 0; private vz = 0; private walk: Walker; private coyote = 0; private wantJump = 0; private downT = 0; private lastHit = 99; private cool = 0; private reloadT = 0; /** On the way to a vehicle's door. */ private bound: { v: Vehicle; side: 1 | -1; t: number; brain: Brain | null; loose: boolean; /** Seconds of walking without getting anywhere. */ jam?: number; /** On the way to a passenger seat, and which one. */ seat?: number } | null = null; /** Riding along in another player's vehicle, or getting into or out of it. */ guest: Guest | null = null; private leapT = 0; /** The vehicle the player is getting into or out of right now. */ aboard: Vehicle | null = null; /** Braking to a stop to get out. */ private leaving = false; private victim: Npc | null = null; private aimHold = 0; private jam = 0; /** Out of breath: a jog is all that is left until the runner lets go or recovers. */ private winded = false; /** How far a seat has lifted the body off the floor. */ private raise = 0; private heard = 0; private strolled = 0; /** Walking instead of jogging, until switched back. */ private strolling = false;
   constructor(private g: Game) {
-    this.walk = new Walker(g.phys); this.look = lookFrom(profile.getState().look); this.refreshLook();
+    this.walk = new Walker(g.phys); this.clothes = lookFrom(profile.getState().look); this.refreshLook();
   }
-  refreshLook() { const l = profile.getState().look, t = this.g.fitting?.trying ?? this.g.mirror?.bare; this.look = lookFrom(t ? { ...l, ...t } : l); const f = profile.getState().fit.power; this.look.bulk = Math.max(this.look.bulk, f * 0.007); }
+  refreshLook() { const l = profile.getState().look, t = this.g.fitting?.trying ?? this.g.mirror?.bare; this.plain = !!t; this.clothes = lookFrom(t ? { ...l, ...t } : l); const f = profile.getState().fit.power; this.clothes.bulk = Math.max(this.clothes.bulk, f * 0.007); }
+  /** Trying on clothes or making a face: that is done as yourself. */ private plain = false;
+  /** What the player looks like now: as a hero, or as themselves. */
+  get look(): Look { const n = this.g.hero?.now; return n && !this.plain && !this.g.mirror?.on ? heroLook(this.clothes, n) : this.clothes; }
   get weapon(): WeaponId { return profile.getState().weapon; }
   /** Owns something to fight with besides their fists. */
   get armed() { return Object.keys(profile.getState().weapons).some((w) => w !== 'fists'); }
