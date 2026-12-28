@@ -1,0 +1,12 @@
+{
+  "levels": [
+    { "name": "Enhanced Speed", "run": 15, "jog": 9, "push": 16, "brake": 26, "jump": 1.5, "dash": 9 },
+    { "name": "Super Speed", "run": 25, "jog": 13, "push": 22, "brake": 36, "jump": 2, "dash": 13 },
+    { "name": "Lightning Speed", "run": 38, "jog": 17, "push": 30, "brake": 50, "jump": 2.6, "dash": 17 },
+    { "name": "Extreme Speed", "run": 55, "jog": 21, "push": 40, "brake": 70, "jump": 3.3, "dash": 21 },
+    { "name": "Maximum Speed Force", "run": 78, "jog": 25, "push": 52, "brake": 95, "jump": 4, "dash": 26 }
+  ],
+  "usual": 3,
+  "most": 5,
+  "kept": 300
+}
