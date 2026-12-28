@@ -168,7 +168,9 @@ const FADED = ['#dccb9c', '#a9c4a4', '#dda489', '#9dbccb', '#d3cbb9', '#cfb06c']
 const NEON = ['#ff3d81', '#25e0ff', '#ffb020', '#9b5cff', '#3dffa2', '#ff5a36'];
 const SHOP_NAMES = ['SARI-SARI NI INDAY', 'LUGAWAN SA KANTO', 'TAPSILOGAN 24 ORAS', 'PISO NET', 'BARBERYA NI MANOY', 'PANADERIA SAN ROQUE', 'UKAY-UKAY', 'VULCANIZING SHOP', 'BIGASAN NI KA TONYO', 'PARES AT MAMI', 'LOMI HOUSE', 'BULALUHAN', 'KTV BIRITAN', 'LABADA PER KILO', 'BOTIKA KALUSUGAN', 'SANGLAAN GINTO', 'ISAWAN SA KANTO', 'CARINDERIA NI MILA', 'TINDAHAN NI BEBANG', 'LOAD AT XEROX', 'KA BERTO HARDWARE', 'HOPIA HOUSE', 'TAHIAN NI ALING ROSA', 'GUPITAN BARKADA', 'SILOGAN NI KUYA', 'NGITI DENTAL CLINIC', 'MILK TEA TAMBAYAN', 'HALO-HALO CORNER', 'TARPAULIN PRINTING', 'CELLPHONE REPAIR', 'LECHON NI LOLO', 'GULAYAN SA BAYAN', 'AIRCON REPAIR'];
 const CUTS: Record<string, string> = { 'BARBERYA NI MANOY': 'Barberya ni Manoy', 'GUPITAN BARKADA': 'Gupitan Barkada' };
-const HOTELS = ['HOTEL SAMPAGUITA', 'BAYBAYIN SUITES', 'CASA MURALLA', 'THE MAYA HOTEL', 'HOTEL TAKIPSILIM', 'PERLAS INN'];
+/** The hotels along the bay: every third front is one, and the shops between them live off their guests. Ids and names are those of game/life.json. */
+const HOTELS = [['sampaguita', 'Hotel Sampaguita'], ['baybayin', 'Baybayin Suites'], ['muralla', 'Casa Muralla'], ['maya', 'The Maya Hotel'], ['takipsilim', 'Hotel Takipsilim'], ['perlasinn', 'Perlas Inn']];
+const BAYSIDE = ['HALO-HALO CORNER', 'ISAWAN SA KANTO', 'MILK TEA TAMBAYAN', 'KTV BIRITAN', 'PARES AT MAMI', 'BOTIKA KALUSUGAN', 'LOMI HOUSE', 'SILOGAN NI KUYA', 'BULALUHAN', 'TAPSILOGAN 24 ORAS', 'CARINDERIA NI MILA', 'LUGAWAN SA KANTO'];
 
 /** How far a sign hangs in front of its wall: just clear of the ledge and the trim above every shop. */
 const PROUD = 0.38;
@@ -346,10 +348,10 @@ export function generateCity(seed = 7741): CityData {
         break;
       }
       case 'PK': {
-        pad('asphalt');
-        for (const row of [-21, -5, 11, 26]) for (let k = 0; k < 15; k++) if (rng.chance(0.42)) slots.push({ x: W + 5 + k * 4.05, z: bz + row, rot: row < 0 ? 0 : Math.PI, pool: 'lot' });
-        for (const [x, z] of [[-16, -13], [16, -13], [-16, 18], [16, 18]]) { P('lamp', bx + x, bz + z, 0, 1); lights.push({ x: bx + x, y: 7, z: bz + z, color: '#fff0d0', size: 1.6, reach: 17 }); }
-        P('cone', bx + 3, bz - 13); P('cone', bx + 5, bz - 13);
+        const inn = c === 2 && r === 6, front = REDHOTEL.z + REDHOTEL.d / 2; pad('asphalt');
+        for (const row of [-21, -5, 11, 26]) for (let k = 0; k < 15; k++) if (rng.chance(0.42) && !(inn && row > -21 && W + 5 + k * 4.05 < REDHOTEL.x + REDHOTEL.w / 2 + 2)) slots.push({ x: W + 5 + k * 4.05, z: bz + row, rot: row < 0 ? 0 : Math.PI, pool: 'lot' });
+        for (const [x, z] of [[-16, -13], [16, -13], inn ? [-11.6, 29.5] : [-16, 18], [16, 18]]) { P('lamp', bx + x, bz + z, 0, 1); lights.push({ x: bx + x, y: 7, z: bz + z, color: '#fff0d0', size: 1.6, reach: 17 }); }
+        for (const x of inn ? [-9.3, 2.7] : [3, 5]) P('cone', bx + x, inn ? front + 1 : bz - 13); if (inn) redLot({ buildings, sign, poi, lights, ground });
         break;
       }
       case 'GS': {
@@ -425,7 +427,7 @@ export function generateCity(seed = 7741): CityData {
           const x = W + w / 2 + k * (w + 8), h = rng.int(5, 13) * 3.4, la = rng.pick([F.deco, F.balcony, F.deco]);
           B(x, bz - 8, w, 34, h, la, rng.pick(PASTEL), { ground: F.shop });
           B(x, bz + 14, w * 0.7, 9, 4.2, F.stucco, rng.pick(PASTEL), { ground: F.shop, ac: false });
-          sign(HOTELS[hotelIdx++ % HOTELS.length], x, 5.4, bz + 18.8, 0, Math.min(w * 0.66, 13), 1.7, rng.pick(NEON));
+          const k3 = hotelIdx++, own = k3 % 3 ? null : HOTELS[k3 / 3]; sign(own ? own[1].toUpperCase() : BAYSIDE[k3 - Math.ceil(k3 / 3)], x, 5.4, bz + 18.8, 0, Math.min(w * 0.66, 13), 1.7, rng.pick(NEON)); if (own) poi(own[0], 'hotel', own[1], x, bz + 18.5 + 1.4, 0);
           for (const s of [-1, 1]) P('palm', x + s * w * 0.42, bz + 24, rng.next() * 6, rng.range(1, 1.3));
           for (let u = 0; u < 2; u++) { P('umbrella', x - 4 + u * 8, bz + 24, 0, 1, CURB, { c: rng.pick(NEON) }); P('table', x - 4 + u * 8, bz + 24); }
         }
@@ -547,6 +549,18 @@ function makeWay(props: Prop[], lights: LampLight[]) {
 /** Quiapo church on Plaza Miranda, the monument and flag in Rizal Park, the arch into Binondo and the wheel by the bay. */
 export const CHURCH = { x: blockX(2), z: -18, w: 17, d: 26, h: 11, tower: 5, towerH: 17 }, MONUMENT = { x: blockX(3), z: blockZ(5) }, FLAG = { x: blockX(3), z: blockZ(5) - 14 }, ARCH = { x: roadX(1), z: 78 }, WHEEL = { x: 385, z: 353, r: 17, y: 20 };
 const landmarkPosts = (): Post[] => [{ ...MONUMENT, w: 6.4, d: 6.4, h: 0.5 }, { ...MONUMENT, w: 4.4, d: 4.4, h: 1.3 }, { ...MONUMENT, w: 2.4, d: 2.4, h: 14 }, { ...FLAG, w: 1.6, d: 1.6, h: 0.9 }, { ...FLAG, w: 0.26, d: 0.26, h: 16 }, ...[-1, 1].map((k) => ({ x: ARCH.x + k * 8.8, z: ARCH.z, w: 0.95, d: 0.95, h: 9 })), ...[-1, 1].flatMap((k) => [-1, 1].map((q) => ({ x: WHEEL.x + k * 7, z: WHEEL.z + q * 3.4, w: 0.8, d: 0.8, h: 5 })))];
+
+/** The red and white hotel on the boulevard: five floors, with a drive-in under the rooms on its east side and three places in it for the cars of guests. */
+export const REDHOTEL = { x: blockX(2) - 15, z: blockZ(6) + 4, w: 34, d: 24, ground: 4.2, bay: 10.5, h: 19.2, door: blockX(2) - 22 };
+export const BAYS: { x: number; z: number; h: number }[] = [-7.6, -1.2, 5.2].map((k) => ({ x: REDHOTEL.x + REDHOTEL.w / 2 - 1.9, z: REDHOTEL.z + k, h: Math.PI }));
+/** What people and cars bump into; world/redhotel.ts draws it. */
+function redLot(o: { buildings: Building[]; sign: (text: string, x: number, y: number, z: number, rot: number, w: number, h: number, color: string) => void; poi: (id: string, type: PoiType, name: string, x: number, z: number, rot: number) => void; lights: LampLight[]; ground: GroundRect[] }) {
+  const { x, z, w, d, ground: g, bay, h, door } = REDHOTEL, E = x + w / 2, S = z + d / 2;
+  const add = (bx: number, bw: number, y: number, bh: number, solid: boolean) => o.buildings.push({ x: bx, z, w: bw, d, h: bh, y, layer: F.plain, ground: F.plain, tint: '#f1eee6', seed: 0.5, roof: 'none', solid, block: -1, ac: false }); add(x - bay / 2, w - bay, CURB, g, true); add(E - 0.2, 0.4, CURB, g, true); add(x, w, CURB + g, h - g, false); // no dice are thrown here, so the rest of the city stays as it was
+  o.poi('pahinga', 'hotel', 'Hotel Pahinga', door, S + 1.4, 0); o.sign('HOTEL PAHINGA', door, 3.45, S + 0.2, 0, 4.6, 0.7, '#ffb020');
+  o.lights.push({ x: door, y: 3.8, z: S + 3, color: '#ffd9a0', size: 1.2, reach: 12 }, { x: E - bay / 2, y: 3.9, z: z + 5, color: '#fff0d0', size: 1.4, reach: 12 }, { x: E - bay / 2, y: 3.9, z: z - 6, color: '#fff0d0', size: 1.4, reach: 12 }, { x: E + 1.2, y: 13, z: S + 0.5, color: '#ff5a46', size: 3.4, reach: 15 });
+  for (const q of [E - bay / 2, -116]) o.ground.push({ x: q, z: 305, w: 7, d: 4.2, y: CURB + 0.02, type: 'asphalt' });
+}
 
 /** The basketball court lies just above the grass of the park around it. */
 export const COURT_Y = CURB + 0.05;

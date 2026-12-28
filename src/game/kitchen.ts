@@ -28,7 +28,7 @@ export class Kitchen {
   /** Looking into the fridge. */ open = false; draw: (() => void) | null = null; /** What is on the stove, for how long, and how lively it was stirred a moment ago. */ pan = { dish: '', t: 0, toss: 9, done: 0 }; private meal: { t: number; last: number } | null = null; private ajar = 0; private shut = true; private glide = 0; private from = new THREE.Vector3(); private turn = new THREE.Quaternion();
   private set: { group: THREE.Group; pan: THREE.Mesh; fry: THREE.Mesh; hue: THREE.MeshStandardMaterial; stirrer: THREE.Mesh; flame: THREE.Mesh; shelf: THREE.Mesh[]; plates: THREE.Mesh[]; spoons: THREE.Mesh[] } | null = null; private steam = 0; private spit = 0; private stocked = '';
   constructor(private g: Game) { addEventListener('pagehide', () => { const r = g.player.rig; if (r.dish && r.stance !== 'cook' && pack(r.dish)) { r.dish = ''; r.eating = false; saveGame(); } }, { capture: true }); } // before the last save to the server
-  private get room(): Room | null { const p = this.g.player; return p.inst.startsWith('home:') && p.interior ? this.g.rooms[p.interior as RoomKind] : null; }
+  private get room(): Room | null { const p = this.g.player; return (p.inst.startsWith('home:') || p.inst.startsWith('stay:')) && p.interior ? this.g.rooms[p.interior as RoomKind] : null; }
   /** Whose home this is, and which one. */
   private get home() { const [, id, who] = this.g.player.inst.split(':'); return { id, mine: who === 'me' }; }
   /** What is in the fridge here, the player's own or their host's. */
@@ -109,8 +109,14 @@ export class Kitchen {
     group.add(pan, fry, stirrer, flame); this.g.scene.add(group); return { group, pan, fry, hue, stirrer, flame, shelf: many(12), plates: many(10), spoons };
   }
   update(dt: number) {
-    const g = this.g, p = g.player, k = this.room; if (p.rig.dish && !k) this.packUp(); if (this.open && (!k || !p.alive || g.menus.open !== 'fridge')) this.leave(); this.dine(dt); if (this.set) this.set.group.visible = !!k; if (!k?.stove || !k.fridge) { g.audio.fry(0); lamp.on.value = 0; this.ajar = 0; this.shut = true; return; } const s = (this.set ??= this.build()); if (!s) return;
-    const folk: CharView[] = [g.me(), ...[...g.net.remotes.values()].filter((r) => r.inst === g.net.here)]; this.fridge(dt, s, k.fridge, folk.some((c) => c.rig.stance === 'reach')); this.stove(dt, s, k.stove, folk.find((c) => c.rig.stance === 'cook')); let i = 0, j = 0;
+    const g = this.g, p = g.player, k = this.room; if (p.rig.dish && !k) this.packUp(); if (this.open && (!k || !p.alive || g.menus.open !== 'fridge')) this.leave(); this.dine(dt); if (this.set) this.set.group.visible = !!k; if (!k?.stove || !k.fridge) { g.audio.fry(0); lamp.on.value = 0; this.ajar = 0; this.shut = true; const s = k && (this.set ??= this.build()); if (s) { for (const m of [s.pan, s.fry, s.flame, s.stirrer, ...s.shelf]) m.visible = false; this.serve(s, this.folk); } return; } const s = (this.set ??= this.build()); if (!s) return; s.pan.visible = true;
+    const folk = this.folk; this.fridge(dt, s, k.fridge, folk.some((c) => c.rig.stance === 'reach')); this.stove(dt, s, k.stove, folk.find((c) => c.rig.stance === 'cook')); this.serve(s, folk);
+  }
+  /** Everyone in the room who may have a plate in their hands. */
+  private get folk(): CharView[] { const g = this.g; return [g.me(), ...[...g.net.remotes.values()].filter((r) => r.inst === g.net.here), ...g.npcs.filter((n) => n.rig.dish && !n.gone)]; }
+  /** Put the plates in their hands. */
+  private serve(s: NonNullable<Kitchen['set']>, folk: CharView[]) {
+    const g = this.g, p = g.player; let i = 0, j = 0;
     for (const c of folk) { const r = c.rig; if (!r.dish || r.stance === 'cook' || r.stance === 'reach' || (r === p.rig ? this.open || g.tv.watching : g.tv.blocks(c.x, c.z)) || i >= s.plates.length) continue; const geo = shape(r.dish); if (!geo) continue; const m = s.plates[i++], sn = Math.sin(c.heading), cs = Math.cos(c.heading); palmsOf(c, R, L, nR, nL); m.geometry = geo; m.visible = true; m.position.set(L.x + sn * 0.07 - cs * 0.02, L.y + 0.022, L.z + cs * 0.07 + sn * 0.02); m.rotation.set(0, c.heading, 0); if (r.eating && j < s.spoons.length) { const q = s.spoons[j++]; q.visible = true; q.position.copy(R); V.copy(m.position).addScaledVector(UP, 0.03); V.lerp(V.clone().set(c.x + sn * 0.12, R.y + 0.1, c.z + cs * 0.12), lifted(r.time)); q.lookAt(V); } }
     for (; i < s.plates.length; i++) s.plates[i].visible = false; for (; j < s.spoons.length; j++) s.spoons[j].visible = false;
   }

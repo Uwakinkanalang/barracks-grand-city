@@ -31,12 +31,19 @@
     { "id": "bonifacio2", "needs": 8, "wall": 1, "accent": 2, "name": "Bonifacio Skyline Penthouse", "kind": "Penthouse", "price": 340000, "room": "pent", "blurb": "There is no higher address in Grand City." }
   ],
   "hotels": [
-    { "id": "inn1", "name": "Biyahero Inn", "night": 90, "room": "studio", "blurb": "Clean sheets and a fan with two speeds: off and typhoon." },
-    { "id": "inn2", "name": "Cubao Transit Hotel", "night": 150, "room": "studio", "blurb": "For everyone whose bus leaves at five." },
-    { "id": "hotel1", "name": "Hotel Amihan", "night": 280, "room": "loft", "blurb": "Quiet rooms near the airport." },
-    { "id": "hotel2", "name": "Hotel Dalampasigan", "night": 420, "room": "loft", "blurb": "The bay is right across the road." },
-    { "id": "hotel3", "name": "Ortigas Tala Hotel", "night": 650, "room": "pent", "blurb": "Business downstairs, clouds upstairs." },
-    { "id": "hotel4", "name": "Perlas Grand Hotel", "night": 950, "room": "pent", "blurb": "The bellhop bows. You will get used to it." }
+    {"id":"inn1","name":"Biyahero Inn","night":90,"room":"inn","blurb":"Clean sheets and a fan with two speeds: off and typhoon.","plus":"suite","floors":3,"paint":"#e9dcc4","cloth":"#8f5f2e"},
+    {"id":"inn2","name":"Cubao Transit Hotel","night":150,"room":"inn","blurb":"For everyone whose bus leaves at five.","plus":"suite","floors":5,"paint":"#dfe4e0","cloth":"#2f5a57"},
+    {"id":"hotel1","name":"Hotel Amihan","night":280,"room":"inn","blurb":"Quiet rooms near the airport.","plus":"loft","floors":6,"paint":"#efe4d0","cloth":"#3f6f78"},
+    {"id":"hotel2","name":"Hotel Dalampasigan","night":420,"room":"suite","blurb":"The bay is right across the road.","plus":"loft","floors":9,"paint":"#e6ebe8","cloth":"#2f5f7a"},
+    {"id":"hotel3","name":"Ortigas Tala Hotel","night":650,"room":"suite","blurb":"Business downstairs, clouds upstairs.","plus":"pent","floors":14,"paint":"#e4dfd6","cloth":"#3a3f58"},
+    {"id":"hotel4","name":"Perlas Grand Hotel","night":950,"room":"suite","blurb":"The bellhop bows. You will get used to it.","plus":"pent","floors":18,"paint":"#f0e8d8","cloth":"#7a5a24"},
+    {"id":"sampaguita","name":"Hotel Sampaguita","night":320,"room":"inn","blurb":"Fresh flowers in the lobby, every single morning.","plus":"suite","floors":8,"paint":"#efe6d6","cloth":"#3f7a5a"},
+    {"id":"baybayin","name":"Baybayin Suites","night":380,"room":"suite","blurb":"The doormat says welcome in letters nobody can read.","plus":"loft","floors":10,"paint":"#e8e2d4","cloth":"#7a3f2a"},
+    {"id":"muralla","name":"Casa Muralla","night":300,"room":"inn","blurb":"Old walls, new pipes. Mostly.","plus":"suite","floors":7,"paint":"#e8d6b4","cloth":"#6a3a24"},
+    {"id":"maya","name":"The Maya Hotel","night":450,"room":"suite","blurb":"Named after the bird that nests in the sign.","plus":"loft","floors":11,"paint":"#e2e6e4","cloth":"#2a6a78"},
+    {"id":"takipsilim","name":"Hotel Takipsilim","night":500,"room":"suite","blurb":"Every window faces the sunset. We checked.","plus":"pent","floors":12,"paint":"#ecdccc","cloth":"#a04a3a"},
+    {"id":"perlasinn","name":"Perlas Inn","night":260,"room":"inn","blurb":"Small rooms, big beds, free slippers.","plus":"suite","floors":6,"paint":"#e6e8ea","cloth":"#4a5a78"},
+    {"id":"pahinga","name":"Hotel Pahinga","night":180,"room":"inn","blurb":"Three hours or the whole night. Drive in, lie down.","plus":"suite","floors":5,"paint":"#f2ead8","cloth":"#b3202a"}
   ],
   "biz": [
     { "id": "carwash", "name": "Bula Car Wash", "price": 4500, "income": 4, "blurb": "Clean cars. Cleaner books." },

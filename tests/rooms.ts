@@ -4,7 +4,7 @@ import { generateCity } from '../src/world/citymap';
 import { buildRooms, type Room, type RoomKind } from '../src/world/interiors';
 import { setup } from './people';
 
-export const HOMES: RoomKind[] = ['studio', 'loft', 'house', 'pent'], SHOPS: RoomKind[] = ['store', 'gun', 'clothes', 'food', 'hq'], ALL: RoomKind[] = [...SHOPS, ...HOMES, 'gym', 'kitchen', 'arcade', 'club', 'salon'];
+export const HOMES: RoomKind[] = ['studio', 'loft', 'house', 'pent'], SHOPS: RoomKind[] = ['store', 'gun', 'clothes', 'food', 'hq'], INNS: RoomKind[] = ['lobby', 'hall', 'inn', 'suite'], ALL: RoomKind[] = [...SHOPS, ...HOMES, 'gym', 'kitchen', 'arcade', 'club', 'salon', ...INNS];
 /** Every room in the game with its real furniture and collisions, drawn on a canvas that does nothing. */
 export async function furnish(kinds = ALL) {
   await setup(); await RAPIER.init(); const paint = new Proxy({}, { get: (_t, k) => (k === 'createImageData' ? (w: number, h: number) => ({ data: new Uint8ClampedArray(w * h * 4) }) : k === 'getImageData' ? (_x: number, _y: number, w: number, h: number) => ({ data: new Uint8ClampedArray(w * h * 4) }) : () => ({ addColorStop() {} })), set: () => true }); vi.stubGlobal('Path2D', class {}); vi.stubGlobal('document', { createElement: () => ({ width: 0, height: 0, getContext: () => paint }) });

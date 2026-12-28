@@ -1,5 +1,6 @@
 import { account, profile, type HomeState, type Wire } from '../core/store';
 import { money } from '../core/math';
+import type { RoomKind } from '../world/interiors';
 import LIFE from './life.json';
 import { opId, split, teller, type Kind } from './teller';
 
@@ -85,13 +86,28 @@ export function sellHome(id: string): number { const h = homeOf(id), s = profile
 export function setHome(id: string, k: Partial<HomeState>) { const h = profile.getState().homes[id]; if (h) profile.setState((s) => ({ homes: { ...s.homes, [id]: { ...h, ...k } } })); }
 
 // ---------------------------------------------------------------- hotels
-export interface HotelDef { id: string; name: string; /** What one night costs. */ night: number; room: RoomStyle; blurb: string }
+export interface HotelDef { id: string; name: string; /** What a whole day in a standard room costs. */ night: number; /** The standard room, and the better one at the top. */ room: RoomKind; plus: RoomKind; /** The lobby is on the first, the best rooms are on the last. */ floors: number; /** Colours of the walls, and of the cushions, carpets and the wall behind the desk. */ paint: string; cloth: string; blurb: string }
 export const HOTELS = LIFE.hotels as HotelDef[];
 export const hotelOf = (id: string) => HOTELS.find((h) => h.id === id);
 /** How many more hours the player has a room in this hotel. */
 export const staying = (id: string, hour: number) => { const { stay, day } = profile.getState(); return stay?.id === id ? Math.max(0, stay.till - (day * 24 + hour)) : 0; };
-/** Pay for one night: the room is theirs until the same time tomorrow. */
-export function bookNight(id: string, hour: number): boolean { const h = hotelOf(id); if (!h || !spend(h.night, h.name)) return false; profile.setState((s) => ({ stay: { id, till: s.day * 24 + hour + 24 } })); return true; }
+/** How long a room can be had for, and which part of the price of a whole day that costs. */
+export const STAYS = [{ hours: 3, part: 0.3 }, { hours: 12, part: 0.65 }, { hours: 24, part: 1 }];
+/** Doors on every floor. */
+export const DOORS = 8;
+/** What a room costs for a number of hours, or 0 if it cannot be had for that long. */
+export const rateOf = (h: HotelDef, hours: number, plus: boolean) => { const s = STAYS.find((q) => q.hours === hours); return s ? Math.max(5, Math.round((h.night * s.part * (plus ? 1.6 : 1)) / 5) * 5) : 0; };
+export interface KeyCard { no: number; floor: number; plus: boolean; left: number }
+/** The key card of a guest who still has time left. A room from before there were key cards is number 201. */
+export function keyOf(id: string, hour: number): KeyCard | null { const left = staying(id, hour), s = profile.getState().stay; if (!left || !s) return null; const no = s.no || 201; return { no, floor: Math.floor(no / 100), plus: !!s.plus, left }; }
+/** Pay for a room by the hour. Says which number it has, or 0 if nothing was booked. */
+export function checkIn(id: string, hour: number, hours: number, plus: boolean): number {
+  const h = hotelOf(id), price = h ? rateOf(h, hours, plus) : 0; if (!h || !price || !spend(price, h.name)) return 0; const floor = plus ? h.floors : 2 + Math.floor(Math.random() * (h.floors - 2)), no = floor * 100 + 1 + Math.floor(Math.random() * DOORS);
+  profile.setState((s) => ({ stay: { id, till: s.day * 24 + hour + hours, no, ...(plus ? { plus } : {}) } })); return no;
+}
+/** Pay for more hours in the same room. They start when the old ones end, or now if those are over. */
+export function stayLonger(id: string, hour: number, hours: number): boolean { const h = hotelOf(id), s = profile.getState().stay, price = h && s?.id === id ? rateOf(h, hours, !!s.plus) : 0; if (!h || !s || !price || !spend(price, h.name)) return false; profile.setState((q) => ({ stay: { ...s, till: Math.max(s.till, q.day * 24 + hour) + hours } })); return true; }
+export const checkOut = () => profile.setState({ stay: null });
 
 // ---------------------------------------------------------------- work
 export type WorkId = keyof typeof LIFE.work;

@@ -94,6 +94,14 @@ export class GameAudio {
   toss() { this.burst(0.08, 0.16, 'bandpass', 2600, 4200, 0, 0.8); this.tone(0.02, 0.2, 'triangle', 720, 700, 0); this.burst(0.09, 0.2, 'highpass', 3800, 5200, 0, 0.7, 0.3); }
   munch() { for (let i = 0; i < 4; i++) this.burst(0.05 - i * 0.008, 0.07, 'bandpass', 700 + Math.random() * 500, 420, 0, 1.1, i * 0.17); }
   gulp() { for (let i = 0; i < 3; i++) this.tone(0.045, 0.1, 'sine', 190 + i * 25, 420 + i * 30, 0); this.burst(0.05, 0.12, 'highpass', 5200, 7600); }
+  /** Knuckles on wood. */
+  knock() { for (const d of [0, 0.2, 0.4]) { this.burst(0.22, 0.05, 'lowpass', 900, 220, 0, 0.9, d); this.tone(0.16, 0.07, 'sine', 210, 130, 0, d); } }
+  /** A tap that runs. */
+  water(secs: number) { this.burst(0.13, secs, 'highpass', 1500, 1900, 0, 0.6, 0.1); this.burst(0.1, secs, 'bandpass', 620, 540, 0, 0.8, 0.1); }
+  /** The bell of a lift, its doors, and the lift on its way. */
+  ding() { this.tone(0.07, 0.9, 'sine', 1174, 1172); this.tone(0.035, 0.6, 'sine', 2349, 2344); }
+  slide() { this.burst(0.07, 0.55, 'bandpass', 700, 1500, 0, 1.2); }
+  lift(secs: number) { this.tone(0.07, secs, 'triangle', 62, 74, 0, 0.25, undefined, undefined, 0.4); this.burst(0.05, secs, 'lowpass', 240, 300, 0, 0.7, 0.25); }
   door() { this.burst(0.2, 0.09, 'lowpass', 700, 160); }
   /** A car door: the click of the catch, or the thump of it falling shut. */
   carDoor(shut: boolean, x: number, z: number) { const d = Math.hypot(x - this.lx, z - this.lz), k = Math.max(0, 1 - d / 38); if (k < 0.03) return; if (shut) { this.burst(0.26 * k, 0.11, 'lowpass', 420, 90); this.burst(0.08 * k, 0.05, 'bandpass', 1500, 500); } else { this.burst(0.09 * k, 0.035, 'bandpass', 2300, 900); this.burst(0.05 * k, 0.16, 'lowpass', 500, 260); } }

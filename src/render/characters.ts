@@ -92,7 +92,8 @@ export function randomLook(kind: 'ped' | 'beach' = 'ped'): Look {
   const bare = kind === 'beach' && !g && chance() < 0.6, hair = parts.includes(PART.cap) ? 2 : g ? pick([3, 3, 4, 1, 5]) : pick([1, 1, 2, 2, 0, 5, 6, 3]);
   return makeLook(g, skin, hair, localHair(), { id: '', name: '', price: 0, top: bare ? S : top, sleeve: tank || bare ? S : top, fore: long && !tank && !bare ? top : S, pants, shin: shorts ? S : pants, shoe: pick(['#2a2522', '#e4e0d6', '#7a4a34', '#34424f']), accent: pick(['#26241f', '#e8e4da', '#6f5a40']) }, parts, pick(TOPS), rand(0.95, 1.05), { print: pick([0, 0, 0, 1, 2, 3, 3]), weave: cargo ? 4 : ['#2f3b52', '#4c5a6a'].includes(pants) ? 1 : 0, bulk: chance() < 0.3 ? rand(0.4, 1) : rand(-0.25, 0.35), shape: chance() });
 }
-export type Role = 'cop' | 'swat' | 'gang' | 'boss' | 'clerk' | 'medic';
+export type Role = 'cop' | 'swat' | 'gang' | 'boss' | 'clerk' | 'medic' | 'desk' | 'guard' | 'maid' | 'bell';
+const ROLES: readonly string[] = ['cop', 'swat', 'gang', 'boss', 'clerk', 'medic', 'desk', 'guard', 'maid', 'bell'] satisfies Role[];
 export function roleLook(role: Role): Look {
   const g = chance() < 0.4 ? 1 : 0, skin = localSkin(), hc = pick(HAIR_COLORS.slice(0, 2)), O = (top: string, pants: string, accent: string, shoe = '#17161a', fore = top): Outfit => ({ id: '', name: '', price: 0, top, sleeve: top, fore, pants, shin: pants, shoe, accent });
   switch (role) {
@@ -101,12 +102,16 @@ export function roleLook(role: Role): Look {
     case 'gang': return makeLook(g, skin, pick([1, 2, 6, 3]), hc, O(pick(['#2a2a2e', '#59331f', '#3a3f45']), pick(['#22252b', '#3b362e']), '#c9782c', '#221e1a', chance() < 0.5 ? S : '#2a2a2e'), [PART.jacket, ...(chance() < 0.6 ? [PART.bandana] : [])], '#c9782c', rand(0.98, 1.05), { bulk: rand(-0.1, 0.7), shape: chance(), weave: 1 });
     case 'boss': return makeLook(0, '#c08a62', 1, '#8d8a86', O('#efe9dc', '#efe9dc', '#c9782c', '#5a3020'), [PART.jacket, PART.shades], '#c9782c', 1.04, { bulk: 0.75, shape: 0.8 });
     case 'medic': return makeLook(g, skin, g ? 4 : 1, hc, O('#dfe8ea', '#2c6a72', '#c8372c', '#f0f0ec'), [], '#c8372c');
+    case 'desk': return makeLook(g, skin, g ? 4 : 7, hc, O('#8f1f27', '#1f2126', '#f1ece0'), [PART.jacket], '#d9b04a');
+    case 'guard': return makeLook(0, skin, 2, hc, O('#eef0ee', '#1c2438', '#12151c', '#121216', S), [PART.officer, PART.boots], '#1a2233', 1.02, { bulk: rand(0, 0.5), shape: chance() });
+    case 'maid': return makeLook(1, skin, 4, hc, O('#7fa9a4', '#2f4446', '#f4f1e8', '#efece4', S), [], '#f4f1e8');
+    case 'bell': return makeLook(g, skin, g ? 10 : 1, hc, O('#a3242c', '#1d1e22', '#e8d9a8', '#17161a'), [], '#e0b84a');
     default: return makeLook(g, skin, g ? 3 : 1, hc, O('#e8e4da', '#33363d', '#8c2f2a', '#1c1a18', S), [], '#8c2f2a');
   }
 }
 /** Somebody made up from a word such as "ped:1234". The same word gives the same person in every player's game. */
 export function mint(code: string): Look {
-  const [kind, n] = code.split(':'), look = seeded(Number(n) || 1, () => (kind === 'beach' ? randomLook('beach') : (['cop', 'swat', 'gang', 'boss', 'clerk', 'medic'] as string[]).includes(kind) ? roleLook(kind as Role) : randomLook())); if (kind === 'rider') wearCap(look); look.code = code; return look;
+  const [kind, n] = code.split(':'), look = seeded(Number(n) || 1, () => (kind === 'beach' ? randomLook('beach') : ROLES.includes(kind) ? roleLook(kind as Role) : randomLook())); if (kind === 'rider') wearCap(look); look.code = code; return look;
 }
 /** A new word for `mint`. */
 export const someone = (kind: string) => `${kind}:${1 + Math.floor(chance() * 1e9)}`;
