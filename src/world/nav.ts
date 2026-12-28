@@ -1,5 +1,6 @@
 import type { CityData, REdge, RNode } from './citymap';
 import { clamp } from '../core/math';
+import { Footpaths } from './footpaths';
 import { wedges } from './stations';
 
 /** The walls of a building: its middle, half its width and depth, and which way it is turned. */
@@ -10,7 +11,9 @@ export class Nav {
   private static CELL = 30;
   /** The roads near each spot, in squares of `ROAD` metres. */
   private roads = new Map<number, REdge[]>(); private static ROAD = 60;
+  /** The pavements outside EDSA. */ readonly paths: Footpaths;
   constructor(readonly city: CityData) {
+    this.paths = new Footpaths(city);
     const R = Nav.ROAD; for (const e of city.edges) for (let i = Math.floor(Math.min(e.x1, e.x2) / R); i <= Math.floor(Math.max(e.x1, e.x2) / R); i++) for (let j = Math.floor(Math.min(e.z1, e.z2) / R); j <= Math.floor(Math.max(e.z1, e.z2) / R); j++) { const k = i * 4096 + j, a = this.roads.get(k); if (a) a.push(e); else this.roads.set(k, [e]); }
     const add = (b: { x: number; z: number; w: number; d: number }, rot: number) => {
       const C = Nav.CELL, c = Math.cos(rot), s = Math.sin(rot), o: Walls = { x: b.x, z: b.z, hx: b.w / 2, hz: b.d / 2, c, s }, rx = Math.abs(c) * o.hx + Math.abs(s) * o.hz + 2, rz = Math.abs(s) * o.hx + Math.abs(c) * o.hz + 2;

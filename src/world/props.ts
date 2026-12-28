@@ -1,6 +1,7 @@
 import { unsqueeze } from '../render/squeeze';
 import * as THREE from 'three';
-import type { CityData, Prop, PropType } from './citymap';
+import { groundHeight, northSouth, type CityData, type Prop, type PropType } from './citymap';
+import { onPavement, outside, roadGap } from './land';
 import { MeshBuilder, U, patch } from '../render/shared';
 import { leafTexture } from '../render/textures';
 import { Rng } from '../core/math';
@@ -94,11 +95,22 @@ const NEAR: Partial<Record<Kind, number>> = { tree: 38, palm: 38, signal: 34, la
 interface Batch { kind: Kind; items: Prop[]; mats: Float32Array; cols: Float32Array | null; meshes: THREE.InstancedMesh[]; far: THREE.InstancedMesh[]; /** Drawn only into the shadows, so a tree beside or behind the camera still shades the street. */ shade: THREE.InstancedMesh[]; /** How wide and how tall one is. */ r: number; h: number; dirty: boolean; live: Int32Array }
 interface Flying { b: Batch; i: number; p: THREE.Vector3; v: THREE.Vector3; r: THREE.Euler; w: THREE.Vector3; t: number }
 
+export interface Signal { x: number; y: number; z: number; node: number; /** Is it for the traffic from the north and south? */ alongZ: boolean; dx: number; dz: number }
+/** Where the traffic lights stand: on the far right corner, facing the traffic that comes in by each road. */
+export function signalSpots(city: Pick<CityData, 'nodes' | 'edges'>): Signal[] {
+  const out: Signal[] = []; for (const n of city.nodes) if (n.light) for (const ei of n.edges) {
+    const e = city.edges[ei], s = e.a === n.id ? 1 : -1, dx = -e.dx * s, dz = -e.dz * s, half = e.kind === 'freeway' ? 12.6 : e.s === undefined ? 8.7 : e.half + 0.6, back = n.r + 0.8; let x = n.x + dx * back - dz * half, z = n.z + dz * back + dx * half;
+    const ok = (a: number, b: number) => onPavement(a, b) && roadGap(a, b, false) > 0.35 && roadGap(a, b, false) < 1.6 && (a - n.x) * dx + (b - n.z) * dz > 2, X = x, Z = z;
+    if (outside(x, z)) look: for (let r = 0; r < 16; r += 0.5) for (let k = 0; k < 20; k++) { x = X + Math.cos(k * 0.314) * r; z = Z + Math.sin(k * 0.314) * r; if (ok(x, z)) break look; } // streets meet at all kinds of angles out there
+    out.push({ x, y: groundHeight(x, z), z, node: n.id, alongZ: northSouth(e), dx, dz });
+  } return out;
+}
+
 /** Instanced props. Only what the camera can see is uploaded, one draw call per kind. */
 export class Props {
   readonly group = new THREE.Group();
   readonly batches = new Map<Kind, Batch>();
-  readonly signals: { x: number; y: number; z: number; node: number; alongZ: boolean; dx: number; dz: number }[] = [];
+  readonly signals: Signal[] = [];
   /** The trees beyond the range of the models. */ readonly faraway: Faraway;
   private flying: Flying[] = [];
   private stale = true; private castR = 100;
@@ -106,13 +118,7 @@ export class Props {
   onBreak: (kind: string, x: number, y: number, z: number) => void = () => {};
   constructor(city: CityData, private rangeScale = 1) {
     const all: Prop[] = [...city.props];
-    for (const n of city.nodes) if (n.light) for (const ei of n.edges) {
-      const e = city.edges[ei], s = e.a === n.id ? 1 : -1, dx = -e.dx * s, dz = -e.dz * s, half = e.kind === 'freeway' ? 12.6 : 8.7, back = n.r + 0.8;
-      // Poles stand on the far right corner, facing traffic that enters from edge e.
-      const x = n.x + dx * back - dz * half, z = n.z + dz * back + dx * half;
-      all.push({ type: 'signal' as PropType, x, y: n.r === 8 ? 0.15 : 0, z, rot: Math.atan2(dz, -dx), s: 1 });
-      this.signals.push({ x, y: 0, z, node: n.id, alongZ: Math.abs(dz) > 0.5, dx, dz });
-    }
+    for (const s of signalSpots(city)) { all.push({ type: 'signal' as PropType, x: s.x, y: s.y, z: s.z, rot: Math.atan2(s.dz, -s.dx), s: 1 }); this.signals.push({ ...s, y: 0 }); }
     // Old brick blocks keep water tanks on the roof, towers carry masts.
     for (const b of city.buildings) if (b.solid && b.roof === 'parapet' && b.y + b.h > 12) { if (b.layer === 3 && b.seed > 0.45) all.push({ type: 'watertank', x: b.x - b.w * 0.22, y: b.y + b.h, z: b.z - b.d * 0.2, rot: b.seed * 6, s: 1.5 }); else if (b.y + b.h > 48 && b.seed > 0.5) all.push({ type: 'antenna', x: b.x + b.w * 0.2, y: b.y + b.h, z: b.z - b.d * 0.2, rot: 0, s: 0.8 }); }
     const by = new Map<Kind, Prop[]>(); for (const p of all) { const a = by.get(p.type); if (a) a.push(p); else by.set(p.type, [p]); }

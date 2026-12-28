@@ -5,6 +5,7 @@ import { WEAPONS } from './combat';
 import { ChaseBrain, TrafficBrain } from './drivers';
 import type { Game } from './game';
 import { Npc } from './npc';
+import { laneSpot } from './spots';
 import type { Vehicle } from './vehicle';
 
 /** A helicopter with its turning blades and its searchlight. */
@@ -29,7 +30,7 @@ export class Police {
   }
   private recruit(v: Vehicle, crew: number, swat = false) { const g = this.g; v.siren = 1; v.driver = 'ai'; v.brain = new ChaseBrain(g.drive, () => { const p = g.player, W = g.wanted, c = p.vehicle; if (!this.seen && W.stars) { const a = v.id * 2.4 + g.time * 0.12, r = W.searchRadius * 0.55; return { x: W.lastX + Math.sin(a) * r, z: W.lastZ + Math.cos(a) * r, vx: 0, vz: 0, stop: 6 }; } return { x: p.x, z: p.z, vx: c?.vx || 0, vz: c?.vz || 0, stop: c ? (Math.abs(c.speed) < 3 ? 8 : W.stars >= 3 ? 0 : 7) : W.stars >= 3 ? 17 : 9 }; }); (v.brain as ChaseBrain).skill = 0.8 + g.wanted.stars * 0.07; this.units.push({ v, crew, swat, out: 0 }); }
   private dispatch(S: number) {
-    const g = this.g, p = g.player; for (let k = 0; k < 26; k++) { const e = pick(g.city.edges); if (!e.traffic || e.len < 30) continue; const t = rand(12, e.len - 12), dir = (p.x - e.x1) * e.dx + (p.z - e.z1) * e.dz > t ? 1 : -1, q = TrafficBrain.lanePoint(e, dir as 1, 0, dir > 0 ? t : e.len - t), d = Math.hypot(q.x - p.x, q.z - p.z); if (d < 80 || d > 165 || !g.traffic.hidden(q.x, q.z, 80, 170) || g.vehicles.some((v) => Math.hypot(v.x - q.x, v.z - q.z) < 9)) continue; const swat = S >= 5 ? Math.random() < 0.5 : S === 4 && Math.random() < 0.25, v = g.spawnVehicle(swat ? 'bulwark' : 'cruiser', swat ? '#23272d' : '#e9ebee', q.x, q.z, q.heading); v.setSpeed(12); this.recruit(v, swat ? 4 : 2, swat); return; }
+    const g = this.g, p = g.player; for (let k = 0; k < 14; k++) { const q = laneSpot(g.nav, p.x, p.z, 80, 165); if (!q) return; if (Math.sin(q.heading) * (p.x - q.x) + Math.cos(q.heading) * (p.z - q.z) < 0) { const o = TrafficBrain.lanePoint(q.edge, -q.dir as 1, 0, q.edge.len - q.t); q.x = o.x; q.z = o.z; q.heading = o.heading; } if (!g.traffic.hidden(q.x, q.z, 80, 170) || g.vehicles.some((v) => Math.hypot(v.x - q.x, v.z - q.z) < 9)) continue; const swat = S >= 5 ? Math.random() < 0.5 : S === 4 && Math.random() < 0.25, v = g.spawnVehicle(swat ? 'bulwark' : 'cruiser', swat ? '#23272d' : '#e9ebee', q.x, q.z, q.heading); v.setSpeed(12); this.recruit(v, swat ? 4 : 2, swat); return; }
   }
   private unit(u: Unit, dt: number, S: number) {
     const g = this.g, p = g.player, v = u.v, d = Math.hypot(v.x - p.x, v.z - p.z); if (!S) { v.siren = 0; if (v.driver === 'ai' && v.brain instanceof ChaseBrain) v.brain = TrafficBrain.join(g.drive, v); this.units = this.units.filter((q) => q !== u); return; }

@@ -1,5 +1,6 @@
 import { drawMark, type Sign } from './marks';
 import { PARKS, coastShift, plot, shores, type Pt } from '../world/land';
+import { LINES, trackAt } from '../world/metro';
 import { BLOCK_HALF, ISLAND, blockX, blockZ, NX, NZ, type CityData } from '../world/citymap';
 
 /** Something shown on a map: a symbol on a badge `size` pixels in radius. With `edge` it stays visible at the rim of the minimap. */
@@ -10,6 +11,8 @@ const TINT: Record<string, string> = { H: '#4f6b4c', A: '#54684f', D: '#5b6470',
 /** Buildings that help to find the way have their own colour on the map. */
 const PLAN: Record<string, string> = { church: '#b98f5a', belfry: '#b98f5a', school: '#a8624a', court: '#4f7d8a', mall: '#8a6f9c', podium: '#5b6876', shop: 'rgba(96,72,40,.55)' };
 
+/** The colour of each railway on the map. */
+export const RAIL = { mrt: '#4aa3e0', lrt: '#f0b43c', lrt2: '#a184e6' } as const;
 /** City plan drawn once, then rotated and scaled for both the minimap and the full map. */
 export class MapArt {
   readonly img: HTMLCanvasElement;
@@ -18,6 +21,8 @@ export class MapArt {
     g.lineCap = 'round'; for (const pass of [0, 1]) for (const e of city.edges) { g.strokeStyle = pass ? (e.kind === 'freeway' ? '#d9a24a' : '#c3bda9') : '#23272a'; g.lineWidth = e.half * 2 * (pass ? 0.66 : 1); g.beginPath(); g.moveTo(e.x1, e.z1); g.lineTo(e.x2, e.z2); g.stroke(); }
     for (let r = 0; r < NZ; r++) for (let q = 0; q < NX; q++) { g.fillStyle = TINT[city.types[r * NX + q]]; g.fillRect(blockX(q) - BLOCK_HALF, blockZ(r) - BLOCK_HALF, BLOCK_HALF * 2, BLOCK_HALF * 2); } for (const b of city.buildings) if (b.y < 2) { g.fillStyle = 'rgba(24,26,28,.42)'; g.fillRect(b.x - b.w / 2, b.z - b.d / 2, b.w, b.d); }
     for (const h of city.houses) if (h.y < 1) { const c = Math.cos(h.rot), s = Math.sin(h.rot); g.save(); g.transform(c, -s, s, c, h.x, h.z); g.fillStyle = PLAN[h.kind] ?? 'rgba(26,28,28,.34)'; g.fillRect(-h.w / 2, -h.d / 2, h.w, h.d); g.restore(); }
+    // The railways, with a dot for every station.
+    g.lineJoin = 'round'; for (const l of LINES) { for (const [w, c] of [[9, 'rgba(18,20,22,.85)'], [5.4, RAIL[l.id]]] as const) { g.strokeStyle = c; g.lineWidth = w; g.beginPath(); l.pts.forEach(([x, z], i) => (i ? g.lineTo(x, z) : g.moveTo(x, z))); g.stroke(); } for (const s of l.stations) { const p = trackAt(l, s.s); g.fillStyle = '#f5f1e6'; g.strokeStyle = 'rgba(18,20,22,.9)'; g.lineWidth = 2; g.beginPath(); g.arc(p.x, p.z, 5.5, 0, 7); g.fill(); g.stroke(); } }
   }
   draw(g: CanvasRenderingContext2D, w: number, h: number, cx: number, cz: number, yaw: number, k: number, ox = w / 2, oy = h / 2) { const c = Math.cos(yaw), s = Math.sin(yaw); g.save(); g.fillStyle = '#24475a'; g.fillRect(0, 0, w, h); g.translate(ox, oy); g.transform(-c * k, -s * k, s * k, -c * k, 0, 0); g.translate(-cx, -cz); g.drawImage(this.img, X0, Z0, W, H); g.restore(); }
   static project(x: number, z: number, cx: number, cz: number, yaw: number, k: number) { const dx = x - cx, dz = z - cz, c = Math.cos(yaw), s = Math.sin(yaw); return [(-c * dx + s * dz) * k, (-s * dx - c * dz) * k]; }

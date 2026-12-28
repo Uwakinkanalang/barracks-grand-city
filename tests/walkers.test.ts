@@ -1,0 +1,23 @@
+import { describe, expect, it, vi } from 'vitest';
+import { generateCity, isWater, surfaceOf } from '../src/world/citymap';
+import { onDeck, outside, roadGap } from '../src/world/land';
+import { Nav } from '../src/world/nav';
+import { Npc } from '../src/game/npc';
+import { Traffic } from '../src/game/traffic';
+
+vi.setConfig({ testTimeout: 30000 });
+const city = generateCity(), nav = new Nav(city), surface = surfaceOf(city.ground);
+const world = (x: number, z: number) => { const g: any = { city, nav, surface, npcs: [] as Npc[], vehicles: [], time: 60, hour: 12, drive: { nav, time: 0, obstacles: [], honk() {} }, sky: { rain: 0 }, seats: { near: () => null, free: () => false }, police: { units: [], provoked: 0 }, streets: { watched: () => false, pass: () => false }, net: { send() {} }, cam: { yaw: 0, pos: { x, y: 3, z } }, player: { x, y: 0, z, alive: true, interior: '', vehicle: null, crouch: false }, props: { batches: new Map() }, spawnVehicle: (id: string, c: string, vx: number, vz: number, h: number) => { const v = { spec: { id }, x: vx, z: vz, heading: h, driver: 'none', setSpeed() {} } as any; g.vehicles.push(v); return v; }, removeVehicle: (v: any) => { g.vehicles = g.vehicles.filter((q: any) => q !== v); }, inPark: () => false }; g.traffic = new Traffic(g); return g; };
+const step = (g: any, secs: number, each?: () => void) => { for (let t = 0; t < secs; t += 1 / 15) { g.drive.time += 1 / 15; g.time += 1 / 15; for (const n of g.npcs) n.update(g, 1 / 15); each?.(); } };
+
+describe('people outside EDSA', () => {
+  it('are out in the streets wherever the player goes', () => { for (const [x, z] of [[-700, -500], [700, -200], [-60, -860], [800, 200], [-980, 60]]) { const g = world(x, z); for (let t = 0; t < 25; t += 1 / 6) { g.time += 1 / 6; g.traffic.update(1 / 6); } const near = g.npcs.filter((n: Npc) => Math.hypot(n.x - x, n.z - z) < 116); expect(near.length, `${x},${z}`).toBeGreaterThan(14); expect(near.filter((n: Npc) => outside(n.x, n.z)).length / near.length).toBeGreaterThan(0.9); expect(g.vehicles.length, `cars at ${x},${z}`).toBeGreaterThan(9); } });
+  it('walk along the pavement for minutes, around corners and over the street, without leaving it', () => {
+    const g = world(-700, -500), l = g.nav.paths.near(-700, -500, 120); for (let k = 0; k < 40; k++) { const n = new Npc('ped', 0, 0); n.onPath(g.nav.paths, l[(k * 7) % l.length], Math.random()); g.npcs.push(n); }
+    const from = g.npcs.map((n: Npc) => [n.x, n.z]), far = from.map(() => 0); let road = 0, wet = 0, house = 0, n = 0; step(g, 180, () => { g.npcs.forEach((q: Npc, i: number) => { n++; far[i] = Math.max(far[i], Math.hypot(q.x - from[i][0], q.z - from[i][1])); if (roadGap(q.x, q.z, false) < -0.5) road++; if (isWater(q.x, q.z) && !onDeck(q.x, q.z)) wet++; if (nav.inside(q.x, q.z)) house++; }); });
+    expect(road / n).toBeLessThan(0.2); expect(road).toBeGreaterThan(0); expect(wet).toBe(0); expect(house / n).toBeLessThan(0.002); expect(far.sort((a: number, b: number) => a - b)[8]).toBeGreaterThan(25);
+  });
+  it('wait for the traffic lights', () => { const g = world(-700, -500); let bad = 0, seen = 0; for (const w of g.nav.paths.ways) for (const e of [0, 1] as const) { const q = w.links[e].find((o: any) => o.over?.node); if (!q || seen > 25) continue; seen++; const n = new Npc('ped', 0, 0); n.onPath(g.nav.paths, w, e ? 0.97 : 0.03, e); g.drive.time = 0; while (g.nav.signal(q.over.node, q.over.ns, g.drive.time) !== 'green') g.drive.time += 0.5; g.npcs = [n]; step(g, 3, () => { if (g.nav.signal(q.over.node, q.over.ns, g.drive.time) === 'green' && (n as any).crossing) bad++; }); } expect(seen).toBeGreaterThan(20); expect(bad).toBe(0); });
+  it('run away on the streets they know, and find back to the pavement', () => { const g = world(-700, -500), w = g.nav.paths.near(-700, -500, 40)[0], n = new Npc('ped', 0, 0); n.onPath(g.nav.paths, w, 0.5); g.npcs.push(n); const x = n.x, z = n.z; vi.spyOn(Math, 'random').mockReturnValueOnce(0.9); n.scare(x + 2, z + 1); expect(n.state).toBe('flee'); step(g, 8); expect(Math.hypot(n.x - x, n.z - z)).toBeGreaterThan(10); expect(outside(n.x, n.z)).toBe(true); vi.restoreAllMocks(); step(g, 25); expect(['walk', 'idle', 'phone']).toContain(n.state); expect(g.nav.paths.closest(n.x, n.z).d).toBeLessThan(3.5); });
+  it('still walk around the blocks inside EDSA', () => { const g = world(0, 0); for (let t = 0; t < 20; t += 1 / 6) { g.time += 1 / 6; g.traffic.update(1 / 6); } expect(g.npcs.length).toBeGreaterThan(14); expect(g.npcs.every((n: Npc) => !outside(n.x, n.z))).toBe(true); expect(g.vehicles.length).toBeGreaterThan(9); });
+});

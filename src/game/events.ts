@@ -2,13 +2,14 @@ import { money, pick, rand } from '../core/math';
 import { earn } from './economy';
 import type { Game } from './game';
 import { Npc } from './npc';
+import { kerbSpot } from './spots';
 
 interface Live { name: string; people: Npc[]; tick: (dt: number) => boolean; at: () => { x: number; z: number } | null; done?: () => void }
 /** Street events that start near the player while no mission is running. */
 export class Events {
   live: Live | null = null; private wait = 45;
   constructor(private g: Game) {}
-  private spot(min: number, max: number) { const g = this.g; for (let i = 0; i < 50; i++) { const e = pick(g.city.edges); if (!e.traffic || e.kind === 'freeway') continue; const t = rand(16, e.len - 16), s = Math.random() < 0.5 ? 1 : -1, x = e.x1 + e.dx * t - e.dz * s * 9.6, z = e.z1 + e.dz * t + e.dx * s * 9.6, d = Math.hypot(x - g.player.x, z - g.player.z); if (d > min && d < max && Math.abs(x) < 350 && !g.nav.inside(x, z, 0.6)) return { x, z }; } return null; }
+  private spot(min: number, max: number) { const g = this.g; return kerbSpot(g.nav, g.player.x, g.player.z, min, max); }
   force(kind?: number) { this.wait = 0; this.start(kind); }
   private start(kind = Math.floor(Math.random() * 3)) {
     const g = this.g, s = this.spot(28, 62); if (!s) { this.wait = 8; return; } let t = 0;

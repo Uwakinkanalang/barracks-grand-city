@@ -1,11 +1,11 @@
 import { clamp, wrapAngle } from '../core/math';
-import type { REdge } from '../world/citymap';
+import { northSouth, type REdge } from '../world/citymap';
 import type { Nav } from '../world/nav';
 import type { Brain, Vehicle } from './vehicle';
 
 export interface Obstacle { x: number; z: number; vx: number; vz: number; hw: number; hl: number; ref: unknown }
 export interface DriveWorld { nav: Nav; time: number; obstacles: Obstacle[]; honk(v: Vehicle): void }
-interface Pt { x: number; z: number; v: number; stop?: { node: number; alongZ: boolean } }
+interface Pt { x: number; z: number; v: number; stop?: { node: number; alongZ: boolean; /** No lights here: whoever is closer goes first. */ yield?: boolean } }
 
 /** Pure-pursuit steering toward a point, with a speed controller. */
 export function steerTo(v: Vehicle, x: number, z: number, speed: number) {
@@ -33,22 +33,24 @@ export class TrafficBrain implements Brain {
   static lanePoint(e: REdge, dir: 1 | -1, lane: number, t: number) { const o = e.lanes[Math.min(lane, e.lanes.length - 1)], dx = e.dx * dir, dz = e.dz * dir, x0 = dir > 0 ? e.x1 : e.x2, z0 = dir > 0 ? e.z1 : e.z2; return { x: x0 + dx * t - dz * o, z: z0 + dz * t + dx * o, heading: Math.atan2(dx, dz) }; }
   private pushLane(from: number) {
     const e = this.edge, { nodes, edges } = this.w.nav.city, end = nodes[this.dir > 0 ? e.b : e.a], start = nodes[this.dir > 0 ? e.a : e.b], v = e.speed * this.mood, L = (t: number) => TrafficBrain.lanePoint(e, this.dir, this.lane, t), stopT = e.len - end.r - 7.8;
-    for (let t = Math.max(from, start.r + 1); t < stopT - 6; t += 12) this.pts.push({ ...L(t), v }); if (end.light && stopT > from) this.pts.push({ ...L(stopT), v, stop: { node: end.id, alongZ: Math.abs(e.dz) > 0.5 } });
+    for (let t = Math.max(from, start.r + 1); t < stopT - 6; t += 12) this.pts.push({ ...L(t), v }); if (end.light ? stopT > from : end.edges.length > 2) this.pts.push({ ...L(Math.max(stopT, 0.5)), v: end.light ? v : Math.min(v, 7.5), stop: { node: end.id, alongZ: northSouth(e), ...(end.light ? {} : { yield: true }) } });
     const out = end.edges.map((k) => edges[k]).filter((q) => q.id !== e.id && q.traffic); const hd = [e.dx * this.dir, e.dz * this.dir];
-    const opts = out.map((q) => { const d = (q.a === end.id ? 1 : -1) as 1 | -1, dot = q.dx * d * hd[0] + q.dz * d * hd[1], cr = hd[0] * q.dz * d - hd[1] * q.dx * d; return { q, d, dot, cr, w: dot > 0.7 ? 3 : cr > 0 ? 1.4 : 0.8 }; });
+    const opts = out.map((q) => { const d = (q.a === end.id ? 1 : -1) as 1 | -1, dot = q.dx * d * hd[0] + q.dz * d * hd[1], cr = hd[0] * q.dz * d - hd[1] * q.dx * d; return { q, d, dot, cr, w: (dot > 0.7 ? 3 : cr > 0 ? 1.4 : 0.8) * (dot < -0.25 ? 0.03 : 1) }; }); /* nobody likes a hairpin */
     if (!opts.length) { this.dir = -this.dir as 1 | -1; this.lane = 0; return; } let r = Math.random() * opts.reduce((a, o) => a + o.w, 0), o = opts[0]; for (const k of opts) { if ((r -= k.w) <= 0) { o = k; break; } }
-    const a = L(e.len - Math.min(end.r + 1, e.len * 0.4)), lane = o.dot > 0.7 ? Math.min(this.lane, o.q.lanes.length - 1) : o.cr > 0 ? o.q.lanes.length - 1 : 0, b = TrafficBrain.lanePoint(o.q, o.d, lane, Math.min(end.r + 1, o.q.len * 0.4)), turn = o.dot < 0.7, tv = turn ? 6.4 : v; this.pts.push({ x: a.x, z: a.z, v: tv });
+    const a = L(e.len - Math.min(end.r + 1, e.len * 0.4)), lane = o.dot > 0.7 ? Math.min(this.lane, o.q.lanes.length - 1) : o.cr > 0 ? o.q.lanes.length - 1 : 0, b = TrafficBrain.lanePoint(o.q, o.d, lane, Math.min(end.r + 1, o.q.len * 0.4)), turn = o.dot < 0.7, tv = turn ? 6.4 - (e.s === undefined ? 0 : 1.1) - Math.max(0, -o.dot) * 2.4 : v; this.pts.push({ x: a.x, z: a.z, v: tv });
     const ta = Math.abs(hd[0] * o.q.dz - hd[1] * o.q.dx); if (ta > 0.3) { const bx = o.q.dx * o.d, bz = o.q.dz * o.d, den = hd[0] * bz - hd[1] * bx, k = ((b.x - a.x) * bz - (b.z - a.z) * bx) / den, cx = a.x + hd[0] * k, cz = a.z + hd[1] * k; for (const u of [0.25, 0.5, 0.75]) this.pts.push({ x: (1 - u) ** 2 * a.x + 2 * u * (1 - u) * cx + u * u * b.x, z: (1 - u) ** 2 * a.z + 2 * u * (1 - u) * cz + u * u * b.z, v: tv }); }
     this.pts.push({ x: b.x, z: b.z, v: tv }); this.edge = o.q; this.dir = o.d; this.lane = lane; this.nextFrom = Math.min(end.r + 1, o.q.len * 0.4) + 6;
   }
-  private nextFrom = 0;
+  private nextFrom = 0; /** Seconds spent giving way. After a while somebody has to go. */ private waited = 0;
+  /** Is somebody from another street in this crossing, or about to get there first? */
+  private taken(v: Vehicle, node: number) { const n = this.w.nav.city.nodes[node], mine = Math.hypot(v.x - n.x, v.z - n.z), fx = Math.sin(v.heading), fz = Math.cos(v.heading); for (const o of this.w.obstacles) { if (o.ref === v || o.hl < 0.6) continue; const x = o.x - n.x, z = o.z - n.z, d = Math.hypot(x, z), sp = Math.hypot(o.vx, o.vz); if (d > n.r + 15 || sp < 0.6 || Math.abs(o.vx * fz - o.vz * fx) < sp * 0.5) continue; if (d < n.r + 1 || ((x * o.vx + z * o.vz) < 0 && d < mine - 0.5)) return true; } return false; }
   drive(v: Vehicle, dt: number) {
     while (this.pts.length - this.i < 10) this.pushLane(this.nextFrom); if (this.i > 30) { this.pts.splice(0, this.i); this.i = 0; }
     const fx = Math.sin(v.heading), fz = Math.cos(v.heading); while (this.i < this.pts.length - 3) { const p = this.pts[this.i], n = this.pts[this.i + 1], dx = n.x - p.x, dz = n.z - p.z; if ((v.x - p.x) * dx + (v.z - p.z) * dz > 0 || (Math.hypot(p.x - v.x, p.z - v.z) < 2.5)) this.i++; else break; }
     this.panic = Math.max(0, this.panic - dt); const look = 4.5 + Math.max(0, v.speed) * 0.5; let j = this.i, T = this.pts[j]; while (j < this.pts.length - 1 && Math.hypot(T.x - v.x, T.z - v.z) < look) T = this.pts[++j];
     let lim = 40, d = 0, px = v.x, pz = v.z; for (let k = this.i; k < this.pts.length && d < 45; k++) { const p = this.pts[k]; d += Math.hypot(p.x - px, p.z - pz); px = p.x; pz = p.z; lim = Math.min(lim, Math.sqrt(p.v * p.v + 2 * 3.4 * Math.max(0, d - 3)));
-      if (p.stop && !this.panic && (p.x - v.x) * fx + (p.z - v.z) * fz > -0.5) { const s = this.w.nav.signal(this.w.nav.city.nodes[p.stop.node], p.stop.alongZ, this.w.time); if (s === 'red' || (s === 'yellow' && d > v.speed * 0.9)) lim = Math.min(lim, d < 1.4 ? 0 : Math.sqrt(2 * 3.8 * Math.max(0, d - 1.2))); } }
-    if (this.panic) lim = Math.min(lim * 1.5, 24); const g = gapSpeed(v, this.w, lim); if (g.by && g.speed < 1 && v.speed < 1) { this.blocked += dt; this.stuck += dt; if (this.blocked > 2.5) { this.blocked = -3 - Math.random() * 5; this.w.honk(v); } } else { this.stuck = Math.max(0, this.stuck - dt * 3); if (v.speed > 2) this.blocked = 0; }
+      if (p.stop?.yield && !this.panic && d < 16 && (p.x - v.x) * fx + (p.z - v.z) * fz > -0.5) { if (this.waited < 6 && this.taken(v, p.stop.node)) { lim = Math.min(lim, d < 1.4 ? 0 : Math.sqrt(2 * 3.8 * Math.max(0, d - 1.2))); if (v.speed < 1) this.waited += dt; } } else if (p.stop && !p.stop.yield && !this.panic && (p.x - v.x) * fx + (p.z - v.z) * fz > -0.5) { const s = this.w.nav.signal(this.w.nav.city.nodes[p.stop.node], p.stop.alongZ, this.w.time); if (s === 'red' || (s === 'yellow' && d > v.speed * 0.9)) lim = Math.min(lim, d < 1.4 ? 0 : Math.sqrt(2 * 3.8 * Math.max(0, d - 1.2))); } }
+    if (this.panic) lim = Math.min(lim * 1.5, 24); const g = gapSpeed(v, this.w, lim); if (g.by && g.speed < 1 && v.speed < 1) { this.blocked += dt; this.stuck += dt; if (this.blocked > 2.5) { this.blocked = -3 - Math.random() * 5; this.w.honk(v); } } else { this.stuck = Math.max(0, this.stuck - dt * 3); if (v.speed > 2) this.blocked = 0; if (v.speed > 4) this.waited = 0; }
     steerTo(v, T.x, T.z, this.stuck > 9 && this.stuck < 11.5 ? 3 : g.speed);
   }
 }

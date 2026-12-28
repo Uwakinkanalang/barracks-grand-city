@@ -13,6 +13,7 @@ import { VehicleRenderer, astride, specOf } from '../render/vehicles';
 import { Passengers } from './passengers';
 import { Calls, voiceOf } from '../core/locals';
 import { buildCity } from '../world/cityMesh';
+import { inPark as greenAt, outside } from '../world/land';
 import { NX, generateCity, groundHeight, surfaceOf, type CityData, type Poi } from '../world/citymap';
 import { buildRooms, type Room, type RoomKind } from '../world/interiors';
 import { FABRICS, WALLS } from '../world/places';
@@ -102,7 +103,7 @@ export class Game {
   /** What is under a foot, also on stairs, platforms and vehicles. */
   readonly footing = (x: number, z: number, y: number) => { const t = this.phys.cast(x, y, z, 0, -1, 0, 0.8, G_STATIC | G_CAR), h = this.surface(x, z, y); return t > 0.02 ? Math.max(y - t, h) : h; };
   get isNight() { return U.night.value > 0.5; }
-  inPark(x: number, z: number) { const t = this.city.types[Math.round(z / 90 + 3) * NX + Math.round(x / 90 + 3.5)]; return t === 'P' || t === 'PL'; }
+  inPark(x: number, z: number) { if (outside(x, z)) return greenAt(x, z); const t = this.city.types[Math.round(z / 90 + 3) * NX + Math.round(x / 90 + 3.5)]; return t === 'P' || t === 'PL'; }
 
   // ------------------------------------------------------------ modes
   toTitle(first = false) { this.rail.drop(); this.net.leave(); this.jobs.stop(true); this.tasks.cancel(); this.missions.reset(); this.events.stop(); this.police.reset(true); this.wanted.clear(); this.mode = 'title'; if (this.player.ride) this.player.exit(true); if (this.player.interior) this.leaveRoom(true); if (first) { this.player.place(45, 20); this.hour = 18.2; } else this.hour = 18.2; this.hud.show(false); this.menus.title(); }

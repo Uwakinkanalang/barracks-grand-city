@@ -98,10 +98,10 @@ export function beside(s: Street, off: number, from = 0, to = 0): Course {
 }
 /** A straight piece of pavement. */
 export interface Strip { x: number; z: number; dx: number; dz: number; len: number; w: number }
-const paved: Strip[] = [], ways: (Course & { w: number })[] = [], middle: (Course & { w: number })[] = [];
+const paved: Strip[] = [], ways: (Course & { w: number; street: Street; side: 1 | -1 })[] = [], middle: (Course & { w: number })[] = [];
 const pieces = (c: Course, w: number): Strip[] => c.pts.slice(1).map((q, i) => { const p = c.pts[i], len = Math.hypot(q[0] - p[0], q[1] - p[1]); return { x: (p[0] + q[0]) / 2, z: (p[1] + q[1]) / 2, dx: (q[0] - p[0]) / len, dz: (q[1] - p[1]) / len, len, w }; });
 for (const s of [...STREETS, ...RIM]) for (const side of s.sides) {
-  const [a, b] = corners(s, side), c = beside(s, side * (s.half + s.walk / 2), a, b); if (c.len < 4) continue; ways.push({ ...c, w: s.walk }); paved.push(...pieces(c, s.walk));
+  const [a, b] = corners(s, side), c = beside(s, side * (s.half + s.walk / 2), a, b); if (c.len < 4) continue; ways.push({ ...c, w: s.walk, street: s, side }); paved.push(...pieces(c, s.walk));
 }
 // Boulevards have a strip down the middle, which carries the railway.
 for (const s of STREETS) if (s.kind === 'boulevard') { const c = beside(s, 0, 16, 16); if (c.len > 20) middle.push({ ...c, w: 1.9 }); }

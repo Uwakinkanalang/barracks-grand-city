@@ -7,6 +7,7 @@ import { streetside } from './streetside';
 import type { Cable } from './wires';
 import { railPosts, type Post } from './metro';
 import { hallPosts, inStairs, stationBoards, stationSpots } from './stations';
+import { kerbside } from './kerbside';
 import { placeLife, placePoles } from './wires';
 
 /** Metres. x = east, z = south, y = up. */
@@ -46,7 +47,7 @@ export type PropType = 'lamp' | 'palm' | 'tree' | 'bush' | 'bench' | 'bin' | 'hy
 export interface Prop { type: PropType; x: number; y: number; z: number; rot: number; s: number; c?: string; len?: number; /** Stands in the wider city. */ out?: boolean }
 export type PoiType = 'hq' | 'gun' | 'clothes' | 'food' | 'store' | 'dealer' | 'garage' | 'police' | 'hospital' | 'property' | 'atm' | 'mission' | 'npc' | 'home' | 'hotel' | 'gym' | 'work' | 'court' | 'station';
 export interface Poi { id: string; type: PoiType; name: string; x: number; z: number; rot: number }
-export interface Slot { x: number; z: number; rot: number; pool: 'street' | 'lot' | 'work' | 'lux' }
+export interface Slot { x: number; z: number; rot: number; pool: 'street' | 'lot' | 'work' | 'lux' | 'side' | 'toda' | 'motor' }
 export interface SignDef { text: string; x: number; y: number; z: number; rot: number; w: number; h: number; color: string; style: 'neon' | 'board' | 'road' | 'ad'; /** Hangs out over the pavement and is read from both sides. */ blade?: boolean; /** Drawn with a little less detail, to leave room for the others. */ small?: boolean }
 export interface LampLight { x: number; y: number; z: number; color: string; size: number; reach: number }
 export interface GroundRect { x: number; z: number; w: number; d: number; y: number; type: 'walk' | 'grass' | 'tile' | 'yard' | 'asphalt' | 'sand' | 'wood' | 'pool' }
@@ -132,7 +133,7 @@ function buildRoads() {
     const conf = {
       avenue: { half: 8, lanes: [2, 5.6], speed: 14 }, street: { half: 8, lanes: [2.3], speed: 11.5 },
       freeway: { half: 12, lanes: [3.4, 7.4], speed: 23 }, bridge: { half: 7, lanes: [3.2], speed: 14 }, lane: { half: 5, lanes: [2.3], speed: 8 },
-      boulevard: { half: 10, lanes: [3.3, 7.1], speed: 15 }, road: { half: 5.5, lanes: [2.5], speed: 9 },
+      boulevard: { half: 10, lanes: [3.3, 7.1], speed: 15 }, road: { half: 5.5, lanes: [2.1], speed: 9 },
     }[kind];
     const e: REdge = { id: edges.length, a, b, x1: A.x, z1: A.z, x2: B.x, z2: B.z, len, dx: (B.x - A.x) / len, dz: (B.z - A.z) / len, kind, name, traffic, ...conf };
     edges.push(e); A.edges.push(e.id); B.edges.push(e.id);
@@ -532,7 +533,7 @@ export function generateCity(seed = 7741): CityData {
   });
   const posts = [...railPosts(), ...hallPosts(), ...landmarkPosts()]; clearView(signs, props, lights, pois, slots, posts); for (const s of signs) if (s.style === 'neon' && s.y < 6 && !s.blade) { const b = buildings.find((q) => Math.abs(s.x - q.x) < q.w / 2 && Math.abs(Math.abs(s.z - q.z) - q.d / 2) < 0.7 && s.y > q.y && s.y < q.y + q.h); if (b) b.front = s.z > b.z ? 0 : 1; }
   for (const q of stationBoards()) signs.push({ ...q, style: 'board' }); for (const q of stationSpots()) pois.push({ ...q, type: 'station' });
-  const city = { yards, nodes, edges, types, buildings, props, pois, slots, signs, lights, ground, ramps, tags }; props.push(...placePoles(city, posts)); props.push(...placeLife(city, posts)); const H = houses(), own = addresses(H); city.pois.push(...own.pois); city.signs.push(...own.signs); for (const q of city.pois) if (q.type === 'atm') { const x = q.x - Math.sin(q.rot) * 0.64, z = q.z - Math.cos(q.rot) * 0.64, out = outside(x, z); props.push({ type: 'atm', x, y: out && !onPavement(x, z) ? 0 : CURB, z, rot: q.rot, s: 1, out }); } const wide = streetside(own.signs); props.push(...wide.props); lights.push(...wide.lights); makeWay(props, lights); return { ...city, posts, houses: H, lines: wide.lines };
+  const city = { yards, nodes, edges, types, buildings, props, pois, slots, signs, lights, ground, ramps, tags }; props.push(...placePoles(city, posts)); props.push(...placeLife(city, posts)); const H = houses(), own = addresses(H); city.pois.push(...own.pois); city.signs.push(...own.signs); for (const q of city.pois) if (q.type === 'atm') { const x = q.x - Math.sin(q.rot) * 0.64, z = q.z - Math.cos(q.rot) * 0.64, out = outside(x, z); props.push({ type: 'atm', x, y: out && !onPavement(x, z) ? 0 : CURB, z, rot: q.rot, s: 1, out }); } const wide = streetside(own.signs); props.push(...wide.props); lights.push(...wide.lights); makeWay(props, lights); slots.push(...kerbside()); return { ...city, posts, houses: H, lines: wide.lines };
 }
 
 /** Clears away what would stand in the stairs of a station, and the light of any lamp that goes. */

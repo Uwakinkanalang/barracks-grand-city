@@ -7,6 +7,7 @@ import type { RoomKind } from '../world/interiors';
 import { WORK, earn, wageAt, type WorkId } from './economy';
 import type { Game } from './game';
 import { Npc } from './npc';
+import { kerbSpot } from './spots';
 import type { Vehicle } from './vehicle';
 
 interface Load { size: [number, number, number]; color: string }
@@ -41,7 +42,7 @@ export class Jobs {
   /** The clean car's owner takes it away. */
   private sendOff() { const s = this.now, v = s?.car; if (!s || !v) return; s.car = null; v.persistent = v.locked = false; this.g.removeVehicle(v); }
   private cab() { const g = this.g, p = g.player; if (p.vehicle?.spec.role === 'taxi') return p.vehicle; for (const v of [...g.vehicles]) if (Math.hypot(v.x - 118, v.z - 131) < 5 && v !== p.vehicle) g.removeVehicle(v); const v = g.spawnVehicle('taxi', '#e8a91c', 118, 131, -Math.PI / 2); v.persistent = v.stolen = true; return v; }
-  private corner(min: number, max: number) { const g = this.g, p = g.player; for (let i = 0; i < 80; i++) { const e = pick(g.city.edges); if (!e.traffic || e.kind === 'freeway') continue; const t = rand(16, e.len - 16), s = Math.random() < 0.5 ? 1 : -1, x = e.x1 + e.dx * t - e.dz * s * 9.3, z = e.z1 + e.dz * t + e.dx * s * 9.3, d = Math.hypot(x - p.x, z - p.z); if (d > min && d < max && Math.abs(x) < 350 && Math.abs(z) < 310 && !g.nav.inside(x, z, 0.5)) return { x, z }; } return { x: 0, z: 38 }; }
+  private corner(min: number, max: number) { const p = this.g.player; return kerbSpot(this.g.nav, p.x, p.z, min, max, max > 150 ? 1.7 : 2.4) || { x: 0, z: 38 }; }
   private fare() { const g = this.g, s = this.now!, q = this.corner(35, 130), n = new Npc('actor', q.x, q.z, randomLook()); n.persistent = true; n.name = 'fare'; g.npcs.push(n); s.rider = n; s.dest = null; }
   /** Where a stop is, and which way to face there. */
   private where(id: string) {
