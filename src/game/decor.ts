@@ -5,6 +5,7 @@ import { saveGame } from '../core/store';
 import type { Room, RoomKind } from '../world/interiors';
 import { CATALOGUE, EXTRAS, FULL, type At, type Pieces } from '../world/pieces';
 import type { Game } from './game';
+import { Post, shrink } from './photos';
 
 const FIVE = (n: number) => Math.round(n * 20) / 20, EIGHTH = 3, STEPS = 60;
 
@@ -30,6 +31,8 @@ export class Arranger {
   nudge(dx: number, dz: number) { const p = this.part, a = this.now; if (!p || !a || this.moving || (this.why = this.busy(this.id))) return; const to = p.hang ? { ...a, ...this.pieces.hang(this.id, a.x + dx * 0.05, a.z + dz * 0.05) } : { ...a, x: a.x + dx * 0.05, z: a.z + dz * 0.05 }; this.why = this.pieces.why(this.id, to); if (!this.why) this.put(to); }
   /** Turn by an eighth, or by more where that does not fit. */
   turn() { const P = this.pieces, a = this.now, p = this.part; if (!a || !p || this.moving || (this.why = this.busy(this.id))) return; if (p.hang) { this.why = 'Drag it to another wall'; return; } for (let i = 1; i < 8; i++) { const r = (a.r + i * EIGHTH) % FULL, not: At[] = []; for (let n = 0; n < 5; n++) { const to = !n && !P.why(this.id, { ...a, r }) ? { ...a, r } : P.spare(this.id, a.x, a.z, [r], 1.3, not); if (!to) break; if (this.put({ ...a, ...to })) return; not.push(to); } } this.why = 'There is no room to turn it here'; }
+  /** Put a photo in the frame that is picked, or take it out. */
+  photo(id?: string) { const a = this.now, p = this.part; if (!a || !p?.hang || this.moving) return; const { photo: _, ...at } = a; this.put(id ? { ...at, photo: id } : at); }
   away() { if (!this.now || this.moving || (this.why = this.busy(this.id))) return; if (this.put(null)) this.pick(''); }
   /** Bring something in, from storage by its own name or new by its kind, as close to a point as it fits. */
   add(key: string, x: number, z: number) {
@@ -54,7 +57,12 @@ export function overhead(s: { w: number; d: number; h: number }, aspect: number,
 /** Looking down into the player's own home to move things around, with the ceiling out of the way. */
 export class Decor {
   on = false; arranger: Arranger | null = null; /** Brings the buttons up to date. */ draw: (() => void) | null = null; private room: Room | null = null; private view = { y: 9, z: 2, pitch: 1.2, fov: 45 }; private fits = ''; zoom = 1; private mid = { x: 0, z: 0 }; private glide = 0; private from = new THREE.Vector3(); private turned = new THREE.Quaternion(); private grip = { x: 0, z: 0 }; private mark: THREE.Mesh | null = null; private ray = new THREE.Raycaster();
+  /** A photo is on its way to the city. */ posting = false; readonly post = new Post((m) => this.g.net.send(m));
   constructor(private g: Game) {}
+  /** Hang up a picture from this device in the frame that is picked. */
+  async hangUp(file: Blob) {
+    const a = this.arranger, id = a?.id, h = a?.part?.hang; if (!a || !id || !h || this.posting) return; const wrong = (why: string) => { a.why = why; this.g.audio.ui('bad'); }; if (!this.g.net.on) return wrong('Connect to the city first'); this.posting = true; const small = await shrink(file, (h.w - 0.1) / (h.h - 0.1)), r = typeof small === 'string' ? { why: small } : await this.post.send(small); this.posting = false; if (this.arranger !== a) return; if (!r.id) return wrong(r.why || 'That did not work. Try again'); a.pick(id); a.photo(r.id); this.g.audio.ui('ok');
+  }
   /** The home the player owns and stands in. */
   get home() { const [k, id, who] = this.g.player.inst.split(':'); return k === 'home' && who === 'me' && this.g.player.interior ? id : ''; }
   begin() {
@@ -72,10 +80,10 @@ export class Decor {
     const v = this.view, tan = Math.tan(v.pitch), free = 1 - 1 / this.zoom, cz = v.z - v.y / tan; this.mid.x = clamp(this.mid.x, (-P.size.w / 2) * free, (P.size.w / 2) * free); this.mid.z = clamp(this.mid.z, (-P.size.d / 2) * free, (P.size.d / 2) * free); const y = v.y / this.zoom; this.glide = Math.min(1, this.glide + dt * 2); const e = this.glide * this.glide * (3 - 2 * this.glide); if (this.glide > 0.35) R.lid?.(false);
     const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(-v.pitch, 0, 0)); c.position.set(R.x + this.mid.x, y, cz + this.mid.z + y / tan).lerp(this.from, 1 - e); c.quaternion.copy(this.turned).slerp(q, e); c.fov = v.fov; c.setViewOffset(W, H, 0, (bar / 2) * e, W, H); g.cam.pos.copy(c.position); this.outline(); this.draw?.();
   }
-  /** A patch of colour on the floor around the piece that is picked. */
+  /** A patch of colour on the floor around the piece that is picked, or on the wall around a frame. */
   private outline() {
     const a = this.arranger!, R = this.room!; if (!this.mark) { const m = (this.mark = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.62, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, toneMapped: false }))); m.renderOrder = 3; this.g.scene.add(m); } const m = this.mark; m.visible = !!a.at; if (!a.at) return;
-    const f = R.pieces!.frame(a.id, a.at), hang = R.pieces!.part(a.id)!.hang; m.position.set(R.x + f.x, hang ? hang.y + hang.h + 0.03 : 0.025, f.z); m.rotation.y = f.rot; m.scale.set(f.w + 0.16, 1, f.d + 0.16); (m.material as THREE.MeshBasicMaterial).color.set(a.lifted && a.why ? '#ff3b1f' : '#ffb020');
+    const f = R.pieces!.frame(a.id, a.at), hang = R.pieces!.part(a.id)!.hang; m.rotation.set(hang ? Math.PI / 2 : 0, f.rot, 0, 'YXZ'); if (hang) { m.position.set(R.x + f.x - Math.sin(f.rot) * 0.11, hang.y + hang.h / 2, f.z - Math.cos(f.rot) * 0.11); m.scale.set(hang.w + 0.24, 1, hang.h + 0.24); } else { m.position.set(R.x + f.x, 0.025, f.z); m.scale.set(f.w + 0.16, 1, f.d + 0.16); } const k = m.material as THREE.MeshBasicMaterial; k.polygonOffset = !hang; k.opacity = hang ? 0.9 : 0.62; k.color.set(a.lifted && a.why ? '#ff3b1f' : '#ffb020');
   }
   // ------------------------------------------------------------ the pointer
   private aimed(x: number, y: number) { this.ray.setFromCamera(new THREE.Vector2((x / innerWidth) * 2 - 1, 1 - (y / innerHeight) * 2), this.g.cam.cam); return this.ray.ray; }

@@ -77,6 +77,7 @@ export interface Settings {
   name: string;
   server: string;
   phone: PhonePrefs;
+  /** Show the photos that other players have on their walls. */ photos: boolean;
   tv: { volume: number; /** Play what is on in other people's homes. */ guests: boolean; /** The last few things put on, newest first. */ recent: { show: Show; title: string }[] };
 }
 /** Small extras the owner of a phone can switch on and off. */
@@ -96,7 +97,7 @@ export const newProfile = (): Profile => ({
 export const defaultSettings = (): Settings => ({
   quality: 'medium', autoScale: true, master: 0.8, music: 0.6, sfx: 0.9, sens: 1, invertY: false, touch: 'auto', fps: false, shake: true, tags: true, calm: false, view: 0, name: '', server: '',
   phone: { wall: 0, photo: '', ring: 0, quiet: false, plugins: { weather: true, nearby: true, fitness: false, torch: true, alerts: true, large: false } },
-  tv: { volume: 0.7, guests: true, recent: [] },
+  photos: true, tv: { volume: 0.7, guests: true, recent: [] },
 });
 /** Settings saved before the phone existed, or by a newer version, keep whatever they have. */
 export function mergeSettings(raw: Partial<Settings> | null): Settings { const d = defaultSettings(), p = raw?.phone; return { ...d, ...raw, tv: { ...d.tv, ...raw?.tv }, phone: { ...d.phone, ...p, plugins: { ...d.phone.plugins, ...p?.plugins } } }; }

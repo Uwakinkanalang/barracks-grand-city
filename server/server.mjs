@@ -22,6 +22,8 @@ import { COURT, createCourt } from './hoops.mjs';
 import { createStreets } from './streets.mjs';
 import { WISHES, createTogether } from './together.mjs';
 import { least, stock } from './pantry.mjs';
+import { Photos } from './photos.mjs';
+import { photosIn } from './plan.mjs';
 import { cleanShow, moment } from './tv.mjs';
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -39,12 +41,13 @@ class World {
 }
 
 export async function startServer({ port = 5179, host = 'localhost', dist = path.join(ROOT, 'dist'), data = path.join(ROOT, 'server/data'), quiet = false, proxied = false, discord = null, bcash = null, origin = '', pause = 500, truce } = {}) {
-  const world = new World(data), D = world.d, login = discord?.id && discord?.secret ? new Login(discord, D.sessions, origin.replace(/\/+$/, ''), proxied, () => world.touch()) : null, bot = new Bcash(bcash), A = login ? new Accounts(data, bot, (id) => cash(id), pause) : null, online = new Map(), asks = new Map(), tills = new Map(); let askId = 1;
+  const world = new World(data), D = world.d, login = discord?.id && discord?.secret ? new Login(discord, D.sessions, origin.replace(/\/+$/, ''), proxied, () => world.touch()) : null, bot = new Bcash(bcash), A = login ? new Accounts(data, bot, (id) => cash(id), pause) : null, online = new Map(), asks = new Map(), tills = new Map(), photos = data ? new Photos(path.join(data, 'photos')) : null, hung = (p) => Object.values(p.homes).flatMap((h) => photosIn(h.plan)); let askId = 1;
   /** Each file is compressed once, the first time someone asks for it. */
   const packed = new Map(), pack = (file, st, br) => { const key = `${br} ${st.mtimeMs} ${file}`; let p = packed.get(key); if (!p) { p = fs.promises.readFile(file).then((b) => new Promise((ok, no) => { const cb = (e, z) => (e ? no(e) : ok(z)); if (br) zlib.brotliCompress(b, { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 6, [zlib.constants.BROTLI_PARAM_SIZE_HINT]: b.length } }, cb); else zlib.gzip(b, cb); })); packed.set(key, p); p.catch(() => packed.delete(key)); } return p; };
   const root = path.resolve(dist), page = (req, res) => {
     if (req.method !== 'GET' && req.method !== 'HEAD' && !(req.method === 'POST' && req.url === '/api/out')) { res.writeHead(405).end(); return; } let name; try { name = decodeURIComponent(new URL(req.url, 'http://x').pathname); } catch { name = '\0'; } if (name.includes('\0')) { res.writeHead(400).end(); return; }
     if (name === '/status') { res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' }).end(JSON.stringify({ game: 'barracks', protocol: LIFE.protocol, players: online.size })); return; }
+    if (name.startsWith('/photo/')) { const id = name.slice(7, -4); if (!name.endsWith('.jpg') || !photos?.has(id)) { res.writeHead(404).end(); return; } res.writeHead(200, { 'content-type': 'image/jpeg', 'x-content-type-options': 'nosniff', 'access-control-allow-origin': '*', 'content-security-policy': "default-src 'none'", 'cache-control': 'private, max-age=604800, immutable' }); if (req.method === 'HEAD') res.end(); else pipeline(fs.createReadStream(photos.path(id)), res, () => {}); return; }
     if (name === '/api/me') {
       const u = login?.user(req), tell = () => { const d = u && A.open(u.id).d; if (u && !online.has(whoIs(u.id))) A.rest(u.id); if (res.destroyed) return; res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' }).end(JSON.stringify({ login: !!login, bcash: bot.on, in: !!u, ...(u ? { name: d.nick || own(D.people, whoIs(u.id))?.name || u.name, named: !!d.nick, started: !!d.save, look: d.save?.look || null } : {}) })); };
       const a = u && bot.on && A.open(u.id), now = Date.now(); if (!a || now - a.asked < 2500) return tell(); a.asked = now; Promise.race([A.refresh(u.id), new Promise((r) => setTimeout(r, 1500))]).catch(() => {}).then(tell); return; // the name in the Barracks server, if the bot answers in time
@@ -116,6 +119,11 @@ export async function startServer({ port = 5179, host = 'localhost', dist = path
     wire(c, m) { if (A) return; const id = word(m.id, 40); if (!id) return; const me = pal(c.id), p = pal(m.to), done = (ok, why = '') => send(c.id, { t: 'wired', id, ok, why }); if (me.wires.includes(id)) return done(true); const no = refuse(c.id, m.to, m.amount); if (no) return done(false, no); me.wires.push(id); me.wires = me.wires.slice(-200); pay(m.to, m.amount, 'gift', me.name, c.id); done(true); },
     visit(c, m) { const o = own(D.people, m.owner), h = own(o?.homes, m.home); if (!h || m.owner === c.id) return note(c.id, 'Nobody lives there any more.', 'warn'); if (blocks(m.owner, c.id)) return note(c.id, `${o.name} is not taking visitors.`, 'warn'); const let_ = () => { c.guest = `${m.home}:${m.owner}`; send(c.id, { t: 'visit', owner: m.owner, home: m.home, plan: h.plan }); }; if (h.open === 'all') { let_(); note(m.owner, `${D.people[c.id].name} is visiting your place.`); } else if (h.open === 'none') note(c.id, `${o.name} is not taking visitors.`, 'warn'); else if (!online.has(m.owner)) note(c.id, `${o.name} is away. Try again when they are online.`, 'warn'); else if (ask(m.owner, c.id, 'visit', { home: m.home })) note(c.id, `You rang the bell. Waiting for ${o.name}.`); },
     left(c) { goes(c); },
+    /** A photo for the wall, sent in pieces. Each one is answered, so the next follows only when there is room for it. */
+    photo(c, m) {
+      const no = (why) => { c.film = null; send(c.id, { t: 'photo', why }); }; if (m.i === 0) c.film = { of: m.of, l: [] }; const f = c.film; if (!photos) return no('This city keeps no photos.'); if (!f || m.i !== f.l.length || m.of !== f.of || !(f.of >= 1 && f.of <= 24) || typeof m.d !== 'string' || m.d.length > 8000 || !/^[A-Za-z0-9+/]*={0,2}$/.test(m.d)) return no('The photo did not arrive whole. Try again.');
+      f.l.push(m.d); if (f.l.length < f.of) return send(c.id, { t: 'photo', i: m.i }); c.film = null; const r = photos.keep(c.id, Buffer.from(f.l.join(''), 'base64'), hung(D.people[c.id])); send(c.id, { t: 'photo', ...r });
+    },
     tv(c, m) { const home = word(m.home), owner = m.owner === undefined ? c.id : word(m.owner), k = `${home}:${owner}`, s = m.show === null ? null : cleanShow(m.show); if (!uses(c, home, owner) || (m.show !== null && !s)) return; if (s?.k === 'device') { const was = tvs.get(k); if (was?.show.v === s.v && was.by !== c.id) return; } if (s) tvs.set(k, { show: s, pos: num(m.pos, 0, 1e6), paused: m.paused === true, since: Date.now(), by: c.id }); else if (!tvs.delete(k)) return; watch(k, c.id); },
     tvs(c, m) { const k = `${word(m.home)}:${word(m.owner)}`; if ((c.guest === k || m.owner === c.id) && own(own(D.people, m.owner)?.homes, m.home)) send(c.id, tube(k)); },
     /** A guest takes food out of the fridge, or puts some in. */
@@ -164,10 +172,10 @@ export async function startServer({ port = 5179, host = 'localhost', dist = path
 
   /** Players out of sight only need a dot on the map, so they are sent once a second. That is most of the traffic in a busy city. */
   const sees = (a, b) => !a.state || Math.hypot(a.state[0] - b.state[0], a.state[2] - b.state[2]) < SIGHT;
-  let beat = 0, turn = 0, last = Date.now(); const loop = setInterval(() => {
+  let beat = 0, turn = 0, last = Date.now(), swept = 0; const loop = setInterval(() => {
     court.tick(); told(); streets.tick(); const now = Date.now(), map = ++turn % 15 === 0; for (const [, c] of online) if (c.fresh) c.due = true; const moved = [...online].filter(([, c]) => (map ? c.due : c.fresh)); D.hour = (D.hour + (now - last) / 60000) % 24; last = now; // an in-game hour passes every minute
     if (moved.length) { for (const [id, c] of online) { const s = moved.filter(([q, k]) => q !== id && (map || sees(c, k))).map(([q, k]) => [q, k.state]); if (s.length && c.ws.readyState === 1 && c.ws.bufferedAmount < 262144) c.ws.send(JSON.stringify({ t: 's', s })); } for (const [, c] of moved) { c.fresh = false; if (map) c.due = false; } }
-    if (now - beat > 10000) { beat = now; all({ t: 'clock', hour: D.hour, now }); for (const [k, a] of asks) if (now - a.at > ASK_MS) { asks.delete(k); send(a.to, { t: 'unask', id: k }); note(a.from, `${D.people[a.to]?.name || 'They'} did not answer.`, 'warn'); } for (const [, c] of online) { if (!c.ws.alive) { c.ws.terminate(); continue; } c.ws.alive = false; c.ws.ping(); } if (online.size) world.touch(); if (A) for (const [id, c] of online) { const acct = D.people[id].acct; A.earned(acct, 1 / 6); if (++c.beats % 4 === 0) on.balance(c); } }
+    if (photos && now - swept > 900000) { swept = now; photos.sweep(Object.values(D.people).flatMap(hung)); } if (now - beat > 10000) { beat = now; all({ t: 'clock', hour: D.hour, now }); for (const [k, a] of asks) if (now - a.at > ASK_MS) { asks.delete(k); send(a.to, { t: 'unask', id: k }); note(a.from, `${D.people[a.to]?.name || 'They'} did not answer.`, 'warn'); } for (const [, c] of online) { if (!c.ws.alive) { c.ws.terminate(); continue; } c.ws.alive = false; c.ws.ping(); } if (online.size) world.touch(); if (A) for (const [id, c] of online) { const acct = D.people[id].acct; A.earned(acct, 1 / 6); if (++c.beats % 4 === 0) on.balance(c); } }
   }, TICK);
 
   const hosts = host === 'localhost' ? ['127.0.0.1', '::1'] : [host], servers = [];

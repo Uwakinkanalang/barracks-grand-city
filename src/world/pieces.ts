@@ -30,7 +30,7 @@ const cm = (n: number) => Math.round(n * 100) || 0;
 export const writePlan = (m: Map<string, At | null>) => [...m].map(([id, a]) => (a ? [id, cm(a.x), cm(a.z), a.r, ...(a.photo ? [a.photo] : [])].join() : id)).join(';');
 
 /** Where to get the picture for a photo, and whether other people's photos are shown at all. */
-export const album = { url: (id: string) => `/photo/${id}.jpg`, hidden: false };
+export const album = { root: '', hidden: false, url: (id: string) => `${album.root}/photo/${id}.jpg`, /** Photos hang in the city that is joined, which need not be where this page came from. */ from(city: string) { album.root = city.replace(/^ws/, 'http').replace(/\/play$/, ''); } };
 type Rect = { x: number; z: number; w: number; d: number; rot: number };
 const SLACK = 0.03, SLIM = 0.3, SQUARE = 0.15, axes = (rot: number): [number, number, number, number] => [Math.cos(rot), -Math.sin(rot), Math.sin(rot), Math.cos(rot)];
 /** From a place measured from a piece to one in the room. */
@@ -137,7 +137,11 @@ export class Pieces {
   private drop(l: THREE.Object3D[]) { for (const o of l) { o.removeFromParent(); o.traverse((q) => { const m = q as THREE.Mesh; m.geometry?.dispose(); if (q.userData.own) (m.material as THREE.Material).dispose(); }); } l.length = 0; }
   private cast(l: Placed[], X: number, to: THREE.Object3D) { const r: THREE.Mesh[] = []; for (const coat of ['k', 'fabric', 'glow', 'shade'] as Coat[]) { const g = this.stitch(l, coat, X); if (!g) continue; const o = new THREE.Mesh(g, this.mats![coat]); o.name = 'loose-' + coat; o.castShadow = o.receiveShadow = coat === 'k' || coat === 'fabric'; to.add(o); r.push(o); } return r; }
   /** A photo on its frame, standing out just enough to cover the picture that came with it. */
-  private print(q: Placed, x: number, z: number, rot: number) { const { photo } = q.at, h = q.part.hang; if (!photo || !h || album.hidden) return null; let t = this.pics.get(photo); if (!t) { t = new THREE.TextureLoader().load(album.url(photo)); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; this.pics.set(photo, t); } const o = new THREE.Mesh(new THREE.BoxGeometry(h.w - 0.1, h.h - 0.1, 0.06), this.lit(new THREE.MeshStandardMaterial({ map: t, roughness: 0.7 }))), e = out({ x, z }, rot, 0, 0.034); o.position.set(e.x, h.y + h.h / 2, e.z); o.rotation.y = rot; o.name = 'photo'; o.userData.own = true; o.receiveShadow = true; return o; }
+  private print(q: Placed, x: number, z: number, rot: number) { const { photo } = q.at, h = q.part.hang; if (!photo || !h || album.hidden) return null; let t = this.pics.get(photo); if (!t) { t = new THREE.TextureLoader().load(album.url(photo), () => this.develop(), undefined, () => this.pics.delete(photo)); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; this.pics.set(photo, t); } const o = new THREE.Mesh(new THREE.BoxGeometry(h.w - 0.1, h.h - 0.1, 0.06), this.lit(new THREE.MeshStandardMaterial({ map: t, roughness: 0.7 }))), e = out({ x, z }, rot, 0, 0.034); o.position.set(e.x, h.y + h.h / 2, e.z); o.rotation.y = rot; o.name = 'photo'; o.userData.own = true; o.receiveShadow = true; o.visible = !!t.image; return o; }
+  /** A photo has arrived: show it wherever it hangs. Until then, and if it never comes, the frame keeps its own picture. */
+  private develop() { for (const o of [...this.prints, ...(this.inHand?.children || [])]) { const m = (o as THREE.Mesh).material as THREE.MeshStandardMaterial; if (o.name === 'photo') o.visible = !!m.map?.image; } }
+  /** Draw it all again, for when photos are switched on or off. */
+  refresh() { this.draw(); }
   /** Everything that stands still becomes a few large shapes again, so moving things costs nothing once they are down. */
   private draw() {
     if (!this.group || !this.mats) return; this.drop(this.meshes); this.drop(this.prints); this.lift(); const X = this.room.x, l = this.placed.filter((q) => q.part.id !== this.held); this.meshes = this.cast(l, X, this.group); for (const q of l) { const o = this.print(q, X + q.at.x, q.at.z, q.at.r * TURN); if (o) { this.group.add(o); this.prints.push(o); } }

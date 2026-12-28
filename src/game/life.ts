@@ -1,8 +1,9 @@
 import * as THREE from 'three';
 import { money } from '../core/math';
-import { profile, saveGame, type HomeState, type Open } from '../core/store';
+import { profile, saveGame, settings, type HomeState, type Open } from '../core/store';
 import { groundHeight, type Poi } from '../world/citymap';
 import type { Room, RoomKind } from '../world/interiors';
+import { album } from '../world/pieces';
 import { FABRICS, WALLS } from '../world/places';
 import { DAY_PASS, HOMES, MEMBERSHIP, PROPERTIES, SHARES, STAFF_PER_LEVEL, WORK, buyHome, freshLegs, hiringOf, homeLock, homeOf, jobValue, resale, sellHome, setHiring, setHome, spend, train, wageAt, type FitKey, type WorkId } from './economy';
 import type { Game } from './game';
@@ -64,6 +65,8 @@ export class Life {
   }
   /** The owner moved the furniture around while the player is visiting. */
   moved(home: string, owner: string, plan?: string) { const g = this.g, p = g.player, R = p.interior ? g.rooms[p.interior as RoomKind] : null, P = R?.pieces; if (!P || p.inst !== `home:${home}:${owner}`) return; P.arrange(plan); const pin = p.pin; if (pin && !g.company.tie.startsWith('bed:') && !R!.seats!.some((s) => Math.hypot(s.x - pin.x, s.z - pin.z) < 0.1)) g.tasks.cancel(); this.unstick(); }
+  /** Someone else's photos are only shown to players who want to see them. */
+  curtain() { const g = this.g, who = g.player.inst.split(':')[2], hide = who !== 'me' && (!settings.getState().photos || g.net.book.blocked.includes(who)), R = g.player.interior ? g.rooms[g.player.interior as RoomKind] : null; if (album.hidden === hide) return; album.hidden = hide; R?.pieces?.refresh(); }
   /** Nobody stays behind in the middle of the furniture. */
   unstick() { const g = this.g, p = g.player, P = p.interior ? g.rooms[p.interior as RoomKind].pieces : null; if (!P || p.pin) return; const q = P.floor(p.x, p.z); if (Math.hypot(q.x - p.x, q.z - p.z) > 0.02) p.place(q.x, q.z, p.heading); }
   /** The owner painted while the player is visiting. */
