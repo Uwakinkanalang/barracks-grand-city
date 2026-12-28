@@ -1,6 +1,7 @@
 import { drawMark, type Sign } from './marks';
 import { PARKS, coastShift, plot, shores, type Pt } from '../world/land';
 import { LINES, trackAt } from '../world/metro';
+import { BEDS, GRID, PLAZA, STAGE } from '../world/plaza';
 import { BLOCK_HALF, ISLAND, blockX, blockZ, NX, NZ, type CityData } from '../world/citymap';
 
 /** Something shown on a map: a symbol on a badge `size` pixels in radius. With `edge` it stays visible at the rim of the minimap. */
@@ -21,6 +22,8 @@ export class MapArt {
     g.lineCap = 'round'; for (const pass of [0, 1]) for (const e of city.edges) { g.strokeStyle = pass ? (e.kind === 'freeway' ? '#d9a24a' : '#c3bda9') : '#23272a'; g.lineWidth = e.half * 2 * (pass ? 0.66 : 1); g.beginPath(); g.moveTo(e.x1, e.z1); g.lineTo(e.x2, e.z2); g.stroke(); }
     for (let r = 0; r < NZ; r++) for (let q = 0; q < NX; q++) { g.fillStyle = TINT[city.types[r * NX + q]]; g.fillRect(blockX(q) - BLOCK_HALF, blockZ(r) - BLOCK_HALF, BLOCK_HALF * 2, BLOCK_HALF * 2); } for (const b of city.buildings) if (b.y < 2) { g.fillStyle = 'rgba(24,26,28,.42)'; g.fillRect(b.x - b.w / 2, b.z - b.d / 2, b.w, b.d); }
     for (const h of city.houses) if (h.y < 1) { const c = Math.cos(h.rot), s = Math.sin(h.rot); g.save(); g.transform(c, -s, s, c, h.x, h.z); g.fillStyle = PLAN[h.kind] ?? 'rgba(26,28,28,.34)'; g.fillRect(-h.w / 2, -h.d / 2, h.w, h.d); g.restore(); }
+    // The event plaza: paving, a hundred tiles and the stage.
+    g.fillStyle = '#a7a79f'; g.fillRect(PLAZA.x - PLAZA.w / 2, PLAZA.z - PLAZA.d / 2, PLAZA.w, PLAZA.d); g.fillStyle = '#3f7a48'; for (const b of BEDS) g.fillRect(b.x - b.w / 2, b.z - b.d / 2, b.w, b.d); g.fillStyle = '#c9c8c0'; g.fillRect(GRID.x - GRID.size * 5, GRID.z - GRID.size * 5, GRID.size * 10, GRID.size * 10); g.strokeStyle = 'rgba(40,43,49,.75)'; g.lineWidth = 0.7; g.beginPath(); for (let k = -5; k <= 5; k++) { const o = k * GRID.size, h = GRID.size * 5; g.moveTo(GRID.x + o, GRID.z - h); g.lineTo(GRID.x + o, GRID.z + h); g.moveTo(GRID.x - h, GRID.z + o); g.lineTo(GRID.x + h, GRID.z + o); } g.stroke(); g.fillStyle = '#8f2a24'; g.fillRect(STAGE.x - STAGE.w / 2, STAGE.z - STAGE.d / 2, STAGE.w, STAGE.d);
     // The railways, with a dot for every station.
     g.lineJoin = 'round'; for (const l of LINES) { for (const [w, c] of [[9, 'rgba(18,20,22,.85)'], [5.4, RAIL[l.id]]] as const) { g.strokeStyle = c; g.lineWidth = w; g.beginPath(); l.pts.forEach(([x, z], i) => (i ? g.lineTo(x, z) : g.moveTo(x, z))); g.stroke(); } for (const s of l.stations) { const p = trackAt(l, s.s); g.fillStyle = '#f5f1e6'; g.strokeStyle = 'rgba(18,20,22,.9)'; g.lineWidth = 2; g.beginPath(); g.arc(p.x, p.z, 5.5, 0, 7); g.fill(); g.stroke(); } }
   }

@@ -2,6 +2,7 @@ import { Rng } from '../core/math';
 import { along, houses, spot } from './barrio';
 import type { LampLight, Prop, PropType, SignDef } from './citymap';
 import { KERB, LAND, PARKS, RIM, RIVERS, STREETS, beside, coastShift, inPark, offset, onDeck, onPavement, outside, plot, quarterAt, riverDepth, roadGap, type Pt } from './land';
+import { cleared } from './plaza';
 import { SAG_FLOOR, type Cable } from './wires';
 
 /** How far the crown or post of each kind reaches to the sides. */
@@ -14,7 +15,7 @@ export function streetside(signs: readonly SignDef[] = []): { props: Prop[]; lig
   const H = new Map<string, ReturnType<typeof houses>>(), B = 40; for (const h of houses()) { const r = Math.hypot(h.w, h.d) / 2 + 2; for (let i = Math.floor((h.x - r) / B); i <= Math.floor((h.x + r) / B); i++) for (let j = Math.floor((h.z - r) / B); j <= Math.floor((h.z + r) / B); j++) { const k = i + ',' + j, l = H.get(k); if (l) l.push(h); else H.set(k, [h]); } }
   const inHouse = (x: number, z: number, r: number) => (H.get(Math.floor(x / B) + ',' + Math.floor(z / B)) || []).some((h) => { const c = Math.cos(h.rot), s = Math.sin(h.rot), dx = x - h.x, dz = z - h.z; return Math.abs(dx * c - dz * s) < h.w / 2 + r && Math.abs(dx * s + dz * c) < h.d / 2 + r; });
   const hides = (type: PropType, x: number, z: number, s: number) => signs.some((q) => { const dx = x - q.x, dz = z - q.z; if (dx * dx + dz * dz > 400) return false; const out = dx * Math.sin(q.rot) + dz * Math.cos(q.rot); return out > 0 && out < 9.2 && Math.abs(dx * Math.cos(q.rot) - dz * Math.sin(q.rot)) < q.w / 2 + (REACH[type] || 0) * s; });
-  const put = (type: PropType, x: number, z: number, rot: number, s: number, y: number, room: number) => { if (hides(type, x, z, s) || near(x, z, room) || inHouse(x, z, 0.35)) return null; mark(x, z); const p: Prop = { type, x, y, z, rot, s, out: true }; props.push(p); return p; };
+  const put = (type: PropType, x: number, z: number, rot: number, s: number, y: number, room: number) => { if (hides(type, x, z, s) || near(x, z, room) || inHouse(x, z, 0.35)) return null; mark(x, z); if (cleared(type, x, z)) return null; /* after marking it, so that everything around stays where it was */ const p: Prop = { type, x, y, z, rot, s, out: true }; props.push(p); return p; };
   const kerb = (x: number, z: number) => outside(x, z) && onPavement(x, z) && !onDeck(x, z) && roadGap(x, z, false) > 0.35 && Math.abs(x) < LAND.x - 8 && z > LAND.north + 8;
   for (const s of [...STREETS, ...RIM]) for (const side of s.sides) {
     const c = beside(s, side * (s.half + 0.75)), wide = s.kind !== 'road', green = ['Diliman', 'Fairview', 'Alabang', 'Bonifacio'].includes(quarterAt(...s.pts[Math.floor(s.pts.length / 2)])); if (c.len < 14) continue;

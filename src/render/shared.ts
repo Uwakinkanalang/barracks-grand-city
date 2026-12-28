@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { GI } from '../world/bounce';
+import { STAGE } from '../world/plaza';
 import type { Hold, Mould } from '../world/mould';
 
 /** Uniforms every world material reads, so time of day and rain touch the whole city at once. */
@@ -75,6 +76,8 @@ vWPos=(modelMatrix*wpp).xyz;`);
       .replace('#include <common>', `#include <common>
 uniform float uNight,uWet,uTime,uDay; uniform sampler2D uLightmap; varying vec3 vWPos;
 vec3 streetLight(vec3 p){ vec3 l=texture2D(uLightmap,(p.xz-vec2(${LM.x.toFixed(1)},${LM.z.toFixed(1)}))/vec2(${LM.w.toFixed(1)},${LM.h.toFixed(1)})+.5).rgb; return l*l*(.12+.88*smoothstep(15.0,2.0,p.y)); }
+/* The lights over the stage of the event plaza: they hang at the front under its roof and shine on whatever is below, by day too. */
+vec3 stageLight(vec3 p,vec3 n){ vec2 d=abs(p.xz-vec2(${STAGE.x.toFixed(1)},${STAGE.z.toFixed(1)}))-vec2(${(STAGE.w / 2).toFixed(1)},${(STAGE.d / 2).toFixed(1)}); return vec3(1.,.85,.66)*(smoothstep(.9,-.9,max(d.x,d.y))*step(p.y,${STAGE.roof.toFixed(1)})*step(${(STAGE.h - 0.05).toFixed(2)},p.y)*(.4+.6*max(dot(n,vec3(0.,.78,-.63)),0.))); }
 ${o.unlit ? '' : BOUNCE}
 ${o.facade ? FACADE_PARS : ''}
 ${o.fragPars || ''}`);
@@ -120,7 +123,7 @@ if(glassMask>.05){
     if (o.fragNormal) f = f.replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${o.fragNormal}`);
     if (o.fragEmissive) f = f.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n${o.fragEmissive}`);
     s.fragmentShader = f.replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
-${o.unlit ? '' : `vec3 lampL=streetLight(vWPos)*uNight*2.6; vec3 giN=transformDirectionByInverseViewMatrix(normal,viewMatrix); reflectedLight.indirectDiffuse+=material.diffuseContribution*lampL; { vec3 R=reflect(normalize(vWPos-cameraPosition),giN); reflectedLight.indirectSpecular+=material.specularColor*lampL*(.25+.75*smoothstep(-.1,.9,R.y))*(1.-material.roughness*.6); }
+${o.unlit ? '' : `vec3 giN=transformDirectionByInverseViewMatrix(normal,viewMatrix),lampL=streetLight(vWPos)*uNight*2.6+stageLight(vWPos,giN)*(1.5-.8*uNight); reflectedLight.indirectDiffuse+=material.diffuseContribution*lampL; { vec3 R=reflect(normalize(vWPos-cameraPosition),giN); reflectedLight.indirectSpecular+=material.specularColor*lampL*(.25+.75*smoothstep(-.1,.9,R.y))*(1.-material.roughness*.6); }
 if(uGi>0.){ float open; vec3 E=bounced(vWPos,giN,open); reflectedLight.indirectDiffuse=reflectedLight.indirectDiffuse*mix(1.,open,uGi*uDay*.92)+material.diffuseContribution*E*uGi*RECIPROCAL_PI; reflectedLight.indirectSpecular*=mix(1.,open,uGi*uDay*.5); }`}`);
   };
   mat.customProgramCacheKey = () => 'gc-' + o.key;

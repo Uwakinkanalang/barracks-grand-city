@@ -1,6 +1,7 @@
 import type { CityData, REdge, RNode } from './citymap';
 import { clamp } from '../core/math';
 import { Footpaths } from './footpaths';
+import { standing } from './plaza';
 import { wedges } from './stations';
 
 /** The walls of a building: its middle, half its width and depth, and which way it is turned. */
@@ -19,7 +20,7 @@ export class Nav {
       const C = Nav.CELL, c = Math.cos(rot), s = Math.sin(rot), o: Walls = { x: b.x, z: b.z, hx: b.w / 2, hz: b.d / 2, c, s }, rx = Math.abs(c) * o.hx + Math.abs(s) * o.hz + 2, rz = Math.abs(s) * o.hx + Math.abs(c) * o.hz + 2;
       for (let i = Math.floor((b.x - rx) / C); i <= Math.floor((b.x + rx) / C); i++) for (let j = Math.floor((b.z - rz) / C); j <= Math.floor((b.z + rz) / C); j++) { const k = i * 4096 + j, a = this.cells.get(k); if (a) a.push(o); else this.cells.set(k, [o]); }
     };
-    for (const b of city.buildings) if (b.solid && b.y <= 3) add(b, 0); for (const h of city.houses) if (h.y <= 3 && h.kind !== 'court') add(h, h.rot); for (const w of wedges()) add(w, w.rot!);
+    for (const b of city.buildings) if (b.solid && b.y <= 3) add(b, 0); for (const h of city.houses) if (h.y <= 3 && h.kind !== 'court') add(h, h.rot); for (const w of wedges()) add(w, w.rot!); for (const b of standing()) add(b, 0);
   }
   private near(x: number, z: number): Walls[] {
     return this.cells.get(Math.floor(x / Nav.CELL) * 4096 + Math.floor(z / Nav.CELL)) || [];

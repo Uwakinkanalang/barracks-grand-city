@@ -8,6 +8,7 @@ import { ARCH, CHURCH, CURB, FLAG, MONUMENT, WATER_Y, WHEEL, roadX, roadZ, type 
 import { LINES, PLATFORM, TRACK, carAt, doorsOf, sideAt, trackAt, tripOf, type Line } from './metro';
 import { cyl } from './props';
 import type { Mould } from './mould';
+import { Flags } from './flags';
 import { redHotel } from './redhotel';
 import { Tiles, face, type V } from './shapes';
 import { HALTS } from './stations';
@@ -96,11 +97,9 @@ function cableMesh(list: Cable[], mat: THREE.Material) {
 }
 /** Fiesta bunting zigzags over the older streets. */
 function bunting(T: Tiles, city: CityData) {
-  const rng = new Rng(12), pos: number[] = [], col: number[] = [], ph: number[] = [], C = new THREE.Color(), hues = ['#e8362b', '#f7c52c', '#2f7fd0', '#36a852', '#f07ab0', '#f4f4ee', '#f08a28'];
-  const run = (alongX: boolean, x0: number, x1: number, z: number, H = 6.9) => { const n = Math.round((x1 - x0) / 7), q = (k: number): [number, number] => { const a = x0 + ((x1 - x0) * k) / n, b = z + (k % 2 ? 9.1 : -9.1); return alongX ? [a, b] : [b, a]; }; for (let k = 0; k <= n; k++) { const [px, pz] = q(k); if (!city.props.some((p) => Math.hypot(p.x - px, p.z - pz) < 0.3)) cyl(T.at(px, pz).solid, px, CURB, pz, 0.055, 0.04, H, '#c9a860', 5, false); } for (let k = 0; k < n; k++) { const [ax, az] = q(k), [bx, bz] = q(k + 1), L = Math.hypot(bx - ax, bz - az), m = Math.floor(L / 0.52), dx = (bx - ax) / L, dz = (bz - az) / L; for (let i = 0; i < m; i++) { const t = (i + 0.5) / m, y = H + 0.1 - 0.75 * 4 * t * (1 - t), x = ax + (bx - ax) * t, w = az + (bz - az) * t; C.set(hues[(i + k * 3) % hues.length]); for (const [u, v] of [[-0.17, 0], [0.17, 0], [0, -0.42]]) { pos.push(x + dx * u, y + v, w + dz * u); col.push(C.r, C.g, C.b); ph.push(v ? 1 : 0); } } } };
-  run(true, -254, -196, roadZ(4)); run(true, -340, -284, roadZ(4)); run(false, 60, 120, roadX(2)); run(true, 14, 76, roadZ(6)); run(true, -164, -106, roadZ(6)); run(true, 194, 256, roadZ(6)); void rng;
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setAttribute('aTip', new THREE.Float32BufferAttribute(ph, 1)); g.computeVertexNormals();
-  const mat = patch(new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: 0.9 }), { key: 'bunting', vertexPars: 'attribute float aTip; uniform float uTimeV;', uniforms: { uTimeV: U.time }, vertexMain: 'float bw=sin(uTimeV*3.1+position.x*1.7+position.z*2.3); transformed+=vec3(.6,.25,.8)*bw*(.05+.13*aTip); transformed.y+=sin(uTimeV*1.1+position.x*.3)*.05;', fragEmissive: 'totalEmissiveRadiance+=diffuseColor.rgb*.16*uDay;' }); const mesh = new THREE.Mesh(g, mat); mesh.name = 'bunting'; return mesh;
+  const f = new Flags(), H = 6.9;
+  const run = (alongX: boolean, x0: number, x1: number, z: number) => { const n = Math.round((x1 - x0) / 7), q = (k: number): [number, number] => { const a = x0 + ((x1 - x0) * k) / n, b = z + (k % 2 ? 9.1 : -9.1); return alongX ? [a, b] : [b, a]; }; for (let k = 0; k <= n; k++) { const [px, pz] = q(k); if (!city.props.some((p) => Math.hypot(p.x - px, p.z - pz) < 0.3)) cyl(T.at(px, pz).solid, px, CURB, pz, 0.055, 0.04, H, '#c9a860', 5, false); } for (let k = 0; k < n; k++) { const [ax, az] = q(k), [bx, bz] = q(k + 1); f.string([ax, H + 0.1, az], [bx, H + 0.1, bz]); } };
+  run(true, -254, -196, roadZ(4)); run(true, -340, -284, roadZ(4)); run(false, 60, 120, roadX(2)); run(true, 14, 76, roadZ(6)); run(true, -164, -106, roadZ(6)); run(true, 194, 256, roadZ(6)); return f.mesh();
 }
 function flagMesh() {
   const [c, x] = makeCanvas(512, 256); x.fillStyle = '#0038a8'; x.fillRect(0, 0, 512, 128); x.fillStyle = '#ce1126'; x.fillRect(0, 128, 512, 128); x.fillStyle = '#fff'; x.beginPath(); x.moveTo(0, 0); x.lineTo(222, 128); x.lineTo(0, 256); x.fill(); x.fillStyle = '#fcd116'; x.beginPath(); x.arc(74, 128, 20, 0, 7); x.fill(); for (let k = 0; k < 8; k++) for (const o of [-0.13, 0, 0.13]) { const a = (k * Math.PI) / 4 + o, l = o ? 38 : 46; x.beginPath(); x.moveTo(74 + Math.cos(a - 0.07) * 23, 128 + Math.sin(a - 0.07) * 23); x.lineTo(74 + Math.cos(a) * l, 128 + Math.sin(a) * l); x.lineTo(74 + Math.cos(a + 0.07) * 23, 128 + Math.sin(a + 0.07) * 23); x.fill(); } for (const [sx, sy, r] of [[18, 28, 0.3], [18, 228, -0.3], [194, 128, 1.57]]) { x.beginPath(); for (let k = 0; k < 10; k++) { const a = r + (k * Math.PI) / 5, l = k % 2 ? 5 : 12; x.lineTo(sx + Math.cos(a) * l, sy + Math.sin(a) * l); } x.fill(); }
