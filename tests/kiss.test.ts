@@ -17,6 +17,10 @@ const person = (l: CharView['look'], x: number, z: number, heading: number, stan
 const SIZES: [number, number][] = [[0, -100], [0, 0], [0, 100], [1, -100], [1, 0], [1, 100]], pairs = SIZES.flatMap((a, i) => SIZES.slice(i).map((b) => [a, b] as const));
 
 describe('a kiss', () => {
+  it('eyes close while lips touch, and open again afterwards', () => {
+    const la = look(0), lb = look(1), [m, n] = standoff({ s: la.scale }, { s: lb.scale }), A = person(la, 0, -m, 0, 'kiss'), B = person(lb, 0, n, Math.PI, 'kiss'); hold(A, B, 2.5); expect(A.rig.lids).toBeGreaterThan(0.9); expect(B.rig.lids).toBeGreaterThan(0.9);
+    for (const c of [A, B]) { c.rig.meet = null; c.rig.stance = 'move'; } let least = 1; for (let i = 0; i < 90; i++) { A.rig.update(1 / 60); least = Math.min(least, A.rig.lids); } expect(least).toBeLessThan(0.05);
+  });
   it('knows where the lips are', () => { for (const g of [0, 1]) { const q = seen(person(look(g), 0, 0, 0, 'kiss')).rest; expect(Math.abs(q[2] - LIPS[2])).toBeLessThan(0.004); } });
   it.each(pairs)('standing: lips meet for %s and %s', (a, b) => {
     const la = look(...a), lb = look(...b), [m, n] = standoff({ s: la.scale }, { s: lb.scale }), A = person(la, 0, -m, 0, 'kiss'), B = person(lb, 0, n, Math.PI, 'kiss'), up = (la.scale - lb.scale) * 1.58; A.rig.tiptoe = legsFor(up).toes; B.rig.tiptoe = legsFor(-up).toes; hold(A, B); const d = gap(A, B); expect(d).toBeLessThan(0.016); expect(m + n).toBeLessThan(0.75);

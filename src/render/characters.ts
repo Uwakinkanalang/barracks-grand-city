@@ -198,9 +198,9 @@ export class Rig {
     const a = this.a, [g0, g1] = this.under, g = Math.min(g0, g1), down = g - Math.min(lowest(a, 0), lowest(a, 1)), y0 = down + (this.stance === 'move' ? Math.max(0, Math.min(0.3, g + this.tall - HIP - down)) * this.fly : 0), y = y0; if (this.calm > 0) this.y = g + this.over + (y - g - this.over) * (1 - Math.exp(-6 * dt)); else if (Math.abs(y - this.y) < 0.13) this.y = y; else this.y += (y - this.y) * (1 - Math.exp(-22 * dt));
     for (const f of [0, 1] as const) { const o = 30 + f * 9, th = a[o], sh = a[o + 3], an = a[o + 6], want = this.under[f] - this.y; let d = 0; const at = (k: number) => { a[o] = th - k; a[o + 3] = sh + 2 * k; a[o + 6] = an - k; return lowest(a, f); }; for (let k = 0; k < 6; k++) { const h = at(d), miss = want - h; if (miss < 0.001 && (k === 0 || miss > -0.004)) break; const e = d + 0.04, slope = (at(e) - h) / 0.04; d = Math.min(1.3, Math.max(0, d + (slope > 0.05 ? miss / slope : 0.25))); at(d); } }
   }
-  /** Blinking and dozing off. */
+  /** Blinking, dozing off, and closing the eyes in a kiss. */
   private rest(dt: number) {
-    const out = this.stance === 'asleep' && this.pitch < -1.35 || this.stance === 'dead'; if ((this.blink -= dt) < 0) this.blink = 2.2 + Math.random() * 4.2; const shut = out ? 1 : this.blink < 0.16 ? 1 - Math.abs(this.blink - 0.08) / 0.08 : 0;
+    const out = this.stance === 'asleep' && this.pitch < -1.35 || this.stance === 'dead' || (this.close > 0.45 && !!this.leaning); /* or lost in a kiss */ if ((this.blink -= dt) < 0) this.blink = 2.2 + Math.random() * 4.2; const shut = out ? 1 : this.blink < 0.16 ? 1 - Math.abs(this.blink - 0.08) / 0.08 : 0;
     this.lids = out ? this.lids + (1 - this.lids) * (1 - Math.exp(-4 * dt)) : shut > this.lids ? shut : Math.max(shut, this.lids - dt * 5);
   }
   update(dt: number) {
