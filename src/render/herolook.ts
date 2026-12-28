@@ -6,13 +6,13 @@ import { PARTS, type PartName } from './people';
 /** What a form is dressed in: which pieces, the pattern painted on the suit and its variation, and a few colours that differ from the form's own four. */
 export interface Wear { parts: PartName[]; print: number; kind: number; cape?: string; hair?: string; /** Their eyes shine in the colour of their aura. */ eyes?: boolean }
 const bit = (n: PartName) => PARTS.indexOf(n), HEAD = /^(head|brows|eyes)/, HAIR = /^hair/, c = new THREE.Color(), WHITE = '#f3f0ea', RUBBER = '#141519';
-const made = new WeakMap<Look, Map<Form, Look>>();
-/** Somebody transformed: the same body, skin and face, in the outfit of a hero. Their own look is left as it was. */
-export function heroLook(own: Look, g: Guise): Look {
-  let all = made.get(own); if (!all) made.set(own, (all = new Map())); const done = all.get(g.form); if (done) return done;
-  const f = g.form, w = f.wear as Wear, closed = w.parts.includes('casque'), hood = w.parts.includes('cowl'), metal = w.parts.includes('armor'), pal = own.pal.slice(), set = (i: number, s: string, k = 1) => { c.set(s).multiplyScalar(k); pal.set([c.r, c.g, c.b], i * 4); };
+const made = new WeakMap<Look, Map<Form, Look[]>>();
+/** Somebody transformed: the same body, skin and face, in the outfit of a hero. Their own look is left as it was. With `pieces`, only that many of the outfit are on yet. */
+export function heroLook(own: Look, g: Guise, pieces = 99): Look {
+  let all = made.get(own); if (!all) made.set(own, (all = new Map())); let some = all.get(g.form); if (!some) all.set(g.form, (some = [])); const wear = g.form.wear as Wear, n = Math.max(1, Math.min(pieces, wear.parts.length)); if (some[n]) return some[n];
+  const f = g.form, w = { ...wear, parts: wear.parts.slice(0, n) }, closed = w.parts.includes('casque'), hood = w.parts.includes('cowl'), metal = wear.parts.includes('armor'), pal = own.pal.slice(), set = (i: number, s: string, k = 1) => { c.set(s).multiplyScalar(k); pal.set([c.r, c.g, c.b], i * 4); };
   // Under armor the suit is dark and the plates take the first colour; everybody else has metal in the second.
   set(2, metal ? RUBBER : f.suit); set(3, f.second); set(5, metal ? f.suit : f.second); set(6, metal ? f.second : f.suit, metal ? 1 : 0.7); set(7, metal ? RUBBER : f.second); set(8, f.trim); set(9, WHITE); set(10, RUBBER); set(11, w.cape || f.second); set(12, f.aura); if (w.hair) set(1, w.hair); if (w.eyes) set(4, f.aura);
   const head = closed ? [] : own.parts.filter((p) => HEAD.test(PARTS[p]) || (!hood && HAIR.test(PARTS[p]))), look: Look = { ...own, pal, parts: [...new Set([...head, ...w.parts.map(bit)])], hair: closed ? 0 : hood ? Math.min(1, own.hair) : own.hair, print: w.print, weave: w.kind, trim: c.set(f.trim).toArray() as number[], hero: true, costume: own.costume, spare: own };
-  all.set(f, look); return look;
+  return (some[n] = look);
 }

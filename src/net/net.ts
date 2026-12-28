@@ -54,7 +54,7 @@ export class Remote {
   rig = new Rig(); /** Their own clothes, whatever they turn into. */ clothes: Look; car: Vehicle | null = null; x = 0; y = 0; z = 0; heading = 0; inst = ''; out = { x: 0, z: 0 }; quiet = 0; /** Health from 0 to 100, or -1 while their page does not say. */ hp = -1; /** Who leads them by the hand, or whose car they sit in, as in Company. */ tie = ''; /** Which train they ride in, and where they are in it. */ rail: Wire | null = null; private buf: { t: number; s: State }[] = []; private acts = -1; private move: Move | null = null; private arc = 0; private hot = 0; private act = 0;
   constructor(private g: Game, readonly id: string, public name: string, look: Appearance) { this.clothes = lookFrom(look); this.rig.snap = true; }
   /** What they look like now: as a hero, or as themselves. */
-  get look(): Look { const h = this.g.hero?.of(this.id); return h ? heroLook(this.clothes, h) : this.clothes; }
+  get look(): Look { const g = this.g, h = g.hero?.of(this.id) || null; if (!h && !g.changes?.busy) return this.clothes; const s = g.changes?.shown(this.id, h) ?? { who: h, pieces: 99 }; return s.who ? heroLook(this.clothes, s.who, s.pieces) : this.clothes; }
   push(s: State) { const t = clock(), last = this.buf.at(-1); this.buf.push({ t: last ? Math.max(t, last.t + 0.001) : t, s }); if (this.buf.length > 24) this.buf.shift(); }
   wear(l: Appearance) { this.clothes = lookFrom(l); this.turned(); }
   /** They changed clothes, or turned into somebody else. */

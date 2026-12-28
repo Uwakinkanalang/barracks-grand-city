@@ -60,6 +60,15 @@ export class GameAudio {
   }
   /** Lightning: a crack, a hum that dies away and a few sparks after it. */
   zap(k = 1, x?: number, z?: number) { if (!this.gate('zap', 70)) return; const [v, p] = this.at(x, z, 20), q = k * v; this.burst(0.34 * q, 0.07, 'highpass', 2600, 5200, p, 0.8); this.burst(0.3 * q, 0.3, 'bandpass', 2100, 260, p, 1.2, 0.01); this.tone(0.15 * q, 0.34, 'sawtooth', 190, 52, p); for (let i = 0; i < 4; i++) this.burst(0.12 * q, 0.025, 'highpass', 3600 + Math.random() * 2600, 2600, p, 0.9, 0.05 + Math.random() * 0.26); }
+  /** Somebody is about to turn into a hero: it swells for as long as that takes. */
+  gather(kind: string, s: number, x: number, z: number) { const [v, p] = this.at(x, z, 26), low = kind === 'smoke' ? 0.6 : kind === 'steel' ? 0.8 : 1; if (v < 0.01) return; this.burst(0.2 * v, s, 'bandpass', 260 * low, 2600 * low, p, 1.4); this.tone(0.1 * v, s, kind === 'spark' || kind === 'steel' ? 'sawtooth' : 'sine', 92 * low, 420 * low, p); if (kind === 'water') for (let i = 0; i < 6; i++) this.tone(0.06 * v, 0.09, 'sine', 380 + i * 90, 760 + i * 120, p, i * s * 0.15); }
+  /** And there they are. */
+  appear(kind: string, x: number, z: number) {
+    const [v, p] = this.at(x, z, 45); if (v < 0.01) return; this.tone(0.55 * v, 0.55, 'sine', 118, 38, p); this.burst(0.34 * v, 0.5, 'lowpass', 1500, 90, p);
+    if (kind === 'spark') { this.zap(1.2, x, z); this.burst(0.5 * v, 1.6, 'lowpass', 900, 60, p, 0.7, 0.05); } else if (kind === 'sun') for (const [f, d] of [[392, 0], [523, 0.03], [659, 0.06], [784, 0.09]] as const) this.tone(0.075 * v, 1.3, 'triangle', f, f * 1.004, p, d); else if (kind === 'water') { this.burst(0.3 * v, 0.7, 'bandpass', 1900, 420, p, 0.8, 0.02); this.tone(0.08 * v, 0.9, 'sine', 988, 984, p, 0.05); } else if (kind === 'smoke') this.burst(0.34 * v, 1.1, 'lowpass', 620, 120, p, 0.9, 0.03); else if (kind === 'wind') this.burst(0.36 * v, 0.9, 'bandpass', 1500, 260, p, 0.9); else if (kind === 'rope') this.burst(0.4 * v, 0.09, 'highpass', 1800, 3600, p, 0.8); else this.clank(1, x, z);
+  }
+  /** A piece of armor locks into place, a little higher each time. */
+  clank(k: number, x: number, z: number) { const [v, p] = this.at(x, z, 18); this.burst(0.24 * v, 0.05, 'bandpass', 2400 + k * 900, 900, p, 1.4); this.tone(0.12 * v, 0.28, 'triangle', 420 + k * 260, 410 + k * 255, p); this.tone(0.06 * v, 0.16, 'sine', 1240 + k * 500, 1210 + k * 490, p, 0.01); }
   /** A small spark that jumps off someone who is charged up. */
   crackle(x?: number, z?: number) { if (!this.gate('crackle', 60)) return; const [v, p] = this.at(x, z, 9); this.burst(0.05 * v, 0.02, 'highpass', 3200 + Math.random() * 3000, 2400, p, 0.9); }
   whoosh() { this.burst(0.09, 0.16, 'bandpass', 500, 1500, 0, 1.4); }

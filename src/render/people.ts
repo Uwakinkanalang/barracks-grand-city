@@ -43,7 +43,7 @@ export async function loadHeroes(url: string) { if (armory) return; const r = aw
 /** Where to find it, for whenever the first hero turns up. */
 export function heroesAt(url: string) { armoryUrl = url; }
 /** Ask for it once. If the connection drops, it is asked for again after a while. */
-function wantHeroes() { if (armory || asking || !armoryUrl) return; asking = true; void loadHeroes(armoryUrl).then(() => { asking = false; }, () => { setTimeout(() => { asking = false; }, 8000); }); }
+export function wantHeroes() { if (armory || asking || !armoryUrl) return; asking = true; void loadHeroes(armoryUrl).then(() => { asking = false; }, () => { setTimeout(() => { asking = false; }, 8000); }); }
 /** What is baked for the skin of every face, see tools/skin.py: how high it stands with how much light reaches its folds, and where it is lip, ruddy or dark. Plain until the pictures arrive. */
 const dot = (px: number[], w: number, h: number, format: THREE.PixelFormat) => { const t = new THREE.DataTexture(new Uint8Array(px), w, h, format); t.unpackAlignment = 1; t.needsUpdate = true; return t; };
 const baked = { uPores: { value: dot([255, 128], 1, 2, THREE.RedFormat) as THREE.Texture }, uTone: { value: dot([0, 128, 128, 255], 1, 1, THREE.RGBAFormat) as THREE.Texture } };

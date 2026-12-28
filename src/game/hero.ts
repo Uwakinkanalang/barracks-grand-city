@@ -46,13 +46,13 @@ export class Heroes {
   of(id: string) { return this.others.get(id) || null; }
   private take(m: any) { const was = this.now?.hero.id; this.tough = m?.tough === true; this.tune = { ...BOOK.tune, ...m?.tune }; this.may = (Array.isArray(m?.may) ? m.may : []).filter((h: unknown) => HEROES.some((k) => k.id === h)); this.now = guise(m?.on, m?.form); this.can = new Set(this.now && Array.isArray(m?.can) ? m.can.filter((p: string) => POWERS.has(p)) : []); if (!this.now) { this.energy = BOOK.most.energy; this.rests.clear(); } else if (this.now.hero.id !== was) this.g.player?.select?.('fists'); /* powers need free hands */ }
   /** Coming into the city, or back into it. */
-  welcome(m: any) { this.take(m); this.others.clear(); if (m?.others && typeof m.others === 'object') for (const [id, o] of Object.entries<any>(m.others)) { const k = guise(o?.id, o?.form); if (k) this.others.set(id, k); } }
+  welcome(m: any) { this.g.changes?.reset(); this.take(m); this.others.clear(); if (m?.others && typeof m.others === 'object') for (const [id, o] of Object.entries<any>(m.others)) { const k = guise(o?.id, o?.form); if (k) this.others.set(id, k); } }
   heard(m: any) {
-    const g = this.g, H = g.hud; if (m.id !== undefined) { const k = guise(m.on, m.form); if (k) this.others.set(String(m.id), k); else this.others.delete(String(m.id)); g.net?.remotes?.get(String(m.id))?.turned?.(); return; }
-    const had = this.may, was = this.now; this.take(m); const n = this.now, fresh = this.may.filter((h) => !had.includes(h)).map((h) => HEROES.find((k) => k.id === h)!.name);
-    if (n && (n.hero !== was?.hero || n.form !== was?.form)) { H.toast(`${n.hero.name}: ${n.form.name}`, 'good'); g.audio.zap(was ? 0.6 : 1); } else if (was && !n) H.toast('You are yourself again');
+    const g = this.g, H = g.hud; if (m.id !== undefined) { const k = guise(m.on, m.form), had = this.of(String(m.id)); g.changes?.begin(String(m.id), had, k); if (k) this.others.set(String(m.id), k); else this.others.delete(String(m.id)); g.net?.remotes?.get(String(m.id))?.turned?.(); return; }
+    const had = this.may, was = this.now; this.take(m); g.changes?.begin('', was, this.now); const n = this.now, fresh = this.may.filter((h) => !had.includes(h)).map((h) => HEROES.find((k) => k.id === h)!.name);
+    if (n && (n.hero !== was?.hero || n.form !== was?.form)) { H.toast(`${n.hero.name}: ${n.form.name}`, 'good'); } else if (was && !n) H.toast('You are yourself again');
     else if (fresh.length && !g.admin.on) { H.toast(`You can be ${fresh.join(' and ')} now. ${g.input.touch.on ? 'Choose it in the menu' : `Type /hero ${this.may.at(-1)} in the chat`}`, 'good'); g.audio.ui('star'); } g.menus.redraw?.();
   }
   /** The player has left the city. */
-  reset() { this.may = []; this.now = null; this.energy = BOOK.most.energy; this.rests.clear(); this.can.clear(); this.others.clear(); this.tough = false; this.tune = { ...BOOK.tune }; this.g.feats?.reset(); }
+  reset() { this.may = []; this.now = null; this.energy = BOOK.most.energy; this.rests.clear(); this.can.clear(); this.others.clear(); this.tough = false; this.tune = { ...BOOK.tune }; this.g.feats?.reset(); this.g.changes?.reset(); }
 }

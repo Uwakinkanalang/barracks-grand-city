@@ -41,7 +41,7 @@ export class Player implements CharView {
   refreshLook() { const l = profile.getState().look, t = this.g.fitting?.trying ?? this.g.mirror?.bare; this.plain = !!t; this.clothes = lookFrom(t ? { ...l, ...t } : l); const f = profile.getState().fit.power; this.clothes.bulk = Math.max(this.clothes.bulk, f * 0.007); }
   /** Trying on clothes or making a face: that is done as yourself. */ private plain = false;
   /** What the player looks like now: as a hero, or as themselves. */
-  get look(): Look { const n = this.g.hero?.now; return n && !this.plain && !this.g.mirror?.on ? heroLook(this.clothes, n) : this.clothes; }
+  get look(): Look { const g = this.g, n = g.hero?.now || null; if (this.plain || g.mirror?.on || (!n && !g.changes?.busy)) return this.clothes; const s = g.changes?.shown('', n) ?? { who: n, pieces: 99 }; return s.who ? heroLook(this.clothes, s.who, s.pieces) : this.clothes; }
   get weapon(): WeaponId { return profile.getState().weapon; }
   /** Owns something to fight with besides their fists. */
   get armed() { return Object.keys(profile.getState().weapons).some((w) => w !== 'fists'); }
