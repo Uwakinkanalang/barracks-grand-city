@@ -557,7 +557,7 @@ export const BAYS: { x: number; z: number; h: number }[] = [-7.6, -1.2, 5.2].map
 function redLot(o: { buildings: Building[]; sign: (text: string, x: number, y: number, z: number, rot: number, w: number, h: number, color: string) => void; poi: (id: string, type: PoiType, name: string, x: number, z: number, rot: number) => void; lights: LampLight[]; ground: GroundRect[] }) {
   const { x, z, w, d, ground: g, bay, h, door } = REDHOTEL, E = x + w / 2, S = z + d / 2;
   const add = (bx: number, bw: number, y: number, bh: number, solid: boolean) => o.buildings.push({ x: bx, z, w: bw, d, h: bh, y, layer: F.plain, ground: F.plain, tint: '#f1eee6', seed: 0.5, roof: 'none', solid, block: -1, ac: false }); add(x - bay / 2, w - bay, CURB, g, true); add(E - 0.2, 0.4, CURB, g, true); add(x, w, CURB + g, h - g, false); // no dice are thrown here, so the rest of the city stays as it was
-  o.poi('pahinga', 'hotel', 'Hotel Pahinga', door, S + 1.4, 0); o.sign('HOTEL PAHINGA', door, 3.45, S + 0.2, 0, 4.6, 0.7, '#ffb020');
+  o.poi('pahinga', 'hotel', 'Usap Lang', door, S + 1.4, 0); o.sign('HOTEL USAP LANG', door, 3.45, S + 0.2, 0, 4.6, 0.7, '#ffb020');
   o.lights.push({ x: door, y: 3.8, z: S + 3, color: '#ffd9a0', size: 1.2, reach: 12 }, { x: E - bay / 2, y: 3.9, z: z + 5, color: '#fff0d0', size: 1.4, reach: 12 }, { x: E - bay / 2, y: 3.9, z: z - 6, color: '#fff0d0', size: 1.4, reach: 12 }, { x: E + 1.2, y: 13, z: S + 0.5, color: '#ff5a46', size: 3.4, reach: 15 });
   for (const q of [E - bay / 2, -116]) o.ground.push({ x: q, z: 305, w: 7, d: 4.2, y: CURB + 0.02, type: 'asphalt' });
 }

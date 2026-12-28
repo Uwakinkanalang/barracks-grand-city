@@ -43,7 +43,7 @@
     {"id":"maya","name":"The Maya Hotel","night":450,"room":"suite","blurb":"Named after the bird that nests in the sign.","plus":"loft","floors":11,"paint":"#e2e6e4","cloth":"#2a6a78"},
     {"id":"takipsilim","name":"Hotel Takipsilim","night":500,"room":"suite","blurb":"Every window faces the sunset. We checked.","plus":"pent","floors":12,"paint":"#ecdccc","cloth":"#a04a3a"},
     {"id":"perlasinn","name":"Perlas Inn","night":260,"room":"inn","blurb":"Small rooms, big beds, free slippers.","plus":"suite","floors":6,"paint":"#e6e8ea","cloth":"#4a5a78"},
-    {"id":"pahinga","name":"Hotel Pahinga","night":180,"room":"inn","blurb":"Three hours or the whole night. Drive in, lie down.","plus":"suite","floors":5,"paint":"#f2ead8","cloth":"#b3202a"}
+    {"id":"pahinga","name":"Usap Lang","night":180,"room":"inn","blurb":"Three hours or the whole night. Drive in, lie down.","plus":"suite","floors":5,"paint":"#f2ead8","cloth":"#b3202a"}
   ],
   "biz": [
     { "id": "carwash", "name": "Bula Car Wash", "price": 4500, "income": 4, "blurb": "Clean cars. Cleaner books." },

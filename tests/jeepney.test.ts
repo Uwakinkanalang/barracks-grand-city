@@ -31,7 +31,7 @@ describe('people riding along', () => {
   it('get out and run when the driver is dragged out, and nobody is left on the benches', () => { const { v, P, out } = ride('jeepney'), l = P.bail(v); expect(l.length).toBe(out.length); for (const n of l) { expect(Math.abs((n.x - v.x) * Math.cos(v.heading)) > v.spec.wid / 2 || Math.abs(n.z - v.z) > v.spec.len / 2).toBe(true); expect(['flee', 'cower']).toContain(n.state); } expect(P.bail(v)).toEqual([]); expect(P.on(v)).toEqual([]); v.dispose(); });
 });
 describe('a jeepney', () => {
-  it('takes a corner without tipping over', () => { const v = put('jeepney'); v.driver = 'player'; go(v, 1); v.setSpeed(13); let low = 1; go(v, 4, () => { v.steer = 1; v.throttle = 0.6; low = Math.min(low, v.up); }); expect(low).toBeGreaterThan(0.9); expect(v.speed).toBeGreaterThan(4); v.dispose(); });
+  it('takes a corner without tipping over', () => { const v = put('jeepney', 9000, 9000); v.driver = 'player'; go(v, 1); v.setSpeed(13); let low = 1; go(v, 4, () => { v.steer = 1; v.throttle = 0.6; low = Math.min(low, v.up); }); expect(low).toBeGreaterThan(0.9); expect(v.speed).toBeGreaterThan(4); v.dispose(); });
   it('has a driver at a wheel, under the roof', () => { const r = rigOf('jeepney')!, s = seatOf('jeepney')!; expect(r).toBeTruthy(); expect(s[0]).toBeGreaterThan(0.25); expect(s[3] - s[1]).toBeGreaterThan(0.86); expect(r.helm[2]).toBeGreaterThan(s[2] + 0.4); });
 });
 describe('a tricycle', () => {

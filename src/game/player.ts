@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { clamp, clamp01, damp, dampAngle, rand, wrapAngle } from '../core/math';
-import { profile, type WeaponId } from '../core/store';
+import { profile, settings, type WeaponId } from '../core/store';
 import { Rig, lookFrom, type CharView, type Look, type Stance } from '../render/characters';
 import { REEL } from '../render/moves';
 import { WATER_Y, groundHeight } from '../world/citymap';
@@ -10,6 +10,7 @@ import type { Rival } from './fight';
 import type { Game } from './game';
 import { Npc } from './npc';
 import { footing } from './footing';
+import { Pedals, turnWheel } from './handling';
 import { glide, hurried, paceOf, walkKey } from './stride';
 import { Walker } from './walker';
 import { PULL, hauled, spot, timing } from '../render/boarding';
@@ -129,8 +130,11 @@ export class Player implements CharView {
     if (g.input.device !== 'mouse') { let best = 0.985, n0: Rival | null = null; for (const n of [...g.npcs.filter((q) => q.hostile), ...g.company.near(w.range).filter((r) => g.company.foe(r))]) { const dx = n.x - ox, dy = n.y + 1.15 - oy, dz = n.z - oz, l = Math.hypot(dx, dy, dz), d = (dx * fx + dy * fy + dz * fz) / l; if (l < w.range && d > best && g.nav.clear(this.x, this.z, n.x, n.z)) { best = d; n0 = n; } } if (n0) { ax = n0.x; ay = n0.y + 1.15; az = n0.z; } }
     const sy = Math.sin(c.yaw), cy = Math.cos(c.yaw), mx = this.pos.x + sy * 0.7 - cy * 0.16, my = this.pos.y + (this.crouch ? height - 0.45 : height), mz = this.pos.z + cy * 0.7 + sy * 0.16, dx = ax - mx, dy = ay - my, dz = az - mz, l = Math.hypot(dx, dy, dz) || 1; const st = profile.getState().weapons[id]!; profile.setState((s) => ({ weapons: { ...s.weapons, [id]: { ...st, mag: st.mag - 1 } } })); this.rig.recoil = 1; this.acts++; c.pitch += w.kick * rand(0.6, 1.1); c.yaw += w.kick * rand(-0.45, 0.45); c.shake(w.kick * 5); g.combat.fire('player', w, mx, my, mz, dx / l, dy / l, dz / l, w.spread * (g.input.down('aim') ? 0.6 : 1.7) * (1 + this.speed * 0.15), 1, this.vehicle); g.crime('gunfire', 0.55, this.x, this.z);
   }
+  readonly pedals = new Pedals(); private hints = 0; private waitT = 0;
+  /** Say once how the brake works, and once why the car slowed down by itself. */
+  private hint(dt: number, brake: number) { const P = this.pedals, H = this.g.hud; this.waitT = P.waiting && brake > 0.05 ? this.waitT + dt : 0; if (this.waitT > 1.5 && !(this.hints & 1)) { this.hints |= 1; H.toast('Let go and press again to drive backwards'); } if (P.helping && !(this.hints & 2)) { this.hints |= 2; H.toast('Your car brakes for others. Turn this off in Settings'); } }
   private drive(v: Vehicle, dt: number, play: boolean) {
-    const g = this.g, i = g.input; this.aiming = false; this.rig.aim = 0; if (this.leaving) { v.throttle = 0; v.brakeIn = 1; v.steer = damp(v.steer, 0, 8, dt); v.hand = Math.abs(v.speed) < 3; if (Math.abs(v.speed) < 0.7) this.stepOut(v); return; } if (!play) { v.throttle = 0; v.brakeIn = g.mode === 'over' ? 0 : 1; v.steer = 0; v.hand = false; return; } const gas = i.gas, br = i.brake; v.throttle = gas > 0.05 ? gas : br > 0.05 ? -br : 0; v.brakeIn = gas > 0.05 && v.speed < -1.5 ? 1 : 0; v.steer = damp(v.steer, -i.moveX, 10, dt); v.hand = i.down('jump'); if (v.siren && v.spec.role !== 'police') v.siren = 0;
+    const g = this.g, i = g.input; this.aiming = false; this.rig.aim = 0; if (this.leaving) { v.throttle = 0; v.brakeIn = 1; v.steer = damp(v.steer, 0, 8, dt); v.hand = Math.abs(v.speed) < 3; if (Math.abs(v.speed) < 0.7) this.stepOut(v); return; } if (!play) { v.throttle = 0; v.brakeIn = g.mode === 'over' ? 0 : 1; v.steer = 0; v.hand = false; return; } const gas = i.gas, br = i.brake; const keys = i.device === 'mouse', hand = i.down('jump'); v.steer = turnWheel(v.steer, keys ? (Math.abs(i.moveX) > 0.3 ? -Math.sign(i.moveX) : 0) : -i.moveX, v.speed, dt, !keys); v.hand = hand; /* no help for someone on the run */ this.pedals.press(v, gas, br, settings.getState().assist && !hand && !g.wanted.stars ? g.drive?.obstacles : undefined); this.hint(dt, br); if (v.siren && v.spec.role !== 'police') v.siren = 0;
     if (v.grounded === 0 && v.body) { const a = v.body.angvel(), k = 2.6 * dt; v.body.setAngvel({ x: a.x + Math.cos(v.heading) * (gas - br) * k, y: a.y - i.moveX * k * 0.8, z: a.z - Math.sin(v.heading) * (gas - br) * k }, true); } if (i.hit('lights')) { g.lights = g.lights === 'auto' ? 'on' : g.lights === 'on' ? 'off' : 'auto'; g.hud.toast('Headlights: ' + g.lights); } if (v.spec.role === 'police' && i.hit('horn')) { v.siren = v.siren ? 0 : 1; }
     if (v.flipped > 1.4) { v.teleport(v.x, v.z, v.heading, v.y + 0.6); v.flipped = 0; } if (v.dead) this.exit(true); const w = WEAPONS[this.weapon], st = profile.getState().weapons[this.weapon]; if (st && this.reloadT > 0) { this.reloadT -= dt; if (this.reloadT <= 0) { const n = Math.min(w.mag - st.mag, st.ammo); profile.setState((s) => ({ weapons: { ...s.weapons, [w.id]: { mag: st.mag + n, ammo: st.ammo - n } } })); } return; }
     if ((w.id === 'pistol' || w.id === 'smg') && st && i.device !== 'pad' && this.cool <= 0 && (w.auto ? i.down('fire') : i.hit('fire'))) { if (!st.mag) { if (st.ammo) { this.reloadT = w.reload; g.audio.reload(); } return; } this.cool = w.rate; this.shoot(w.id, v.spec.ht * 0.85); }

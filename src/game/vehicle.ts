@@ -3,6 +3,7 @@ import { clamp, clamp01, damp } from '../core/math';
 import { WATER_Y, groundHeight } from '../world/citymap';
 import type { Ghost } from '../net/streets';
 import { astride, type VehicleKind, type VehicleSpec, type VehicleView } from '../render/vehicles';
+import { steerLimit } from './handling';
 import type { Berth } from './seating';
 import { G_CAR, G_PLAYER, G_STATIC, Physics, RAPIER, STEP, groups } from './physics';
 
@@ -95,7 +96,7 @@ export class Vehicle implements VehicleView {
     const v = b.linvel(), w = b.angvel(), q = this.q1, p = this.p1, m = s.mass, dt = STEP, moto = s.kind === 'moto', com = Math.min(0.42, s.ht * 0.3);
     const R = (x: number, y: number, z: number, o: THREE.Vector3) => o.set(x, y, z).applyQuaternion(q);
     const up = R(0, 1, 0, new THREE.Vector3()), C = R(0, com, 0.05, new THREE.Vector3()).add(p), top = s.top * (1 + this.engineLv * 0.07), sp = Math.abs(this.speed), alive = !this.dead && !this.sunk, thr = alive ? this.throttle : 0;
-    const maxSteer = 0.62 / (1 + (sp / 13) ** 1.35); this.steerNow = damp(this.steerNow, clamp(this.steer, -1, 1) * maxSteer, 9, dt);
+    this.steerNow = damp(this.steerNow, clamp(this.steer, -1, 1) * steerLimit(s, sp), 14, dt);
     const SAG = this.springs.sag, k = (m * GRAV) / (4 * SAG), c = 2 * this.springs.damp * Math.sqrt((k * m) / 4), bar = this.springs.bar * k, track = moto ? 0.24 : s.wid / 2 - s.ww / 2 - 0.02; let contacts = 0, slip = 0; const pt = vA, wake = !idle;
     if (this.fallen) { this.steerNow = damp(this.steerNow, 0.3, 4, dt); this.lean = damp(this.lean, 0, 9, dt); this.brake = 0; this.grounded = 0; this.slip = 0; this.comp.fill(SAG); this.calm(); this.balance(up, R(0, 0, 1, new THREE.Vector3()), !b.isSleeping()); const f = Math.max(0, 1 - (7 * dt) / Math.max(0.05, Math.hypot(v.x, v.z))); if (this.y < groundHeight(this.x, this.z, this.y + 1) + 0.5) { const n = b.linvel(); b.setLinvel({ x: n.x * f, y: n.y, z: n.z * f }, false); const a = b.angvel(); b.setAngvel({ x: a.x, y: a.y * 0.94, z: a.z }, false); } const n = b.linvel(); this.pre.set(n.x, n.y, n.z); return; }
     const rev = thr < 0 && this.speed < 1.5, braking = this.brakeIn > 0 || (thr < 0 && this.speed > 1.5), drv = braking ? 0 : rev ? (thr * 0.62 * clamp01(1 + this.speed / 11)) : thr * clamp01(1 - (this.speed / top) ** 3) * (1 + 0.35 * clamp01(1 - sp / 14)); this.brake = alive && !idle && (braking || this.hand) ? 1 : 0;

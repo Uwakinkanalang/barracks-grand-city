@@ -1,6 +1,7 @@
 import { clamp, wrapAngle } from '../core/math';
 import { northSouth, type REdge } from '../world/citymap';
 import type { Nav } from '../world/nav';
+import { steerLimit } from './handling';
 import type { Brain, Vehicle } from './vehicle';
 
 export interface Obstacle { x: number; z: number; vx: number; vz: number; hw: number; hl: number; ref: unknown }
@@ -9,17 +10,18 @@ interface Pt { x: number; z: number; v: number; stop?: { node: number; alongZ: b
 
 /** Pure-pursuit steering toward a point, with a speed controller. */
 export function steerTo(v: Vehicle, x: number, z: number, speed: number) {
-  const a = wrapAngle(Math.atan2(x - v.x, z - v.z) - v.heading), sp = Math.abs(v.speed), d = clamp(Math.hypot(x - v.x, z - v.z), 3, 5.5 + sp * 0.55), sn = Math.abs(a) > Math.PI / 2 ? Math.sign(a) : Math.sin(a), want = Math.atan2(2 * v.spec.base * sn, d), max = 0.62 / (1 + (sp / 13) ** 1.35);
+  const a = wrapAngle(Math.atan2(x - v.x, z - v.z) - v.heading), sp = Math.abs(v.speed), d = clamp(Math.hypot(x - v.x, z - v.z), 3, 5.5 + sp * 0.55), sn = Math.abs(a) > Math.PI / 2 ? Math.sign(a) : Math.sin(a), want = Math.atan2(2 * v.spec.base * sn, d), max = steerLimit(v.spec, sp);
   v.steer = clamp(want / max, -1, 1); const e = speed - v.speed; v.hand = false;
-  if (e < -1.2 || speed < 0.3) { v.throttle = 0; v.brakeIn = clamp(-e / 6 + (speed < 0.3 ? 0.35 : 0), 0, 1); } else { v.brakeIn = 0; v.throttle = clamp(e / 3.5, 0, 1); }
+  if (e < -1.2 || speed < 0.3) { v.throttle = 0; v.brakeIn = clamp(-e / 4 + (speed < 0.3 ? 0.35 : 0), 0, 1); } else { v.brakeIn = 0; v.throttle = clamp(e / 3.5, 0, 1); }
   return a;
 }
-/** Speed allowed by whatever is ahead in the vehicle's corridor. */
+/** How hard a driver expects to brake. */ const CALM = 4.2;
+/** Speed allowed by whatever is ahead in the vehicle's corridor: slow enough to stop behind it even when it brakes hard, after a moment's thought. */
 export function gapSpeed(v: Vehicle, w: DriveWorld, limit: number, pad = 0.35): { speed: number; by: Obstacle | null } {
   const s = Math.sin(v.heading), c = Math.cos(v.heading), range = 7 + Math.max(0, v.speed) * 1.9; let out = limit, by: Obstacle | null = null;
   for (const o of w.obstacles) {
     if (o.ref === v) continue; const dx = o.x - v.x, dz = o.z - v.z, f = dx * s + dz * c; if (f < 0.5 || f > range + 6) continue; const l = dx * c - dz * s + (v.steer * f * f) * -0.004; if (Math.abs(l) > v.spec.wid / 2 + o.hw + pad) continue;
-    const gap = f - v.spec.len / 2 - o.hl - 1.7, ov = Math.max(0, o.vx * s + o.vz * c), sp = gap < 0.25 ? 0 : Math.sqrt(2 * 4.2 * gap) + ov * 0.85; if (sp < out) { out = sp; by = o; }
+    const gap = f - v.spec.len / 2 - o.hl - 1.7, ov = Math.max(0, o.vx * s + o.vz * c), sp = gap < 0.25 ? 0 : Math.sqrt(3.6 + 2 * CALM * gap + ov * ov) - 1.9; if (sp < out) { out = sp; by = o; }
   }
   return { speed: out, by };
 }
