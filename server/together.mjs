@@ -27,7 +27,7 @@ export function createTogether({ online, D, send, note, ask, blocks, show, truce
   /** Tie someone to another player, or let them go. `hand:<who leads>`, `seat:<driver>:<number>`, `kiss:<who>` and `hug:<who>` for both of them while it lasts, or `bed:<half>`, followed by whom they cuddle with, and `:kiss` for as long as they kiss. */
   const tie = (c, to) => { const was = c.tie || ''; if (was === to) return; c.tie = to; send(c.id, { t: 'tie', tie: to }); for (const [t, on] of [[was, false], [to, true]]) if (t.startsWith('hand:')) send(t.slice(5), { t: 'tie', led: on ? c.id : '' }); mark(c); };
   /** Everyone learns about it along with where that person is. */
-  const mark = (c) => { const s = c.state; if (!s) return; if (c.tie) { while (s.length < 15) s.push(null); s[15] = c.tie; } else s.length = Math.min(s.length, 15); c.fresh = true; };
+  const mark = (c) => { const s = c.state; if (!s) return; if (c.tie) { while (s.length < 15) s.push(null); s[15] = c.tie; } else if (s.length > 16) s[15] = null; else s.length = Math.min(s.length, 15); c.fresh = true; };
   const of = (id, kind) => [...online.values()].filter((c) => c.tie?.startsWith(`${kind}:${id}`)), let_ = (id) => { for (const c of of(id, 'hand')) tie(c, ''); }, out = (id) => { for (const c of of(id, 'seat')) tie(c, ''); };
   const meet = (a, b, reach, free = FREE) => a.state && b.state && a !== b && a.state[9] === b.state[9] && a.state[9] !== 'hidden' && far(a.state, b.state) < reach && [a, b].every((c) => !c.state[13] && up(c.state) && free.has(c.state[5]) && !c.tie?.startsWith('seat:'));
   // ---- hugs and kisses. Both are tied to each other, so that everyone sees who belongs together, and it ends for both at once.

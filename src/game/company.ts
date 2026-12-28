@@ -53,7 +53,7 @@ export class Company {
   /** Where the player was last taken to by the hand. */ spot: { x: number; z: number; h: number; speed: number; near: boolean } | null = null;
   constructor(private g: Game) {}
   /** Other players on foot in the street, close enough to touch or aim at. */
-  near(m = 8) { const g = this.g; return g.net.on && !g.player.interior ? [...g.net.remotes.values()].filter((r) => this.open(r) && Math.abs(r.x - g.player.x) < m && Math.abs(r.z - g.player.z) < m) : []; }
+  near(m = 8) { const g = this.g; return g.net.on && !g.player.interior ? [...g.net.remotes.values()].filter((r) => this.open(r) && !r.rail && Math.abs(r.x - g.player.x) < m && Math.abs(r.z - g.player.z) < m) : []; }
   /** Out in the open and still standing. */
   open(r: Remote) { return !r.car && !r.tie.startsWith('seat:') && !this.g.lifts?.has(r.id) && r.hp !== 0 && r.inst === '' && this.g.net.here === ''; }
   foe(r: Remote) { return this.rivals.has(r.id); }

@@ -5,6 +5,7 @@ import { newProfile, profile, settings } from '../src/core/store';
 import { Company } from '../src/game/company';
 import { Fight } from '../src/game/fight';
 import { Guest, Lifts, doorOf, seatFor } from '../src/game/lifts';
+import { Rail } from '../src/game/rail';
 import { Physics } from '../src/game/physics';
 import { Player } from '../src/game/player';
 import { Vehicle } from '../src/game/vehicle';
@@ -50,9 +51,9 @@ describe('getting in and out', () => {
 /** The player on foot beside Kai's car, with everything else left out. */
 function street(id = 'marlowe') {
   const quiet = () => new Proxy({}, { get: () => () => {} }) as any, sent: any[] = [], toasts: string[] = [], v = car(id), held = new Set<string>(), hits = new Set<string>();
-  const g: any = { mode: 'play', time: 0, god: false, npcs: [], vehicles: [v], phys, city: generateCity(), fx: quiet(), audio: Object.assign(quiet(), {}), hud: { toast: (t: string) => toasts.push(t), hurt() {}, strikes: quiet() }, menus: { panel: vi.fn(), close: vi.fn(), open: '' }, missions: { active: null }, jobs: { now: null }, phone: { hold: 0, lens: null }, tasks: { now: null, start: vi.fn(), cancel: vi.fn() }, police: { units: [] }, wanted: { stars: 0 }, surface: () => 0.02, nav: { inside: () => null, clear: () => true, pushOut() {} }, cam: { yaw: 0, pitch: 0, first: false, shake() {}, swap: vi.fn(), pos: new THREE.Vector3() }, onEnter: vi.fn(), onExit: vi.fn(), downed: vi.fn(), stat() {}, crime() {} };
+  const g: any = { mode: 'play', time: 0, god: false, npcs: [], vehicles: [v], phys, city: generateCity(), fx: quiet(), audio: Object.assign(quiet(), {}), hud: { toast: (t: string) => toasts.push(t), hurt() {}, strikes: quiet() }, menus: { panel: vi.fn(), close: vi.fn(), open: '' }, missions: { active: null }, jobs: { now: null }, phone: { hold: 0, lens: null }, tasks: { now: null, start: vi.fn(), cancel: vi.fn() }, police: { units: [] }, wanted: { stars: 0 }, surface: () => 0.02, footing: () => 0.02, nav: { inside: () => null, clear: () => true, pushOut() {} }, cam: { yaw: 0, pitch: 0, first: false, shake() {}, swap: vi.fn(), pos: new THREE.Vector3() }, onEnter: vi.fn(), onExit: vi.fn(), downed: vi.fn(), stat() {}, crime() {} };
   g.input = { gate: null, device: 'mouse', moveX: 0, moveY: 0, gas: 0, brake: 0, touch: { on: false }, down: (a: string) => held.has(a), hit: (a: string) => hits.has(a), tap() {} }; g.removeVehicle = (q: Vehicle) => { if (q === g.player.ride) return; g.vehicles = g.vehicles.filter((k: Vehicle) => k !== q); }; g.setCrew = () => {}; g.spawnVehicle = () => v;
-  const p: Player = (g.player = new Player(g)); g.fight = new Fight(g); g.net = { on: true, me: 'me', here: '', people: new Map(), remotes: new Map(), send: (m: any) => sent.push(m), nameOf: (q: string) => q }; g.company = new Company(g); g.lifts = new Lifts(g);
+  g.rail = new Rail(g); const p: Player = (g.player = new Player(g)); g.fight = new Fight(g); g.net = { on: true, me: 'me', here: '', people: new Map(), remotes: new Map(), send: (m: any) => sent.push(m), nameOf: (q: string) => q }; g.company = new Company(g); g.lifts = new Lifts(g);
   const r = new Remote(g, 'Kai', 'Kai', LOOK); r.car = v; r.x = v.x; r.z = v.z; r.hp = 100; g.net.remotes.set('Kai', r); g.net.people.set('Kai', { id: 'Kai', name: 'Kai', look: LOOK, on: true });
   const run = (s: number, each?: () => void) => { for (let t = 0; t < s; t += 1 / 60) { v.follow(v.x, v.y, v.z, v.quat.clone(), v.speed, 0, 1 / 60); p.step(1 / 60); p.frame(1 / 60, 1); g.company.arrange(1 / 60); g.lifts.update(1 / 60); hits.clear(); each?.(); } }, press = (a: string) => { hits.add(a); run(1 / 60); };
   const at = (n: number) => { const d = doorOf(v.spec, seatFor(id, n)!), q = v.point(d.x, 0, d.z); p.place(q.x, q.z, 0, 0); }; return { g, p, v, r, sent, toasts, run, press, at, held };

@@ -1,14 +1,15 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { MeshBuilder, U, patch } from '../render/shared';
 import { makeCanvas, noiseTexture } from '../render/textures';
 import { hillside } from './cityMesh';
 import { Rng } from '../core/math';
 import { ARCH, CHURCH, CURB, FLAG, MONUMENT, WATER_Y, WHEEL, roadX, roadZ, type CityData } from './citymap';
-import { CAR, LINES, PLATFORM, TRACK, trackAt, trainAt, type Line } from './metro';
+import { LINES, PLATFORM, TRACK, carAt, doorsOf, sideAt, trackAt, tripOf, type Line } from './metro';
 import { cyl } from './props';
 import { Tiles, face, type V } from './shapes';
 import { HALTS } from './stations';
-import { coachFar, drawStation } from './stationMesh';
+import { coachFar, coachNear, drawStation } from './stationMesh';
 import { cables, type Cable } from './wires';
 
 const CONCRETE = '#aaa69c', DARK = '#6f6d68';
@@ -105,21 +106,25 @@ function flagMesh() {
 }
 
 /** Everything that makes the city Manila and is not a house, a sign or a prop. */
+/** One coach: a plain one for far away, and one with real windows, benches and doors for close by. */
+interface Coach { at: THREE.Group; plain: THREE.Group; fine: THREE.Group; /** All doors in one piece, for as long as they are closed. */ shut: THREE.Mesh; leaves: { side: number; way: number; mesh: THREE.Mesh }[] }
+/** From here on people can look into a coach, and how far a door slides. */ const FINE = 58, SLIDE = 0.62;
 export class Manila {
-  readonly group = new THREE.Group(); private trains: { l: Line; k: number; cars: THREE.Group[]; s: number; v: number }[] = []; private rim = new THREE.Group(); private wires: THREE.Mesh[] = []; private cabins: THREE.InstancedMesh; private boats: THREE.InstancedMesh[] = []; private M = new THREE.Matrix4(); private Q = new THREE.Quaternion(); private Eu = new THREE.Euler();
+  readonly group = new THREE.Group(); readonly trains: { l: Line; k: number; cars: Coach[]; s: number; v: number }[] = []; private rim = new THREE.Group(); private wires: THREE.Mesh[] = []; private cabins: THREE.InstancedMesh; private boats: THREE.InstancedMesh[] = []; private M = new THREE.Matrix4(); private Q = new THREE.Quaternion(); private Eu = new THREE.Euler();
   /** The closest moving train, for its sound: where it is, how fast it runs. */ readonly near = { x: 0, y: 0, z: 0, v: 0, d: 1e9 };
   constructor(city: CityData, noise?: THREE.Texture) {
     const T = new Tiles(), solid = patch(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7, metalness: 0.05 }), { key: 'solid' }), lit = patch(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.25, metalness: 0.1 }), { key: 'lit', fragEmissive: 'totalEmissiveRadiance+=vColor.rgb*mix(.02,1.15,uNight);' }), mesh = (m: MeshBuilder, mat: THREE.Material, name: string, cast = true) => { const o = new THREE.Mesh(m.geometry(), mat); o.name = name; o.castShadow = cast; o.receiveShadow = true; return o; };
     for (const l of LINES) railway(T, l); church(T); monument(T); gateway(T); wheelStand(T); this.group.add(bunting(T, city), ...(this.wires = cableMeshes(city)), flagMesh()); for (const t of T.list()) { if (!t.solid.empty) this.group.add(mesh(t.solid, solid, 'manila')); if (!t.lit.empty) this.group.add(mesh(t.lit, lit, 'manila-lit', false)); }
     const panes = patch(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.3 }), { key: 'panes', fragColor: 'diffuseColor.rgb=mix(vec3(.05,.07,.09),diffuseColor.rgb*.4,uNight);', fragEmissive: 'totalEmissiveRadiance+=vColor.rgb*.9*uNight;' }), far = new Tiles(300); for (const b of slums(noise)) { const t = far.at(b.x, b.z); hut(t.solid, t.lit, b); } for (const t of far.list()) this.group.add(mesh(t.solid, solid, 'huts', false), mesh(t.lit, panes, 'huts-lit', false));
-    for (const l of LINES) { const c = coachFar(l), a = c.body.geometry(), b = c.lit.geometry(); for (const k of [0, 1]) this.trains.push({ l, k, s: 0, v: 0, cars: [-1, 0, 1].map(() => { const g = new THREE.Group(), m = new THREE.Mesh(a, solid), w = new THREE.Mesh(b, lit); m.castShadow = m.receiveShadow = true; m.name = w.name = 'train'; g.add(m, w); this.group.add(g); return g; }) }); }
+    const pane = patch(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.08, metalness: 0.2, transparent: true, opacity: 0.24, depthWrite: false }), { key: 'coach-glass' }), part = (g: THREE.BufferGeometry, mat: THREE.Material, cast = false) => { const o = new THREE.Mesh(g, mat); o.name = 'train'; o.castShadow = cast; o.receiveShadow = mat !== pane; return o; };
+    for (const l of LINES) { const c = coachFar(l), n = coachNear(l), a = c.body.geometry(), b = c.lit.geometry(), body = n.body.geometry(), lamps = n.lit.geometry(), glass = n.glass.geometry(), doors = n.doors.map((d) => ({ side: d.side as number, way: d.way as number, g: d.mesh.geometry() })), closed = mergeGeometries(doors.map((d) => d.g))!; for (let k = 0; k < l.trains; k++) this.trains.push({ l, k, s: 0, v: 0, cars: [-1, 0, 1].map(() => { const at = new THREE.Group(), plain = new THREE.Group(), fine = new THREE.Group(), shut = part(closed, solid), leaves = doors.map((d) => ({ side: d.side, way: d.way, mesh: part(d.g, solid) })); plain.add(part(a, solid, true), part(b, lit)); fine.add(part(body, solid, true), part(lamps, lit), part(glass, pane), shut, ...leaves.map((q) => q.mesh)); fine.visible = false; at.add(plain, fine); this.group.add(at); return { at, plain, fine, shut, leaves }; }) }); }
     const w = wheelRim(); this.rim.add(mesh(w.m, solid, 'wheel'), mesh(w.lit, lit, 'wheel-lit', false)); this.rim.position.set(WHEEL.x, WHEEL.y, WHEEL.z); this.group.add(this.rim); const cab = new MeshBuilder(); lathe(cab, 0, -2.5, 0, [[0.5, 0], [0.95, 0.25], [1, 0.95]], '#ffffff', 10); for (let k = 0; k < 5; k++) cyl(cab, Math.sin(k * 1.257) * 0.9, -1.6, Math.cos(k * 1.257) * 0.9, 0.04, 0.04, 1, '#dddddd', 4, false); lathe(cab, 0, -0.65, 0, [[1.1, 0], [0.75, 0.35], [0.05, 0.5]], '#ffffff', 10); this.cabins = new THREE.InstancedMesh(cab.geometry(), solid, 16); this.cabins.castShadow = true; this.cabins.frustumCulled = false; const hue = new THREE.Color(); for (let k = 0; k < 16; k++) this.cabins.setColorAt(k, hue.set(['#e8453c', '#f5c33b', '#3aa0d8', '#5bbd6a'][k % 4])); this.group.add(this.cabins);
     for (const c of ['#2f7fb8', '#d9483b', '#f0efe6']) { const b = new THREE.InstancedMesh(banca(c).geometry(), solid, 3); b.frustumCulled = false; b.name = 'banca'; this.boats.push(b); this.group.add(b); }
   }
   /** `clock` in seconds, the same for every player. */
   update(clock: number, cam: THREE.Vector3) {
     for (const w of this.wires) { const q = w.geometry.boundingSphere!; w.visible = Math.hypot(q.center.x - cam.x, q.center.z - cam.z) < q.radius + 190; } const n = this.near; n.d = 1e9;
-    for (const t of this.trains) { const a = trainAt(t.l, t.k, clock); t.s = a.s; t.v = a.v; t.cars.forEach((g, i) => { const s = a.s + (i - 1) * CAR, f = trackAt(t.l, s + 4.6), b = trackAt(t.l, s - 4.6), side = a.dir * TRACK, x = (f.x + b.x) / 2 - ((f.dz + b.dz) / 2) * side, z = (f.z + b.z) / 2 + ((f.dx + b.dx) / 2) * side; g.position.set(x, t.l.y + 0.1, z); g.rotation.y = Math.atan2(f.x - b.x, f.z - b.z); const d = Math.hypot(x - cam.x, z - cam.z); g.visible = d < 700; if (d < n.d) { n.d = d; n.x = x; n.y = t.l.y; n.z = z; n.v = a.v; } }); }
+    for (const t of this.trains) { const a = tripOf(t.l, t.k, clock), open = doorsOf(a), side = -Math.sign(sideAt(t.l, a.s, a.dir)); t.s = a.s; t.v = a.v; t.cars.forEach((q, i) => { const c = carAt(t.l, a, i - 1), d = Math.hypot(c.x - cam.x, c.z - cam.z), close = d < FINE; q.at.position.set(c.x, c.y, c.z); q.at.rotation.y = c.yaw; q.at.visible = d < 700; q.fine.visible = close; q.plain.visible = !close; if (close) { q.shut.visible = open === 0; for (const f of q.leaves) { f.mesh.visible = open > 0; f.mesh.position.z = f.side === side ? f.way * SLIDE * open : 0; } } if (d < n.d) { n.d = d; n.x = c.x; n.y = t.l.y; n.z = c.z; n.v = a.v; } }); }
     const W = WHEEL; if (Math.hypot(cam.x - W.x, cam.z - W.z) < 620) { const a = (clock * 0.045) % (Math.PI * 2); this.rim.rotation.z = a; for (let k = 0; k < 16; k++) { const b = a + (k / 16) * Math.PI * 2; this.M.makeTranslation(W.x + Math.cos(b) * W.r, W.y + Math.sin(b) * W.r, W.z); this.cabins.setMatrixAt(k, this.M); } this.cabins.instanceMatrix.needsUpdate = true; this.rim.visible = this.cabins.visible = true; } else this.rim.visible = this.cabins.visible = false;
     if (cam.z > 40) this.boats.forEach((b, c) => { for (let k = 0; k < 3; k++) { const i = c * 3 + k, x = -390 + i * 58 + (i > 4 ? 190 : 0), z = 408 + ((i * 37) % 46), p = clock * 0.8 + i * 1.7; this.M.compose(new THREE.Vector3(x + Math.sin(p * 0.3) * 0.6, WATER_Y + 0.18 + Math.sin(p) * 0.09, z), this.Q.setFromEuler(this.Eu.set(Math.sin(p * 0.9) * 0.035, i * 2.1, Math.sin(p * 1.2) * 0.045)), new THREE.Vector3(1, 1, 1)); b.setMatrixAt(k, this.M); } b.instanceMatrix.needsUpdate = true; b.visible = true; }); else for (const b of this.boats) b.visible = false;
   }

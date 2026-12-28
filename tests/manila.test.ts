@@ -33,8 +33,8 @@ describe('trains above the streets', () => {
     expect(bad.join(' | ')).toBe('');
   });
   it('run high enough for everything below them', () => { for (const l of LINES) expect(l.y - l.deep).toBeGreaterThan(9); });
-  it('move smoothly, stop at every station and never pass through the other train', () => {
-    for (const l of LINES) { const stops = new Set<string>(); let last = trainAt(l, 0, 0); for (let t = 0.25; t < l.period; t += 0.25) { const a = trainAt(l, 0, t), b = trainAt(l, 1, t); if (a.dir === last.dir) expect(Math.abs(a.s - last.s), `${l.id} at ${t}`).toBeLessThan(l.speed * 0.25 + 0.01); if (a.dir === b.dir) expect(Math.abs(a.s - b.s)).toBeGreaterThan(60); if (a.v === 0) { const n = l.stations.find((q) => Math.abs(q.s - a.s) < 0.5); if (n) stops.add(n.name); } last = a; }
+  it('move smoothly, stop at every station and never pass through another train', () => {
+    for (const l of LINES) { const stops = new Set<string>(); let last = trainAt(l, 0, 0); for (let t = 0.25; t < l.period; t += 0.25) { const a = trainAt(l, 0, t); if (a.dir === last.dir) expect(Math.abs(a.s - last.s), `${l.id} at ${t}`).toBeLessThan(l.speed * 0.25 + 0.01); for (let k = 1; k < l.trains; k++) { const b = trainAt(l, k, t); if (a.dir === b.dir) expect(Math.abs(a.s - b.s)).toBeGreaterThan(60); } if (a.v === 0) { const n = l.stations.find((q) => Math.abs(q.s - a.s) < 0.5); if (n) stops.add(n.name); } last = a; }
       expect(stops.size).toBe(l.stations.length); const e = trainAt(l, 0, l.period), s = trainAt(l, 0, 0); expect(e.s).toBeCloseTo(s.s, 3); }
   });
   it('follow a track without jumps', () => { for (const l of LINES) { let p = trackAt(l, 0); for (let s = 1; s < l.len; s++) { const q = trackAt(l, s); expect(Math.hypot(q.x - p.x, q.z - p.z)).toBeGreaterThan(0.9); expect(Math.hypot(q.x - p.x, q.z - p.z)).toBeLessThan(1.1); p = q; } } });

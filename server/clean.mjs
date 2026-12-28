@@ -31,6 +31,7 @@ export function cleanState(s) {
   const o = [num(s[0], -6000, 6000), num(s[1], -200, 500), num(s[2], -6000, 6000), num(s[3], -7, 7), num(s[4], 0, 120), word(s[5], 10) || 'move', word(s[6], 10) || 'fists', s[7] ? 1 : 0, num(s[8], -2, 2), word(s[9], 60), int(s[10], 0, 255), num(s[11], -6000, 6000), num(s[12], -6000, 6000)];
   if (Array.isArray(v)) o.push([word(v[0]) || 'marlowe', HEX.test(v[1]) ? v[1] : '#888888', num(v[2], -1, 1), num(v[3], -1, 1), num(v[4], -1, 1), num(v[5], -1, 1, 1), num(v[6], -120, 120), num(v[7], -1, 1), v[8] ? 1 : 0, v[9] ? 1 : 0, v[10] ? 1 : 0, num(v[11], 0, 1), ...(typeof v[12] === 'number' ? [num(v[12], -100, 100)] : [])]); // the last one is how far someone is with getting in or out
   if (typeof s[14] === 'number' && Number.isFinite(s[14])) { if (o.length < 14) o.push(null); o.push(int(s[14], 0, 100)); } // health; pages from before this existed do not send it
+  const r = s[16]; if (o.length === 15 && Array.isArray(r) && r.length === 5) o.push(null, [int(r[0], 0, 7), int(r[1], 0, 15), int(r[2], -1, 1), num(r[3], -2, 2), num(r[4], -8, 8)]); // which train they ride in and where they are in it; the place before it belongs to the server
   return o;
 }
 /** A player's progress. Money, homes and businesses are left out on purpose: those only change through the server. */
@@ -40,7 +41,7 @@ export function cleanSave(s) {
   for (const [k, v] of entries(s.best, 12)) if (word(k)) best[word(k)] = num(v, 0, 1e5); for (const [k, v] of entries(s.stats, 24)) if (word(k)) stats[word(k)] = num(v, 0, 1e12);
   for (const [k, v] of entries(s.hiring)) if (BIZ.has(k)) hiring[k] = { on: v?.on === true, share: near(num(v?.share, 0, 1, 0.6)) };
   return {
-    started: true, health: num(s.health, 1, 100, 100), armor: num(s.armor, 0, 100), weapons, weapon: own(weapons, s.weapon) ? s.weapon : 'fists', look: cleanLook(s.look), outfits: words(s.outfits, 40), hiring, homes: cleanHomes(s.homes), stay: HOTELS.has(s.stay?.id) ? { id: s.stay.id, till: num(s.stay.till, 0, 3e7) } : null, bag: stock(s.bag),
+    started: true, health: num(s.health, 1, 100, 100), armor: num(s.armor, 0, 100), weapons, weapon: own(weapons, s.weapon) ? s.weapon : 'fists', look: cleanLook(s.look), outfits: words(s.outfits, 40), hiring, homes: cleanHomes(s.homes), stay: HOTELS.has(s.stay?.id) ? { id: s.stay.id, till: num(s.stay.till, 0, 3e7) } : null, tickets: int(s.tickets, 0, 99), bag: stock(s.bag),
     fit: { power: num(f.power, 0, 100), stamina: num(f.stamina, 0, 100), grit: num(f.grit, 0, 100), focus: num(f.focus, 0, 100), sits: int(f.sits, 0, 99), sitDay: int(f.sitDay, 0, 1e6), walked: num(f.walked, 0, 1e9), walkDay: int(f.walkDay, 0, 1e6), sets: int(f.sets, 0, 99), day: int(f.day, 0, 1e6), member: f.member === true, pass: int(f.pass, 0, 1e6) },
     ledger: (Array.isArray(s.ledger) ? s.ledger : []).slice(0, 40).map((l) => ({ what: text(l?.what, 40), n: int(l?.n, -1e9, 1e9), day: int(l?.day, 0, 1e6), hour: num(l?.hour, 0, 24) })),
     garage: (Array.isArray(s.garage) ? s.garage : []).slice(0, 8).map((c) => ({ model: word(c?.model) || 'marlowe', color: HEX.test(c?.color) ? c.color : '#888888', engine: int(c?.engine, 0, 3), brakes: int(c?.brakes, 0, 3), armor: int(c?.armor, 0, 3) })), garageSlots: int(s.garageSlots, 2, 8, 2),
