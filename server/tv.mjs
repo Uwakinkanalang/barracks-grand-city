@@ -43,6 +43,8 @@ export function cleanShow(o) {
 }
 /** What the number of a video looks like on each site. A film from someone's own device only has a made-up number, so nobody else learns its name. */
 const IDS = { tiktok: /^\d{8,24}$/, streamable: /^[a-z0-9]{2,12}$/i, facebook: /^\d{6,24}$/, drive: /^[\w-]{20,80}$/, archive: /^[a-z0-9][\w.-]{2,99}$/i, device: /^[\w-]{6,24}$/ };
+/** Places with a television that anyone can walk into: the shops, the gym and the businesses. */
+export const isPublic = (inst) => /^(store|gun|clothes|food|gym|biz:[a-z]{2,20})$/.test(inst);
 /** Where the picture comes from, for people to read. */
 export const siteOf = (s) => (s.k === 'file' ? new URL(s.v).hostname : { youtube: 'YouTube', vimeo: 'Vimeo', twitch: 'Twitch', tiktok: 'TikTok', streamable: 'Streamable', facebook: 'Facebook', drive: 'Google Drive', archive: 'Internet Archive', device: 'Your own device' }[s.k]);
 /** Players that never say how far they are and take no orders. Everyone uses the buttons in the picture itself. */
