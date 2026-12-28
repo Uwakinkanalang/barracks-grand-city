@@ -3,6 +3,13 @@
   "refill": 9,
   "tune": { "damage": 100, "energy": 100, "rest": 100, "speed": 100 },
   "pace": { "fly": 32, "flies": 16, "run": 38, "runs": 16, "flat": 45, "up": 40 },
+  "limits": { "own": 40, "forms": 5, "powers": 10, "tune": { "speed": [50, 150], "damage": [50, 200], "guard": [40, 100] }, "high": [1.2, 2.6] },
+  "pieces": [
+    { "id": "boots", "name": "Boots" }, { "id": "bandana", "name": "Scarf" }, { "id": "visor", "name": "Visor" }, { "id": "crest", "name": "Crest" }, { "id": "cowl", "name": "Hood" }, { "id": "mantle", "name": "Collar" }, { "id": "tabard", "name": "Sash" }, { "id": "cape", "name": "Cape" }, { "id": "fins", "name": "Fins" }, { "id": "halo", "name": "Halo" }, { "id": "limbs", "name": "Extra arms" }, { "id": "armor", "name": "Armor" }, { "id": "jets", "name": "Jets" }, { "id": "racks", "name": "Launchers" }, { "id": "casque", "name": "Helmet" }
+  ],
+  "shows": [
+    { "id": "wind", "name": "Whirlwind" }, { "id": "spark", "name": "Lightning" }, { "id": "rope", "name": "Whirling lines" }, { "id": "steel", "name": "Piece by piece" }, { "id": "sun", "name": "Rising light" }, { "id": "smoke", "name": "Dark smoke" }, { "id": "water", "name": "Water" }
+  ],
   "powers": [
     { "id": "fly", "key": "jump", "name": "Flight", "what": "Fly in any direction and hover", "cost": 0, "wait": 0 },
     { "id": "run", "key": "sprint", "name": "Lightning speed", "what": "Run faster than any car", "cost": 0, "wait": 0 },

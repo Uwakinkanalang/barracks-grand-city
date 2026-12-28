@@ -41,7 +41,7 @@ export class Player implements CharView {
   refreshLook() { const l = profile.getState().look, t = this.g.fitting?.trying ?? this.g.mirror?.bare; this.plain = !!t; this.clothes = lookFrom(t ? { ...l, ...t } : l); const f = profile.getState().fit.power; this.clothes.bulk = Math.max(this.clothes.bulk, f * 0.007); }
   /** Trying on clothes or making a face: that is done as yourself. */ private plain = false;
   /** What the player looks like now: as a hero, or as themselves. */
-  get look(): Look { const g = this.g, n = g.hero?.now || null; if (this.plain || g.mirror?.on || (!n && !g.changes?.busy)) return this.clothes; const s = g.changes?.shown('', n) ?? { who: n, pieces: 99 }; return s.who ? heroLook(this.clothes, s.who, s.pieces) : this.clothes; }
+  get look(): Look { const g = this.g, n = g.hero?.now || null; if (g.fitting?.guise) return heroLook(this.clothes, g.fitting.guise); if (this.plain || g.mirror?.on || (!n && !g.changes?.busy)) return this.clothes; const s = g.changes?.shown('', n) ?? { who: n, pieces: 99 }; return s.who ? heroLook(this.clothes, s.who, s.pieces) : this.clothes; }
   get weapon(): WeaponId { return profile.getState().weapon; }
   /** Owns something to fight with besides their fists. */
   get armed() { return Object.keys(profile.getState().weapons).some((w) => w !== 'fists'); }
@@ -67,7 +67,7 @@ export class Player implements CharView {
   private lag = new THREE.Vector3();
   /** Take harm, from `fx`, `fz` if it comes from somewhere. `sure` is for what the city has judged already. */
   hurt(n: number, fx?: number, fz?: number, sure = false) {
-    if (!this.alive || this.g.mode !== 'play' || this.g.god || (this.g.fight.safe && fx !== undefined) || (!sure && this.g.feats?.guards(n, fx, fz))) return; n *= toughness(); this.g.tasks?.cancel(); const a = Math.min(this.armor, n * 0.7); this.armor -= a; this.hp -= n - a; this.lastHit = 0; this.rig.hit = 1; this.g.hud.hurt(n, fx, fz); this.g.cam.shake(clamp01(n / 45)); if (this.hp <= 0) { this.hp = 0; this.alive = false; this.g.downed(); }
+    if (!this.alive || this.g.mode !== 'play' || this.g.god || (this.g.fight.safe && fx !== undefined) || (!sure && this.g.feats?.guards(n, fx, fz))) return; n *= toughness() * (this.g.hero?.guard ?? 1); this.g.tasks?.cancel(); const a = Math.min(this.armor, n * 0.7); this.armor -= a; this.hp -= n - a; this.lastHit = 0; this.rig.hit = 1; this.g.hud.hurt(n, fx, fz); this.g.cam.shake(clamp01(n / 45)); if (this.hp <= 0) { this.hp = 0; this.alive = false; this.g.downed(); }
   }
   /** Seconds of reeling from another player's blow, and until the next one can do that again. */ private reel = 0; private shaken = 0;
   /** Seconds in a net, in which nothing works. */ tied = 0;

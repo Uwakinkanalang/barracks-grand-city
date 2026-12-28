@@ -38,7 +38,7 @@ export class Feats {
   // ------------------------------------------------------------ the player's own hands
   private get level() { return clamp(Math.round((this.g.hero.now?.form.might || 1) * 1.7), 1, 5) - 1; }
   /** How hard a power hits when this hero uses it. */
-  private force(c: Guise, p: Power) { return (p.dmg || 0) * (0.7 + 0.3 * c.form.might) * (this.g.hero.tune.damage / 100); }
+  private force(c: Guise, p: Power) { return (p.dmg || 0) * (0.7 + 0.3 * c.form.might) * this.g.hero.hard; }
   /** Out in the city and able to do something. */
   get free() { const p = this.g.player; return !!this.g.hero.now && p.alive && !p.vehicle && !p.interior && !p.busy && !p.pin && !p.carry && !p.ball && p.stance !== 'down' && p.stance !== 'swim' && !(p.tied > 0); }
   /** Whether the buttons for fighting are free for powers. A gun needs them itself. */
@@ -53,7 +53,7 @@ export class Feats {
   /** Whether there is anything to aim, so the crosshair helps. */
   get aims() { const h = this.g.hero; return this.free && this.bare && ['bolt', 'heat', 'ice', 'ray', 'orb', 'disc', 'rocket', 'snare', 'blink', 'line'].some((p) => h.has(p)); }
   /** What the fists of somebody strong do, or nothing for anyone else. */
-  get fists() { const { hero, player: p } = this.g; return hero.now && hero.has('lift') && p.weapon === 'fists' ? { dmg: Math.round(SUPER.damage[this.level].punch * (hero.tune.damage / 100)), shove: SUPER.strength[this.level].shove } : null; }
+  get fists() { const { hero, player: p } = this.g; return hero.now && hero.has('lift') && p.weapon === 'fists' ? { dmg: Math.round(SUPER.damage[this.level].punch * hero.hard), shove: SUPER.strength[this.level].shove } : null; }
   /** Something is about to hurt the player. Gives back whether it does not, because of a shield, an admin, or a quick step aside. */
   guards(_n: number, x?: number, z?: number, blow = false) {
     const h = this.g.hero; if (!h.now) return false; if (h.tough || this.domes.has('')) { if (x !== undefined && this.domes.has('')) this.ripple(''); return true; } if (blow || x === undefined || z === undefined || !this.free || !h.ready('sense')) return false; if (!h.spend('sense', { x, y: this.g.player.y + 1, z })) return false; this.warned(x, z); return true;
@@ -84,7 +84,7 @@ export class Feats {
   private hold(dt: number, on: boolean) {
     const g = this.g, B = this.beam, h = g.hero, i = g.input, want = on && this.bare && !this.load ? (['aim', 'reload'] as const).find((k) => HOLD.has(h.slot(k)) && i.down(k)) : undefined, id = want ? h.slot(want) : ''; if (id !== B.p) { if (B.on) this.quiet(); B.p = id; B.dry = false; B.t = 0; } if (!id || B.dry) { if (B.on) this.quiet(); return; } if (!h.drain(id, dt)) { B.dry = true; if (B.on) this.quiet(); return; }
     const far = SUPER.reach[id as 'heat'], q = g.player.sighted(far + 4), o = this.from('', EYES, 0.12), x = q.x - o.x, y = q.y - o.y, z = q.z - o.z, l = Math.hypot(x, y, z) || 1, d: [number, number, number] = [x / l, y / l, z / l], w = g.phys.cast(o.x, o.y, o.z, ...d, Math.min(l, far)); let t = w >= 0 ? Math.min(l, w) : Math.min(l, far); if (!B.on) { B.on = true; g.audio.zap(0.5); } this.facing = 0.2; B.bite += dt;
-    if (id === 'heat') { const first = this.along(o, d, t + 0.6, 0.45)[0]; if (first) { t = first.t; B.pain += SUPER.damage[this.level].heat * (h.tune.damage / 100) * dt; if (B.bite >= BITE) { this.harm(first.q, B.pain, d[0], d[2]); B.pain = 0; B.bite = 0; } } else B.pain = 0; if (Math.random() < dt * 26) { g.fx.sparks(o.x + d[0] * t, o.y + d[1] * t, o.z + d[2] * t, 3, 3); g.fx.smoke(o.x + d[0] * t, o.y + d[1] * t, o.z + d[2] * t, 0.4, 0.2, 0.8, 0.3); } }
+    if (id === 'heat') { const first = this.along(o, d, t + 0.6, 0.45)[0]; if (first) { t = first.t; B.pain += SUPER.damage[this.level].heat * h.hard * dt; if (B.bite >= BITE) { this.harm(first.q, B.pain, d[0], d[2]); B.pain = 0; B.bite = 0; } } else B.pain = 0; if (Math.random() < dt * 26) { g.fx.sparks(o.x + d[0] * t, o.y + d[1] * t, o.z + d[2] * t, 3, 3); g.fx.smoke(o.x + d[0] * t, o.y + d[1] * t, o.z + d[2] * t, 0.4, 0.2, 0.8, 0.3); } }
     B.o = o; B.e = { x: o.x + d[0] * t, y: o.y + d[1] * t, z: o.z + d[2] * t }; if (id === 'ice') this.breath(o, B.e, dt); if ((B.t -= dt) <= 0) { B.t = TELL; g.net.send({ t: 'beam', k: id, ...B.e }); }
   }
   private quiet() { this.beam.on = false; this.beam.pain = 0; this.g.net.send({ t: 'beam', off: true }); }
@@ -181,7 +181,7 @@ export class Feats {
   private puffs(id: string, w: Twins) { if (id && !this.g.net.remotes.has(id)) return; for (let i = 0; i < w.n; i++) { const q = this.place(id, w, i); for (let k = 0; k < 4; k++) this.g.fx.smoke(q.x, q.y + 0.3 + k * 0.45, q.z, 0.7, 0.06, 0.8, 0.5); } }
   private shadows(id: string, w: Twins, dt: number) {
     const g = this.g; if (w.all - w.left <= dt * 1.5) this.puffs(id, w); w.dash = Math.max(0, w.dash - dt); if ((w.next -= dt) > 0) return; w.next = 0.9; const p = id ? g.net.remotes.get(id)! : g.player, foe = g.npcs.filter((n) => n.angry && n.state !== 'dead' && Math.hypot(n.x - p.x, n.z - p.z) < 9 && Math.abs(n.y - p.y) < 3).sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[0]; if (!foe) return; w.dash = 0.36; w.to = { x: foe.x, y: foe.y, z: foe.z }; g.audio.strike(false, false, foe.x, foe.z);
-    g.fx.impact(foe.x, foe.y + 1.2, foe.z, tint(w.g.form.aura), 0.9); if (!id) this.harm({ npc: foe }, 3 * w.n * (g.hero.tune.damage / 100), foe.x - p.x || 0.01, foe.z - p.z, 1);
+    g.fx.impact(foe.x, foe.y + 1.2, foe.z, tint(w.g.form.aura), 0.9); if (!id) this.harm({ npc: foe }, 3 * w.n * g.hero.hard, foe.x - p.x || 0.01, foe.z - p.z, 1);
   }
   // ------------------------------------------------------------ to be seen
   private whereIs(id: string): (Spot & { h: number; car: Vehicle | null }) | null {

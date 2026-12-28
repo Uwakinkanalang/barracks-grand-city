@@ -5,6 +5,7 @@ import { lookFrom } from '../render/characters';
 import { FACES, SLIDERS, shift } from '../render/faces';
 import type { Part } from '../ui/parts';
 import type { Game } from './game';
+import type { Guise } from './hero';
 
 /** How the camera frames someone: the height it looks at (of someone of usual size), how much it shows from top to bottom, and how far it stands off, in metres. */
 const VIEWS = { whole: { mid: 0.93, seen: 2.2, d: 3.1 }, head: { mid: 1.64, seen: 0.68, d: 1.25 }, face: { mid: 1.658, seen: 0.42, d: 1.1 } };
@@ -22,7 +23,7 @@ export function partAt(g: Pick<Game, 'player' | 'cam'>, px: number, py: number, 
 
 /** The view of someone who is being made: the camera in front of them, and small pictures of the faces to pick from. */
 export class Mirror {
-  on = false; view: View = 'whole'; /** What they do not wear while their head is in view. */ bare: Partial<Appearance> | null = null; private dirty = false; private now: { mid: number; seen: number; d: number; list: number } | null = null; private queue: { face: number; done: (face: number, picture: HTMLCanvasElement) => void }[] = [];
+  on = false; view: View = 'whole'; /** What they do not wear while their head is in view. */ bare: Partial<Appearance> | null = null; private dirty = false; private now: { mid: number; seen: number; d: number; list: number } | null = null; private queue: { face?: number; guise?: Guise; done: (picture: HTMLCanvasElement) => void }[] = [];
   constructor(private g: Game) {}
   /** Look at another part of them, from the front. */
   look(view: View) { this.view = view; this.g.creatorYaw = 0; const a = profile.getState().look.accessory; this.bare = view !== 'whole' && a & HATS ? { accessory: a & ~HATS } : null; this.dirty = true; }
@@ -36,14 +37,17 @@ export class Mirror {
   }
   /** A soft light from beside the camera, as in a photo studio. */
   lamp(l: THREE.SpotLight) { const p = this.g.player.pos, a = FROM - 0.35; l.position.set(p.x + Math.sin(a) * 3, p.y + 2.3, p.z + Math.cos(a) * 3); l.target.position.set(p.x, p.y + 1.35, p.z); l.target.updateMatrixWorld(); l.intensity = 5; }
-  private frame(mid: number, seen: number, d: number) { const p = this.g.player, c = this.g.cam.cam, y = p.pos.y + mid; c.position.set(p.pos.x + Math.sin(FROM) * d, y + d * 0.03, p.pos.z + Math.cos(FROM) * d); c.lookAt(p.pos.x, y, p.pos.z); c.fov = (Math.atan(seen / 2 / d) * 360) / Math.PI; c.updateProjectionMatrix(); }
+  private frame(mid: number, seen: number, d: number, from = FROM) { const p = this.g.player, c = this.g.cam.cam, y = p.pos.y + mid; c.position.set(p.pos.x + Math.sin(from) * d, y + d * 0.03, p.pos.z + Math.cos(from) * d); c.lookAt(p.pos.x, y, p.pos.z); c.fov = (Math.atan(seen / 2 / d) * 360) / Math.PI; c.updateProjectionMatrix(); }
   /** Have a small picture taken of this person with every ready-made face. They come in one by one. */
-  portraits(done: (face: number, picture: HTMLCanvasElement) => void) { this.queue = Array.from({ length: FACES + 1 }, (_, face) => ({ face, done })); }
+  portraits(done: (face: number, picture: HTMLCanvasElement) => void) { this.queue = Array.from({ length: FACES + 1 }, (_, face) => ({ face, done: (c) => done(face, c) })); }
+  /** And one of them as this hero, head and shoulders. */
+  portrait(guise: Guise, done: (picture: HTMLCanvasElement) => void) { if (!this.queue.some((q) => q.guise?.form === guise.form)) this.queue.push({ guise, done }); }
+  /** Nobody waits for pictures any more. */ forget() { this.queue = []; }
   /** Take the next one, if there is any. `draw` draws the scene as it is now. Afterwards everything is as it was, except what is on the canvas. */
   picture(draw: () => void) {
-    const q = this.queue.shift(); if (!q) return false; const g = this.g, p = g.player, c = g.cam.cam, was = { look: p.clothes, h: p.heading, at: c.position.clone(), turn: c.quaternion.clone(), fov: c.fov, view: c.view && { ...c.view } }, { width: w, height: h } = g.canvas, side = Math.min(w, h);
-    p.clothes = lookFrom({ ...profile.getState().look, accessory: 0, face: q.face ? [q.face, ...SLIDERS.map(() => 0)] : undefined }); p.heading = FROM + TURN; c.clearViewOffset(); this.frame(VIEWS.face.mid * p.look.scale, (0.3 * h) / side, 1.1); c.updateMatrixWorld(); draw();
+    /* a 3D model may still be on its way: whoever looks like it has to wait */ const n = this.queue.findIndex((k) => !k.guise?.form.model || this.g.chars.avatars.state(k.guise.form.model) !== 'soon'), q = n < 0 ? undefined : this.queue.splice(n, 1)[0]; if (!q) return false; const g = this.g, p = g.player, c = g.cam.cam, was = { look: p.clothes, h: p.heading, at: c.position.clone(), turn: c.quaternion.clone(), fov: c.fov, view: c.view && { ...c.view } }, { width: w, height: h } = g.canvas, side = Math.min(w, h);
+    const fit = g.fitting, worn = fit?.guise; if (q.guise) { const k = q.guise.form.model ? q.guise.form.model.high / 1.8 : p.look.scale; fit.guise = q.guise; p.heading = fit.front + TURN; c.clearViewOffset(); this.frame(1.52 * k, (0.92 * k * h) / side, 1.3 * k, fit.front); } else { p.clothes = lookFrom({ ...profile.getState().look, accessory: 0, face: q.face ? [q.face, ...SLIDERS.map(() => 0)] : undefined }); p.heading = FROM + TURN; c.clearViewOffset(); this.frame(VIEWS.face.mid * p.look.scale, (0.3 * h) / side, 1.1); } c.updateMatrixWorld(); draw();
     const to = document.createElement('canvas'); to.width = to.height = SMALL; to.getContext('2d')!.drawImage(g.canvas, (w - side) / 2, (h - side) / 2, side, side, 0, 0, SMALL, SMALL);
-    p.clothes = was.look; p.heading = was.h; c.position.copy(was.at); c.quaternion.copy(was.turn); c.fov = was.fov; if (was.view?.enabled) c.setViewOffset(was.view.fullWidth, was.view.fullHeight, was.view.offsetX, was.view.offsetY, was.view.width, was.view.height); else c.updateProjectionMatrix(); c.updateMatrixWorld(); q.done(q.face, to); return true;
+    p.clothes = was.look; if (q.guise) fit.guise = worn; p.heading = was.h; c.position.copy(was.at); c.quaternion.copy(was.turn); c.fov = was.fov; if (was.view?.enabled) c.setViewOffset(was.view.fullWidth, was.view.fullHeight, was.view.offsetX, was.view.offsetY, was.view.width, was.view.height); else c.updateProjectionMatrix(); c.updateMatrixWorld(); q.done(to); return true;
   }
 }

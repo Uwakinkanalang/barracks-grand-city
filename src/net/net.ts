@@ -18,6 +18,7 @@ import { DODGE, MOVES, REEL, type Move } from '../render/moves';
 import { REPOSE, Rig, lookFrom, type Look, type Stance } from '../render/characters';
 import { heroLook } from '../render/herolook';
 import { VEHICLES } from '../render/vehicles';
+import { vault } from '../render/avatars';
 import { album } from '../world/pieces';
 import { KEPT, spoken, type Said } from './chat';
 import { mine, outdated } from './version';
@@ -147,14 +148,14 @@ export class Net {
   private saw(id: string, s: State) { const p = this.people.get(id); if (!p || id === this.me) return; let r = this.remotes.get(id); if (!r) this.remotes.set(id, (r = new Remote(this.g, id, p.name, p.look))); r.push(s); }
   private handle(m: any) {
     const g = this.g, H = g.hud; switch (m.t) {
-      case 'welcome': album.from(this.url); this.me = m.you; this.room = m.room || []; for (const p of m.people) this.who(p); for (const [id, s] of m.states) this.saw(id, s); g.streets.slots(m.slots || []); g.tv.again(); g.syncClock(m.hour, true); this.tell(m.now); this.version(m.build); g.admin.welcome(m.rank || ''); g.speedster.welcome(m.flash); g.hero.welcome(m.cast); g.admin.sets(m.world); if (settings.getState().calm) this.send({ t: 'calm', on: true }); if (!teller.live) for (const w of pendingWires(this.city)) this.send({ t: 'wire', id: w.id, to: w.to, amount: w.amount }); break;
+      case 'welcome': album.from(this.url); vault.from(this.url); this.me = m.you; this.room = m.room || []; for (const p of m.people) this.who(p); for (const [id, s] of m.states) this.saw(id, s); g.streets.slots(m.slots || []); g.tv.again(); g.syncClock(m.hour, true); this.tell(m.now); this.version(m.build); g.admin.welcome(m.rank || ''); g.speedster.welcome(m.flash); g.hero.welcome(m.cast); g.admin.sets(m.world); if (settings.getState().calm) this.send({ t: 'calm', on: true }); if (!teller.live) for (const w of pendingWires(this.city)) this.send({ t: 'wire', id: w.id, to: w.to, amount: w.amount }); break;
       case 'person': { const old = this.people.get(m.p.id); this.who(m.p); g.life.repaint(m.p.id); if (m.p.id !== this.me && !!old?.on !== m.p.on) H.toast(m.p.on ? `${m.p.name} joined the city` : `${m.p.name} left the city`); break; }
       case 'hit': g.company.hear(m); break; case 'greet': g.company.greet(m); break; case 'tie': g.company.tied(m); break; case 'bed': g.slumber.refused(); break; case 'treat': g.treats.heard(m); break; case 'passed': g.treats.passed(m); break; case 'pantry': g.hosts.asked(m); break; case 'served': g.hosts.served(m); break;
       case 's': for (const [id, s] of m.s) this.saw(id, s); break;
       case 'w': case 'taken': case 'blow': case 'din': case 'anew': case 'slot': g.streets.hear(m); break;
       case 'hoop': g.hoops.hear(m); break;
       case 'clock': g.syncClock(m.hour, !!m.set); this.tell(m.now); this.version(m.build); break;
-      case 'order': g.admin.order(m); break; case 'flash': g.speedster.heard(m); break; case 'hero': g.hero.heard(m); break; case 'used': g.hero.used(m); break; case 'beam': g.feats.beamed(m); break; case 'iced': g.feats.iced(m); break; case 'lifted': g.feats.lifted(m); break; case 'tossed': g.feats.tossed(m); break; case 'flashes': g.admin.flashes(m); break; case 'world': g.admin.sets(m); break; case 'giant': g.giant.news(m); break; case 'shout': H.shout(m.text); g.audio.ui('star'); break;
+      case 'order': g.admin.order(m); break; case 'flash': g.speedster.heard(m); break; case 'hero': g.hero.heard(m); break; case 'cast': g.hero.cast(m); break; case 'heroes': g.admin.heroes(m); break; case 'library': g.admin.answered(m); break; case 'used': g.hero.used(m); break; case 'beam': g.feats.beamed(m); break; case 'iced': g.feats.iced(m); break; case 'lifted': g.feats.lifted(m); break; case 'tossed': g.feats.tossed(m); break; case 'flashes': g.admin.flashes(m); break; case 'world': g.admin.sets(m); break; case 'giant': g.giant.news(m); break; case 'shout': H.shout(m.text); g.audio.ui('star'); break;
       case 'rank': if (g.admin.ranked(m.rank)) { H.toast(`${m.by || 'Whoever runs the city'} made you an admin. Type / in the chat, or open Admin in the menu`, 'good'); g.audio.ui('star'); } else if (!m.rank) H.toast('You are no longer an admin', 'warn'); break;
       case 'chat': this.room = [...this.room.slice(1 - KEPT), { from: m.from, name: m.name, text: m.text, at: m.at || Date.now() + cityClock.skew }]; H.social.line(m.name, m.text, m.from === this.me); g.phone.ui.draw(); break;
       case 'book': this.book = { ...blank(), ...m }; g.phone.ui.draw(); break;
