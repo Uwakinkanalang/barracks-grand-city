@@ -27,6 +27,8 @@ export function createStreets({ online, send, truce = HOLD, hush = HUSH }) {
   const heir = (t) => { let best = '', far = t.man ? 110 : 225; const now = Date.now(); for (const [id, c] of online) { const p = place(c), d = p && !p.in && id !== t.host && now - eye(id).at < 2600 ? gap(p, t.e[1], t.e[3]) : 1e9; if (d < far) { far = d; best = id; } } return best; };
   const living = (t) => !t.keep && (t.man ? t.e[6] !== 'dead' && t.e[6] !== 'down' : !(t.e[10] & 24)), let_ = (id) => { for (const t of [...things.values()]) if (t.host === id) { const by = living(t) ? heir(t) : ''; if (by) give(t, by); else forget(t); } if (helis.delete(id)) for (const q of eyes.values()) if (q.choppers.delete(id)) q.gone.push('@' + id); };
   return {
+    /** Whether somebody's game has said something in the last moments. One that is minimised does not. */
+    awake: (id) => Date.now() - (eyes.get(id)?.at || 0) < 2600,
     slots() { const now = Date.now(); for (const [i, s] of spots) if (s.until < now) spots.delete(i); return [...spots].map(([i, s]) => [i, Math.ceil((s.until - now) / 1000)]); },
     on: {
       w(c, m) {

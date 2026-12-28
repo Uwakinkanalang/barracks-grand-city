@@ -22,6 +22,7 @@ import { Login } from './discord.mjs';
 import { COURT, createCourt } from './hoops.mjs';
 import { createRooms } from './hotel.mjs';
 import { createStreets } from './streets.mjs';
+import { createGiant } from './giant.mjs';
 import { WISHES, createTogether } from './together.mjs';
 import { least, stock } from './pantry.mjs';
 import { Photos } from './photos.mjs';
@@ -95,7 +96,7 @@ export async function startServer({ port = 5179, host = 'localhost', dist = path
   /** Whether someone may use the television at home or in a hotel room. */
   const views = (c, home, owner) => (HOTELS.has(home) ? rooms.enters(c.id, home, owner) : uses(c, home, owner));
   /** The cars and people everyone near them sees. */
-  const streets = createStreets({ online, send });
+  const streets = createStreets({ online, send }), giant = createGiant({ online, send, all, awake: streets.awake, real: !!A });
   /** Food on its way between a guest and the owner's fridge. The owner's own game answers, so there is only ever one count of what is in it. */
   const trays = new Map(); let tray = 1;
   const inside = (id, inst) => { const [k, home, owner] = inst.split(':'); return k === 'stay' ? rooms.enters(id, home, owner) : k !== 'home' || owner === id || online.get(id)?.guest === `${home}:${owner}`; };
@@ -103,10 +104,11 @@ export async function startServer({ port = 5179, host = 'localhost', dist = path
   /** Why one player cannot send another money, or nothing if they can. */
   const refuse = (from, to, n) => { const p = pal(to); if (!p || to === from) return 'That account does not exist.'; if (!Number.isInteger(n) || n < 1 || n > LIFE.wire.max) return 'That amount cannot be sent.'; if (p.blocked.includes(from) || blocks(from, to)) return `${p.name} is not taking payments from you.`; if (A) { const [a, b] = [from, to].map((q) => (D.people[q].acct ? A.open(D.people[q].acct).d.kind : '')); if (a !== b || !['game', 'bcash'].includes(a)) return `Only members of the Barracks Discord have Bcash, so you and ${p.name} cannot send each other money.`; } const now = Date.now(); let till = tills.get(from); if (!till || now - till.from > 3600000) tills.set(from, (till = { from: now, sum: 0 })); if (till.sum + n > LIFE.wire.hour) return 'You have sent a lot this hour. Try again later.'; till.sum += n; return ''; };
 
-  const orders = createCommands({ online, D, send, note, all, show, pay, touch: () => world.touch(), log: (s) => { if (!quiet) console.log(s); }, real: !!A, admins, lull });
+  const orders = createCommands({ online, D, send, note, all, show, pay, touch: () => world.touch(), log: (s) => { if (!quiet) console.log(s); }, real: !!A, admins, lull, giant });
 
   const on = {
     cmd: orders.cmd,
+    giant: giant.on,
     // ---- players with an account
     op(c, m) { const o = cleanOp(m.op), me = D.people[c.id], acct = me.acct; if (!acct || !o) return; o.note = text(o.what, 40); if (o.k === 'wire' && !A.open(acct).d.done.some((q) => q.id === o.id) && A.open(acct).d.open?.id !== o.id && !c.ops.has(o.id)) { o.no = refuse(c.id, o.x, o.n); o.to = own(D.people, o.x)?.acct; o.note = `${me.name} to ${own(D.people, o.x)?.name || ''}`; } if (c.ops.has(o.id)) return; c.ops.add(o.id); A.run(acct, o).then((r) => { if (r.ok && !r.again) { if (o.k === 'wire') pay(o.x, r.n, 'gift', me.name, c.id); if (['home', 'sell', 'biz', 'up'].includes(o.k)) { me.homes = homesOf(me, me.homes); me.biz = bizOf(me, me.biz); world.touch(); show(c.id); } } cash(acct, r); }).catch(() => {}).finally(() => c.ops.delete(o.id)); },
     save(c, m) { const p = D.people[c.id]; if (p.acct) A.save(p.acct, m.s); },
@@ -180,7 +182,7 @@ export async function startServer({ port = 5179, host = 'localhost', dist = path
     const greet = (m, name, user, known = false) => {
         const id = world.person(user ? 'discord:' + user.id : crypto.createHash('sha256').update(m.token).digest('hex')), old = online.get(id); if (user) D.people[id].acct = user.id; if (orders.barred(id)) return ws.close(4007, 'You are banned from this city.'); if (!old && online.size >= MAX_PLAYERS) return ws.close(4003, 'This city is full.'); if (!known && Object.entries(D.people).some(([q, p]) => q !== id && online.has(q) && p.name.toLowerCase() === name.toLowerCase())) return ws.close(4002, 'Someone online already uses that name.'); if (old) { old.ws.close(4004, 'You joined from another window.'); online.delete(id); }
         clearTimeout(hello); const p = D.people[id]; p.name = name; p.seen = Date.now(); c = { id, ws, state: null, fresh: false, due: false, said: 0, guest: '', ops: new Set(), beats: 0, here: ws.here }; online.set(id, c); const had = user && A.open(user.id).d.save; p.look = cleanLook(had && !m.look?.skin ? had.look : m.look); p.homes = homesOf(p, had ? { ...had.homes, ...m.homes } : m.homes); p.biz = bizOf(p, m.biz); rooms.stay(c, m.stay); world.touch();
-        send(id, { t: 'welcome', ...(user ? { acct: { ...A.view(user.id), named: known, save: had, at: A.open(user.id).d.saved || 0 } } : {}), you: id, ...(orders.rank(id) ? { rank: orders.rank(id) } : {}), world: orders.world, hour: D.hour, now: Date.now(), people: Object.keys(D.people).filter((q) => q !== id).map(pub), states: [...online].filter(([q, k]) => q !== id && k.state && !k.ghost).map(([q, k]) => [q, k.state]), room: D.room.filter((q) => !blocks(id, q.from)), slots: streets.slots() }); show(id); papers(id); book(id); rooms.keys(id); send(id, { t: 'hoop', ...court.view(), e: [] }); for (const k of D.contracts.filter((q) => q.owner === id && !p.biz[q.biz])) endJob(k); for (const b of D.mail[id] || []) { b.sent = true; send(id, { t: 'pay', ...b }); } if (!quiet) console.log(`${online.size} online`); return;
+        send(id, { t: 'welcome', ...(user ? { acct: { ...A.view(user.id), named: known, save: had, at: A.open(user.id).d.saved || 0 } } : {}), you: id, ...(orders.rank(id) ? { rank: orders.rank(id) } : {}), world: orders.world, hour: D.hour, now: Date.now(), people: Object.keys(D.people).filter((q) => q !== id).map(pub), states: [...online].filter(([q, k]) => q !== id && k.state && !k.ghost).map(([q, k]) => [q, k.state]), room: D.room.filter((q) => !blocks(id, q.from)), slots: streets.slots() }); giant.meet(id); show(id); papers(id); book(id); rooms.keys(id); send(id, { t: 'hoop', ...court.view(), e: [] }); for (const k of D.contracts.filter((q) => q.owner === id && !p.biz[q.biz])) endJob(k); for (const b of D.mail[id] || []) { b.sent = true; send(id, { t: 'pay', ...b }); } if (!quiet) console.log(`${online.size} online`); return;
       }
     ws.on('close', () => { clearInterval(refill); clearTimeout(hello); if (!c || online.get(c.id) !== c) return; online.delete(c.id); if (c.state) strolls(c.state[9]); us.gone(c.id); streets.gone(c.id); goes(c); rooms.gone(c.id); if (orders.rank(c.id) || c.here) orders.gone(c); for (const [k, q] of trays) if (q.from === c.id || q.to === c.id) { trays.delete(k); if (q.to === c.id) send(q.from, { t: 'served', id: q.id, took: {}, kept: {} }); } for (const k of [...tvs.keys()]) if (k.endsWith(':' + c.id)) { tvs.delete(k); watch(k); } D.people[c.id].seen = Date.now(); if (D.people[c.id].acct) A.rest(D.people[c.id].acct); for (const [k, a] of asks) if (a.to === c.id || a.from === c.id) asks.delete(k); show(c.id); world.touch(); if (!quiet) console.log(`${online.size} online`); });
   });
@@ -188,7 +190,7 @@ export async function startServer({ port = 5179, host = 'localhost', dist = path
   /** Players out of sight only need a dot on the map, so they are sent once a second. That is most of the traffic in a busy city. */
   const sees = (a, b) => !a.state || Math.hypot(a.state[0] - b.state[0], a.state[2] - b.state[2]) < SIGHT;
   let beat = 0, turn = 0, last = Date.now(), swept = 0; const loop = setInterval(() => {
-    court.tick(); told(); streets.tick(); const now = Date.now(), map = ++turn % 15 === 0; for (const [, c] of online) if (c.fresh) c.due = true; const moved = [...online].filter(([, c]) => !c.ghost && (map ? c.due : c.fresh)); D.hour = (D.hour + (now - last) / 60000) % 24; last = now; // an in-game hour passes every minute
+    court.tick(); told(); streets.tick(); giant.tick(); const now = Date.now(), map = ++turn % 15 === 0; for (const [, c] of online) if (c.fresh) c.due = true; const moved = [...online].filter(([, c]) => !c.ghost && (map ? c.due : c.fresh)); D.hour = (D.hour + (now - last) / 60000) % 24; last = now; // an in-game hour passes every minute
     if (moved.length) { for (const [id, c] of online) { const s = moved.filter(([q, k]) => q !== id && (map || sees(c, k))).map(([q, k]) => [q, k.state]); if (s.length && c.ws.readyState === 1 && c.ws.bufferedAmount < 262144) c.ws.send(JSON.stringify({ t: 's', s })); } for (const [, c] of moved) { c.fresh = false; if (map) c.due = false; } }
     if (photos && now - swept > 900000) { swept = now; photos.sweep(Object.values(D.people).flatMap(hung)); } if (now - beat > 10000) { beat = now; rooms.sweep(now); orders.sweep(now); all({ t: 'clock', hour: D.hour, now }); for (const [k, a] of asks) if (now - a.at > ASK_MS) { asks.delete(k); send(a.to, { t: 'unask', id: k }); note(a.from, `${D.people[a.to]?.name || 'They'} did not answer.`, 'warn'); } for (const [, c] of online) { if (!c.ws.alive) { c.ws.terminate(); continue; } c.ws.alive = false; c.ws.ping(); } if (online.size) world.touch(); if (A) for (const [id, c] of online) { const acct = D.people[id].acct; A.earned(acct, 1 / 6); if (++c.beats % 4 === 0) on.balance(c); } }
   }, TICK);

@@ -49,10 +49,49 @@ describe('who is an admin', () => {
 describe('changing the city for everyone', () => {
   it('sets the time, by number or by name', async () => { const [a, b] = await crowd('Kai'); for (const [w, h] of [['21', 21], ['0', 0], ['6:30', 6.5], ['noon', 12], ['night', 22], ['Morning', 8], ['evening', 18.5]]) { a.cmd('/time ' + w); expect((await b.get('clock', (m) => Math.abs(m.hour - h) < 0.02)).hour).toBeCloseTo(h, 1); } a.cmd('/time 25'); await a.said(/0 to 23/); a.cmd('/time'); await a.said(/0 to 23/); await b.none('clock', 60, (m) => m.set); });
   it('sets the weather and the gravity, also for whoever comes in later', async () => {
-    const [a, b] = await crowd('Kai'); a.cmd('/weather storm'); expect(await b.get('world')).toMatchObject({ weather: 'storm', gravity: 1 }); a.cmd('/gravity moon'); const m = await b.get('world'); expect(m.weather).toBe('storm'); expect(m.gravity).toBeLessThan(0.3); expect(m.gravity).toBeGreaterThan(0.05); const c = new Player('Late'); expect((await c.join()).world).toEqual({ weather: 'storm', gravity: m.gravity }); a.cmd('/weather auto'); expect((await c.get('world')).weather).toBeNull(); a.cmd('/gravity normal'); expect((await c.get('world')).gravity).toBe(1); a.cmd('/weather frogs'); await a.said(/clear/); await b.none('world', 60, (q) => q.weather === 'frogs');
+    const [a, b] = await crowd('Kai'); a.cmd('/weather storm'); expect(await b.get('world')).toMatchObject({ weather: 'storm', gravity: 1 }); a.cmd('/gravity moon'); const m = await b.get('world'); expect(m.weather).toBe('storm'); expect(m.gravity).toBeLessThan(0.3); expect(m.gravity).toBeGreaterThan(0.05); const c = new Player('Late'); expect((await c.join()).world).toEqual({ weather: 'storm', gravity: m.gravity, zombies: false }); a.cmd('/weather auto'); expect((await c.get('world')).weather).toBeNull(); a.cmd('/gravity normal'); expect((await c.get('world')).gravity).toBe(1); a.cmd('/weather frogs'); await a.said(/clear/); await b.none('world', 60, (q) => q.weather === 'frogs');
   });
   it('goes back to normal by itself a while after the last admin left', async () => { await boot({ owner: true, lull: 40 }); const a = new Player('Boss', HERE), b = new Player('Kai'); await a.join(); await b.join(); a.cmd('/weather storm'); await b.get('world'); await b.none('world', 150); await a.leave(); expect(await b.get('world', () => true, 12000)).toMatchObject({ weather: null, gravity: 1 }); }, 15000);
   it('shows a message to everyone', async () => { const l = await crowd('Kai', 'Lee'); l[0].cmd('/say Race at the monument <b>now</b>!'); for (const p of l) expect(await p.get('shout')).toEqual({ t: 'shout', text: 'Race at the monument <b>now</b>!' }); l[0].cmd('/say   '); await l[0].said(/message/i); });
+});
+
+describe('zombies', () => {
+  it('take over the streets for everyone, until the same command calls them off', async () => {
+    const [a, b] = await crowd('Kai'); a.cmd('/zombies'); expect(await b.get('world')).toMatchObject({ zombies: true }); const c = new Player('Late'); expect((await c.join()).world.zombies).toBe(true); a.cmd('/weather fog'); expect(await b.get('world')).toMatchObject({ zombies: true, weather: 'fog' }); a.cmd('/zombies'); expect(await b.get('world')).toMatchObject({ zombies: false, weather: 'fog' });
+  });
+  it('do not stay once the last admin has been gone for a while', async () => { await boot({ owner: true, lull: 40 }); const a = new Player('Boss', HERE), b = new Player('Kai'); await a.join(); await b.join(); a.cmd('/zombies'); await b.get('world'); await a.leave(); expect(await b.get('world', () => true, 12000)).toMatchObject({ zombies: false }); }, 15000);
+});
+
+describe('a giant in the city', () => {
+  const G = LIFE.giant, walk = (x, z, n = 0, act = 'walk') => ({ t: 'giant', s: [x, z, 0.5, 2, act, n] }), giant = (p, ok = () => true, ms) => p.get('giant', ok, ms);
+  /** Admin and friends out in the street, with the giant next to the first of them. */
+  const summon = async (...names) => { const l = await crowd(...names); for (const [i, p] of l.entries()) p.send(at(10 + i * 12, 20)); await wait(90); l[0].cmd('/monster'); const m = await giant(l[0]); expect(m).toMatchObject({ host: l[0].id, max: Math.min(G.most, G.hp + G.more * names.length) }); expect(m.hp).toBe(m.max); l[0].send(walk(40, 20)); for (const p of l.slice(1)) expect(await giant(p)).toMatchObject({ id: m.id, host: l[0].id, s: [40, 20, 0.5, 2, 'walk', 0] }); return [...l, m]; };
+  it('comes to the admin who calls it, and everyone sees the same one', async () => {
+    const [a, b] = await summon('Kai'); a.send(walk(42, 21, 1, 'stomp')); expect((await giant(b)).s).toEqual([42, 21, 0.5, 2, 'stomp', 1]); const c = new Player('Late'); await c.join(); expect(await giant(c)).toMatchObject({ host: a.id, s: [42, 21, 0.5, 2, 'stomp', 1] }); b.send(walk(300, 300)); await b.none('giant', 100, (m) => m.s?.[0] === 300); await c.none('giant', 20, (m) => m.s?.[0] === 300);
+  });
+  it('never says who called it', async () => { const [, b] = await summon('Kai'); expect(JSON.stringify(b.log.filter((m) => !['person', 's', 'w'].includes(m.t)))).not.toMatch(/boss|admin|command/i); });
+  it('grows weaker with every hit, for everyone, but not faster than a weapon could', async () => {
+    const [a, b, m] = await summon('Kai'); b.send({ t: 'giant', hit: 200 }); expect((await giant(a, (q) => q.hp !== undefined)).hp).toBe(m.max - 200); for (let i = 0; i < 40; i++) b.send({ t: 'giant', hit: 99999 }); await wait(150); const l = a.log.filter((q) => q.t === 'giant' && q.hp !== undefined); expect(l.at(-1).hp).toBeGreaterThan(m.max - 200 - 1700); for (const hit of [-50, 'x', null, NaN]) a.send({ t: 'giant', hit }); await wait(80); expect(b.log.filter((q) => q.t === 'giant' && q.hp !== undefined).at(-1).hp).toBeLessThan(m.max);
+  });
+  it('takes no harm from someone far away or indoors', async () => { const [a, b, m] = await summon('Kai'); b.send(at(900, 20)); await wait(80); b.send({ t: 'giant', hit: 200 }); b.send(at(2000, 0, 'loft:x', [30, 20])); await wait(80); b.send({ t: 'giant', hit: 200 }); await a.none('giant', 120, (q) => q.hp < m.max); });
+  it('falls once it has had enough, and leaves money to each of those who fought it', async () => {
+    const [a, b, c, m] = await summon('Kai', 'Lee'); let left = m.max; for (const end = Date.now() + 14000; left > 0 && Date.now() < end; await wait(120)) { for (const p of [a, b]) p.send({ t: 'giant', hit: 150 }); const q = b.log.filter((k) => k.t === 'giant' && k.hp !== undefined).at(-1); if (q) left = q.hp; if (b.log.some((k) => k.gone)) break; }
+    for (const [p, pay] of [[a, G.pay], [b, G.pay], [c, 0]]) expect(await giant(p, (q) => q.gone)).toMatchObject({ id: m.id, gone: 'fell', pay }); a.log = []; a.send({ t: 'giant', hit: 50 }); a.send(walk(1, 1)); await a.none('giant', 80);
+  }, 20000);
+  it('goes away when it is called off', async () => { const [a, b, m] = await summon('Kai'); a.cmd('/monster'); expect(await giant(b, (q) => q.gone)).toEqual({ t: 'giant', id: m.id, gone: 'left', pay: 0 }); a.cmd('/monster'); expect((await giant(a, (q) => q.host)).id).not.toBe(m.id); });
+  it('goes on in the game of whoever is closest when the one who moved it leaves, goes quiet or goes inside', async () => {
+    const [a, b, c, m] = await summon('Kai', 'Lee'); await a.leave(); expect(await giant(c, (q) => q.host)).toMatchObject({ id: m.id, host: c.id, s: [40, 20, 0.5, 2, 'walk', 0] }); expect((await giant(b, (q) => q.host)).host).toBe(c.id); c.send(walk(44, 20)); await giant(b, (q) => q.s?.[0] === 44);
+    expect((await giant(b, (q) => q.host, 5000)).host, 'nothing heard for a while').toBe(b.id); const end = Date.now() + 700, beat = async () => { while (Date.now() < end) { b.send(walk(44, 20)); await wait(60); } }; await beat(); c.send({ t: 'w' }); await wait(30); c.log = []; b.send(at(2000, 0, 'loft:x', [30, 20])); b.send(walk(45, 20)); expect((await giant(c, (q) => q.host, 5000)).host, 'gone inside').toBe(c.id);
+  }, 15000);
+  it('does not stay once the last admin has been gone for a while, or for ever', async () => {
+    await boot({ owner: true, lull: 40 }); const a = new Player('Boss', HERE), b = new Player('Kai'); for (const p of [a, b]) { await p.join(); p.send(at(10, 20)); } await wait(80); a.cmd('/monster'); await giant(a); a.send(walk(20, 20)); await giant(b); await a.leave(); expect(await giant(b, (q) => q.gone, 12000)).toMatchObject({ gone: 'left' });
+  }, 15000);
+  it('carries no Bcash if the last one that did was only just here', async () => {
+    const bot = await standinBot(), disc = await standinDiscord(), BABY = '100000000000000007'; bot.wallets.set(BABY, 100); await boot({ admins: [BABY], discord: { id: 'app', secret: 'hush', site: disc.url }, bcash: { url: bot.url, secret: 'quiet' }, pause: 15 });
+    const url = `http://127.0.0.1:${srv.port}`, cookies = (r) => r.headers.getSetCookie().map((c) => c.split(';')[0]).filter((c) => !c.endsWith('=')).join('; '), go = (p, cookie = '') => fetch(url + p, { redirect: 'manual', headers: { cookie } }), one = await go('/auth/discord'), s = new URL(one.headers.get('location')).searchParams.get('state'), a = new Player('Whoever', { cookie: cookies(await go(`/auth/discord/back?code=${BABY}&state=${s}`, cookies(one))), host: 'city.example' });
+    await a.join(); a.send(at(10, 20)); await wait(80); a.cmd('/monster'); expect((await giant(a)).cash).toBe(true); a.cmd('/monster'); await giant(a, (q) => q.gone); a.cmd('/monster'); expect((await giant(a)).cash, 'nobody has beaten the first one').toBe(true); a.send(walk(20, 20));
+    for (const end = Date.now() + 14000; Date.now() < end && !a.log.some((k) => k.gone); await wait(110)) a.send({ t: 'giant', hit: 150 }); expect((await giant(a, (q) => q.gone)).pay).toBe(G.pay); a.log = []; a.cmd('/monster'); expect((await giant(a, (q) => q.host)).cash).toBe(false); await a.said(/no money/i); await a.leave(); await bot.stop(); await disc.stop();
+  }, 30000);
 });
 
 describe('doing something to one player, or to all', () => {
