@@ -41,7 +41,7 @@ const FACADE_PARS = /* glsl */`
 uniform sampler2DArray uFacade,uRelief,uLights;
 varying vec2 vFuv; flat varying float vLayer; flat varying float vSeed; varying vec3 vWN;
 float h21(vec2 p){ p=fract(p*vec2(123.34,456.21)); p+=dot(p,p+45.32); return fract(p.x*p.y); }
-vec4 facTex; float glassMask,facReveal; vec3 facT;
+vec4 facTex; float glassMask,facReveal; vec3 facT,facRel;
 float vn2(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h21(i),h21(i+vec2(1,0)),f.x),mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x),f.y); } vec2 facCell; float facHash;
 vec3 roomColor(vec2 cell, vec2 f, vec3 d, float hsh){
   vec3 p=vec3(f,0.0); d.z=max(d.z,0.05); d.xy+=vec2(1e-4);
@@ -79,7 +79,8 @@ ${o.facade ? FACADE_PARS : ''}
 ${o.fragPars || ''}`);
     if (o.facade) {
       f = f.replace('#include <map_fragment>', `
-bool plain=abs(vLayer-10.)<.5; vec2 fdx=dFdx(vFuv)*.5,fdy=dFdy(vFuv)*.5; facTex=plain?vec4(.83,.82,.79,0.):textureGrad(uFacade,vec3(vFuv*.5,vLayer),fdx,fdy); glassMask=facTex.a; facReveal=1.; facT=abs(vWN.y)<.9?normalize(cross(vec3(0,1,0),vWN)):vec3(1,0,0); float facD=length(vWPos-cameraPosition);
+bool plain=abs(vLayer-10.)<.5; facT=abs(vWN.y)<.9?normalize(cross(vec3(0,1,0),vWN)):vec3(1,0,0); vec2 facUv=plain?(abs(vWN.y)<.9?vec2(dot(vWPos,facT),vWPos.y):vWPos.xz)*.147+vSeed:vFuv*.5; // trim has no windows to line up with, so its plaster runs on from piece to piece
+vec2 fdx=dFdx(facUv),fdy=dFdy(facUv); facTex=textureGrad(uFacade,vec3(facUv,vLayer),fdx,fdy); glassMask=plain?0.:facTex.a; facReveal=1.; float facD=length(vWPos-cameraPosition);
 if(glassMask>.5&&facD<40.&&abs(vWN.y)<.5){ // windows sit back in the wall; coarse texture levels keep the search cheap
  vec3 V=normalize(vWPos-cameraPosition); vec2 mv=vec2(dot(V,facT),V.y)/max(.18,-dot(V,vWN))*.062*smoothstep(40.,26.,facD); float lod=clamp(log2(facD*.3),0.,5.); bool hit=false; vec2 uvp=vFuv+mv;
  for(int i=1;i<=3;i++){ vec2 q=vFuv+mv*float(i)*.3333; if(textureLod(uFacade,vec3(q*.5,vLayer),lod).a<.5){ hit=true; uvp=q; facReveal=.4+.17*float(i); break; } }
@@ -90,10 +91,12 @@ vec3 wallC=facTex.rgb*vColor.rgb*grime;
 vec3 glassC=facTex.rgb*mix(vec3(1.0),vColor.rgb,.5);
 diffuseColor.rgb=mix(wallC,glassC,glassMask);`)
         .replace('#include <color_fragment>', '')
-        .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor=mix(mix(.9,.55,uWet),.07+.1*facHash,glassMask);')
+        .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+facRel=vec3(.5,.5,.9); if(facD<46.&&glassMask<.9&&facReveal>.99) facRel=mix(facRel,textureGrad(uRelief,vec3(facUv,vLayer),fdx,fdy).xyz,smoothstep(46.,24.,facD)); // slope of the wall, and how matt it is
+roughnessFactor=mix(mix(facRel.z,facRel.z*.6,uWet),.07+.1*facHash,glassMask);`)
         .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor=glassMask*(vLayer<1.5?.82:.45);')
         .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
-if(!plain&&facD<46.&&glassMask<.9&&abs(vWN.y)<.9&&facReveal>.99){ vec3 rn=textureGrad(uRelief,vec3(vFuv*.5,vLayer),fdx,fdy).xyz*2.-1.; float rk=(1.-glassMask)*smoothstep(46.,24.,facD); normal=normalize((viewMatrix*vec4(normalize(vWN*max(rn.z,.2)+facT*rn.x*rk*.9+vec3(0,1,0)*rn.y*rk*.9),0.)).xyz); }`)
+if(facD<46.&&glassMask<.9&&abs(vWN.y)<.9&&facReveal>.99){ vec2 rn=(facRel.xy*2.-1.)*(1.-glassMask)*.9; normal=normalize((viewMatrix*vec4(normalize(vWN*sqrt(max(1.-dot(rn,rn),.06))+facT*rn.x+vec3(0,1,0)*rn.y),0.)).xyz); }`)
         .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
 vec4 lampMap=plain?vec4(0.):textureGrad(uLights,vec3(vFuv*.5,vLayer),fdx,fdy);
 if(lampMap.a>.02) totalEmissiveRadiance+=lampMap.rgb*lampMap.a*uNight*1.5*step(.3,h21(vec2(vSeed*37.,3.7)))*(1.-glassMask*.6);

@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { BRIDGE, CITY_X, CITY_Z, F, ISLAND, bridgeY, groundHeight, type Building, type CityData } from './citymap';
 import { LM, MeshBuilder, U, patch } from '../render/shared';
 import { bounceTexture } from './bounce';
+import { bakedWalls } from '../render/walls';
 import { facadeArray, glowArray, groundTextures, makeCanvas, noiseTexture, type GroundTex } from '../render/textures';
 import { buildSigns } from './signs';
 import { LAND, coastShift } from './land';
@@ -87,13 +88,13 @@ function markings(city: CityData): MeshBuilder {
 
 export function buildCity(city: CityData, anisotropy: number): CityMeshes {
   const group = new THREE.Group(), trimeshes: TriMesh[] = [], noise = noiseTexture();
-  const art = facadeArray(!matchMedia('(pointer: coarse)').matches); U.facade.value = art.color; U.relief.value = art.relief; U.lights.value = glowArray(); U.lightmap.value = lightmap(city); U.shade.value = shadeMap(city); U.bounce.value = bounceTexture(city);
+  const art = bakedWalls() || facadeArray(!matchMedia('(pointer: coarse)').matches); U.facade.value = art.color; U.relief.value = art.relief; U.lights.value = glowArray(); U.lightmap.value = lightmap(city); U.shade.value = shadeMap(city); U.bounce.value = bounceTexture(city);
   const facadeMat = patch(new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.FrontSide }), { key: 'facade', facade: true });
   group.add(...buildingChunks(city, facadeMat));
 
   // Ground surfaces share one shader: large-scale tint variation plus rain puddles.
   const G: Record<GroundTex, MeshBuilder> = { asphalt: new MeshBuilder(), walk: new MeshBuilder(), grass: new MeshBuilder(), tile: new MeshBuilder(), yard: new MeshBuilder(), sand: new MeshBuilder(), wood: new MeshBuilder() };
-  const scale: Record<GroundTex, number> = { asphalt: 9, walk: 6, grass: 5, tile: 8, yard: 11, sand: 9, wood: 1.5 };
+  const scale: Record<GroundTex, number> = { asphalt: 7, walk: 6, grass: 4.2, tile: 8, yard: 9, sand: 7, wood: 1.5 };
   G.asphalt.flat(0, 0, CITY_X * 2 + 16, CITY_Z * 2 + 16, 0);
   for (const e of city.edges) if (e.s === undefined) if (Math.abs((e.x1 + e.x2) / 2) > CITY_X || (e.z1 + e.z2) / 2 < -CITY_Z || e.kind === 'lane') {
     const y = e.kind === 'lane' ? 0.13 : 0.004 + (e.id % 3) * 0.002, ext = e.kind === 'freeway' ? 5 : 0;
@@ -126,7 +127,7 @@ export function buildCity(city: CityData, anisotropy: number): CityMeshes {
     const lum: Record<GroundTex, string> = { asphalt: '.095', walk: '.37', grass: '.12', tile: '.42', yard: '.27', sand: '.55', wood: '.25' }, hard = k === 'asphalt' || k === 'walk' || k === 'tile' || k === 'yard';
     const mat = patch(new THREE.MeshStandardMaterial({ map, normalMap, vertexColors: true, roughness: 0.94, normalScale: new THREE.Vector2(0.7, 0.7) }), {
       key: 'ground' + (hard ? 'h' : 's'), uniforms: { uNoise: { value: noise }, uShade: U.shade }, fragPars: 'uniform sampler2D uNoise,uShade; float puddle;',
-      fragColor: `vec3 nz=vec3(texture2D(uNoise,vWPos.xz*.011).r,texture2D(uNoise,vWPos.xz*.047+.3).r,0.); diffuseColor.rgb*=.72+.36*nz.x+.2*nz.y; { float gd=length(vViewPosition),dk=smoothstep(26.,4.,gd); if(dk>0.){ float d1=dot(texture2D(map,vMapUv*${(scale[k] / 1.7).toFixed(2)}).rgb,vec3(.333)); diffuseColor.rgb*=mix(1.,clamp(d1/${lum[k]},.55,1.6),dk*.8); } } diffuseColor.rgb*=texture2D(uShade,(vWPos.xz-vec2(${LM.x}.,${LM.z}.))/vec2(${LM.w}.,${LM.h}.)+.5).r; puddle=${hard ? 'uWet*smoothstep(.5,.66,nz.y*.65+nz.x*.42)' : '0.0'}; diffuseColor.rgb*=1.0-${hard ? '.45' : '.25'}*uWet-.15*puddle;`,
+      fragColor: `vec3 nz=vec3(texture2D(uNoise,vWPos.xz*.011).r,texture2D(uNoise,vWPos.xz*.047+.3).r,0.); diffuseColor.rgb*=.72+.36*nz.x+.2*nz.y; { float gd=length(vViewPosition),dk=smoothstep(26.,4.,gd); if(dk>0.){ float d1=dot(texture2D(map,vMapUv*${(scale[k] / 1.7).toFixed(2)}).rgb,vec3(.333)); diffuseColor.rgb*=mix(1.,clamp(d1/${lum[k]},.55,1.6),dk*${k === 'asphalt' ? '.4' : '.7'}); } } diffuseColor.rgb*=texture2D(uShade,(vWPos.xz-vec2(${LM.x}.,${LM.z}.))/vec2(${LM.w}.,${LM.h}.)+.5).r; puddle=${hard ? 'uWet*smoothstep(.5,.66,nz.y*.65+nz.x*.42)' : '0.0'}; diffuseColor.rgb*=1.0-${hard ? '.45' : '.25'}*uWet-.15*puddle;`,
       fragRough: hard ? 'roughnessFactor=mix(mix(roughnessFactor,.42,uWet),.04,puddle);' : '',
     });
     const mesh = new THREE.Mesh(G[k].geometry(), mat); mesh.receiveShadow = true; mesh.renderOrder = 2; mesh.name = 'ground-' + k; group.add(mesh);

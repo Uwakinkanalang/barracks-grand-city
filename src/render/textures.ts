@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { Rng } from '../core/math';
 import { F } from '../world/citymap';
+import { bakedGround, wallArray, type GroundTex } from './walls';
 
 const canvas = (w: number, h: number): [HTMLCanvasElement, CanvasRenderingContext2D] => {
   const c = document.createElement('canvas'); c.width = w; c.height = h;
@@ -10,7 +11,7 @@ const speckle = (g: CanvasRenderingContext2D, w: number, h: number, n: number, a
   for (let i = 0; i < n; i++) { const v = rng.chance(0.5) ? 0 : light, s = rng.range(0.6, 2.4); g.fillStyle = `rgba(${v},${v},${v},${rng.next() * a})`; g.fillRect(rng.next() * w, rng.next() * h, s, s); }
 };
 
-/** One layer covers two window bays by two floors. Alpha marks glass, which the shader lights at night. */
+/** The walls painted by hand, for when the pictures of render/walls.ts did not arrive. One layer covers two window bays by two floors. Alpha marks glass, which the shader lights at night. */
 export function facadeArray(sharp = true): { color: THREE.DataArrayTexture; relief: THREE.DataArrayTexture } {
   const S = 512, K = sharp ? 2 : 1, R = S * K, N = 15, data = new Uint8Array(R * R * 4 * N), bumps = new Uint8Array(S * S * 4 * N), rng = new Rng(11), [small, sg] = canvas(S, S); void small;
   for (let layer = 0; layer < N; layer++) {
@@ -51,14 +52,15 @@ export function facadeArray(sharp = true): { color: THREE.DataArrayTexture; reli
     for (let y = 0; y < R; y++) { const s = (R - 1 - y) * R * 4, d = off + y * R * 4; data.set(a.subarray(s, s + R * 4), d); for (let x = 0; x < R; x++) data[d + x * 4 + 3] = b[s + x * 4]; }
     // Relief: pale trim stands proud, mortar and shadow lines sink, glass sits deepest.
     sg.drawImage(gc, 0, 0, S, S); const lo = sg.getImageData(0, 0, S, S).data; sg.drawImage(mc, 0, 0, S, S); const lm = sg.getImageData(0, 0, S, S).data, H = new Float32Array(S * S); for (let i = 0; i < S * S; i++) H[i] = lm[i * 4] > 128 ? 0.02 : 0.35 + (lo[i * 4] * 0.4 + lo[i * 4 + 1] * 0.4 + lo[i * 4 + 2] * 0.2) / 390;
-    const at = (x: number, y: number) => H[((y + S) % S) * S + ((x + S) % S)], bo = layer * S * S * 4; for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) { const yy = S - 1 - y, dx = (at(x - 1, yy) - at(x + 1, yy)) * 1.6, dy = (at(x, yy + 1) - at(x, yy - 1)) * 1.6, l = Math.hypot(dx, dy, 1), d = bo + (y * S + x) * 4; bumps[d] = (dx / l) * 127 + 128; bumps[d + 1] = (dy / l) * 127 + 128; bumps[d + 2] = 255 / l; bumps[d + 3] = 255; }
+    const at = (x: number, y: number) => H[((y + S) % S) * S + ((x + S) % S)], bo = layer * S * S * 4; for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) { const yy = S - 1 - y, dx = (at(x - 1, yy) - at(x + 1, yy)) * 1.6, dy = (at(x, yy + 1) - at(x, yy - 1)) * 1.6, l = Math.hypot(dx, dy, 1), d = bo + (y * S + x) * 4; bumps[d] = (dx / l) * 127 + 128; bumps[d + 1] = (dy / l) * 127 + 128; bumps[d + 2] = 230; /* matt */ bumps[d + 3] = 255; }
   }
-  const mk = (d: Uint8Array<ArrayBuffer>, s: number) => { const t = new THREE.DataArrayTexture(d, s, s, N); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true; return t; }, color = mk(data, R); color.colorSpace = THREE.SRGBColorSpace;
-  return { color, relief: mk(bumps, S) };
+  const color = wallArray(data, R); color.colorSpace = THREE.SRGBColorSpace; return { color, relief: wallArray(bumps, S) };
 }
 
-export type GroundTex = 'asphalt' | 'walk' | 'grass' | 'tile' | 'yard' | 'sand' | 'wood';
+export type { GroundTex };
+/** What the ground is made of: the baked pictures, or painted here if those did not arrive. Two textures of your own to set as you like. */
 export function groundTextures(kind: GroundTex): { map: THREE.Texture; normalMap: THREE.Texture } {
+  const baked = bakedGround(kind); if (baked) return { map: baked.map.clone(), normalMap: baked.normalMap.clone() };
   const S = 512, [c, g] = canvas(S, S), [, h] = canvas(S, S), rng = new Rng(kind.length * 97 + kind.charCodeAt(0));
   const base: Record<GroundTex, string> = { asphalt: '#55565a', walk: '#a9a59c', grass: '#5d7a3a', tile: '#b5ab9b', yard: '#8f8b83', sand: '#dcc79c', wood: '#a88a63' };
   g.fillStyle = base[kind]; g.fillRect(0, 0, S, S); h.fillStyle = '#808080'; h.fillRect(0, 0, S, S);
