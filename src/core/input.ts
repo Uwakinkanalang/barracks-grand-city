@@ -1,8 +1,8 @@
 import { clamp } from './math';
 import { settings } from './store';
 
-export type Action = 'fire' | 'aim' | 'jump' | 'sprint' | 'crouch' | 'enter' | 'interact' | 'reload' | 'next' | 'prev' | 'horn' | 'lights' | 'map' | 'pause' | 'camera' | 'radio' | 'job' | 'yes' | 'no' | 'online' | 'chat' | 'phone' | 'walk' | 'w1' | 'w2' | 'w3' | 'w4' | 'w5' | 'w6' | 'w7';
-const KEYS: Record<string, Action> = { Space: 'jump', ShiftLeft: 'sprint', ShiftRight: 'sprint', KeyC: 'crouch', ControlLeft: 'crouch', KeyF: 'enter', KeyE: 'interact', KeyR: 'reload', KeyQ: 'prev', KeyH: 'horn', KeyL: 'lights', KeyM: 'map', Escape: 'pause', KeyP: 'pause', KeyV: 'camera', KeyN: 'radio', KeyT: 'job', KeyY: 'yes', KeyX: 'no', KeyO: 'online', Enter: 'chat', KeyB: 'phone', KeyZ: 'walk', Digit1: 'w1', Digit2: 'w2', Digit3: 'w3', Digit4: 'w4', Digit5: 'w5', Digit6: 'w6', Digit7: 'w7' };
+export type Action = 'fire' | 'aim' | 'jump' | 'sprint' | 'crouch' | 'enter' | 'interact' | 'reload' | 'next' | 'prev' | 'horn' | 'lights' | 'map' | 'pause' | 'camera' | 'radio' | 'job' | 'yes' | 'no' | 'online' | 'chat' | 'phone' | 'walk' | 'power' | 'sight' | 'grab' | 'w1' | 'w2' | 'w3' | 'w4' | 'w5' | 'w6' | 'w7';
+const KEYS: Record<string, Action> = { Space: 'jump', ShiftLeft: 'sprint', ShiftRight: 'sprint', KeyC: 'crouch', ControlLeft: 'crouch', KeyF: 'enter', KeyE: 'interact', KeyR: 'reload', KeyQ: 'prev', KeyH: 'horn', KeyL: 'lights', KeyM: 'map', Escape: 'pause', KeyP: 'pause', KeyV: 'camera', KeyN: 'radio', KeyT: 'job', KeyY: 'yes', KeyX: 'no', KeyO: 'online', Enter: 'chat', KeyB: 'phone', KeyZ: 'walk', KeyG: 'power', KeyU: 'sight', KeyJ: 'grab', Digit1: 'w1', Digit2: 'w2', Digit3: 'w3', Digit4: 'w4', Digit5: 'w5', Digit6: 'w6', Digit7: 'w7' };
 const PAD: [number, Action][] = [[0, 'jump'], [1, 'reload'], [2, 'interact'], [3, 'enter'], [4, 'prev'], [5, 'next'], [6, 'aim'], [7, 'fire'], [8, 'map'], [9, 'pause'], [10, 'sprint'], [11, 'horn'], [12, 'job'], [13, 'lights'], [14, 'radio'], [15, 'camera']];
 
 export class Input {

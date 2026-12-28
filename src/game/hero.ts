@@ -21,15 +21,28 @@ export class Heroes {
   /** The word for who the player is right now, or nothing. */
   get on() { return this.now?.hero.id || ''; }
   has(power: string) { return this.can.has(power); }
+  /** What is left of their energy, as far as this side knows. The city has the last word. */ energy = BOOK.most.energy; private rests = new Map<string, number>();
+  /** The power on this button, or nothing. */
+  slot(key: string) { for (const p of this.can) if (POWERS.get(p)!.key === key) return p; return ''; }
+  /** Seconds until this power can be used again. */ rest(power: string) { return Math.max(0, this.rests.get(power) || 0); }
+  ready(power: string) { return this.has(power) && !this.rest(power) && this.energy >= POWERS.get(power)!.cost; }
+  tick(dt: number) { this.energy = Math.min(BOOK.most.energy, this.energy + BOOK.refill * dt); for (const [p, s] of this.rests) if (s <= dt) this.rests.delete(p); else this.rests.set(p, s - dt); }
+  /** Use a power, here or towards a spot. Gives back whether there was enough energy for it. The city checks the same thing. */
+  spend(power: string, at?: { x: number; y: number; z: number }) {
+    if (!this.has(power) || this.rest(power)) return false; const g = this.g, q = POWERS.get(power)!; if (this.energy < q.cost) { if (!this.rest('')) { this.rests.set('', 2.5); g.hud.toast('Not enough energy yet'); g.audio.dry(); } return false; }
+    this.energy -= q.cost; if (q.wait) this.rests.set(power, q.wait); g.net.send(at ? { t: 'power', p: power, x: at.x, y: at.y, z: at.z } : { t: 'power', p: power }); return true;
+  }
+  /** What the city says about a power somebody used. */
+  used(m: any) { if (m.id !== undefined) return; if (typeof m.e === 'number') this.energy = m.e; if (m.p === 'blink') this.g.player.appear(m.ok ? m : null); }
   /** How fast they fly and run, in metres per second, or 0 if they cannot. */
   get flight() { return this.now && this.has('fly') ? PACE.fly + PACE.flies * this.now.form.might : 0; }
   get sprint() { return this.now && this.has('run') ? PACE.run + PACE.runs * this.now.form.might : 0; }
   /** Legs like lightning, for the ones who run. */
   get legs(): Level | null { const v = this.sprint; return v ? { name: this.now!.form.name, run: v, jog: v * 0.36, push: v * 0.95, brake: v * 1.7, jump: 2, dash: 14 } : null; }
-  /** Whether a fall does them no harm. */ get safe() { return this.has('jump') || this.has('fly') || this.has('run'); }
+  /** Whether a fall does them no harm. */ get safe() { return ['jump', 'fly', 'run', 'line', 'climb', 'blink'].some((p) => this.can.has(p)); }
   /** Who another player is. */
   of(id: string) { return this.others.get(id) || null; }
-  private take(m: any) { this.may = (Array.isArray(m?.may) ? m.may : []).filter((h: unknown) => HEROES.some((k) => k.id === h)); this.now = guise(m?.on, m?.form); this.can = new Set(this.now && Array.isArray(m?.can) ? m.can.filter((p: string) => POWERS.has(p)) : []); }
+  private take(m: any) { this.may = (Array.isArray(m?.may) ? m.may : []).filter((h: unknown) => HEROES.some((k) => k.id === h)); this.now = guise(m?.on, m?.form); this.can = new Set(this.now && Array.isArray(m?.can) ? m.can.filter((p: string) => POWERS.has(p)) : []); if (!this.now) { this.energy = BOOK.most.energy; this.rests.clear(); } }
   /** Coming into the city, or back into it. */
   welcome(m: any) { this.take(m); this.others.clear(); if (m?.others && typeof m.others === 'object') for (const [id, o] of Object.entries<any>(m.others)) { const k = guise(o?.id, o?.form); if (k) this.others.set(id, k); } }
   heard(m: any) {
@@ -39,5 +52,5 @@ export class Heroes {
     else if (fresh.length && !g.admin.on) { H.toast(`You can be ${fresh.join(' and ')} now. ${g.input.touch.on ? 'Choose it in the menu' : `Type /hero ${this.may.at(-1)} in the chat`}`, 'good'); g.audio.ui('star'); } g.menus.redraw?.();
   }
   /** The player has left the city. */
-  reset() { this.may = []; this.now = null; this.can.clear(); this.others.clear(); }
+  reset() { this.may = []; this.now = null; this.energy = BOOK.most.energy; this.rests.clear(); this.can.clear(); this.others.clear(); }
 }
