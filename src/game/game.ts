@@ -9,7 +9,7 @@ import { Glow } from '../render/glow';
 import { Post } from '../render/post';
 import { U } from '../render/shared';
 import { Shade } from '../render/shade';
-import { VehicleRenderer, astride, specOf } from '../render/vehicles';
+import { VehicleRenderer, astride, specOf, LooseCar } from '../render/vehicles';
 import { Passengers } from './passengers';
 import { Calls, voiceOf } from '../core/locals';
 import { buildCity } from '../world/cityMesh';
@@ -30,7 +30,7 @@ import { Menus } from '../ui/menus';
 import { MapArt } from '../ui/minimap';
 import { Touch } from '../ui/touch';
 import { Admin } from './admin';
-import { Giant } from './giant';
+import { Giant, load, type Beast, type Load } from './giant';
 import { Undead } from './undead';
 import { GiantBody } from '../render/giantBody';
 import { CameraRig } from './camera';
@@ -190,9 +190,15 @@ export class Game {
     for (const v of this.vehicles) { v.interpolate(alpha); if (v.hinges(dt)) this.audio.carDoor(true, v.x, v.z); if (v.berth && !astride(v.spec)) { const i = v.berth.side > 0 ? 0 : 1; v.doors[i] = Math.max(v.doors[i], 0.002); } if (!seen(v.pos.x, v.pos.z, 6, 320)) continue; const on = v.driver !== 'none' && !v.dead, mine = v.driver === 'player'; if (!v.remote) v.head = v.dead ? 0 : mine ? (this.lights === 'on' || (this.lights === 'auto' && night > 0.35) ? 1 : 0) : on && night > 0.35 ? 1 : 0; this.cars.add(v); if (!v.sunk && Math.abs(v.pos.x - P.x) < 110 && Math.abs(v.pos.z - P.z) < 110) this.shade.add(v.spec, v.pos, v.quat, v.grounded); if (on && !astride(v.spec) && this.cars.close(v)) this.driver(v, dt); const s = v.spec, d = Math.hypot(v.pos.x - P.x, v.pos.z - P.z), hy = s.kind === 'moto' ? 0.78 : s.ht * 0.46; if (v.head) { const L = s.lamps, w = L ? L.head[0] : s.kind === 'moto' ? 0 : s.wid * 0.36, one = L ? !!s.off : !w; for (const k of one ? [1] : [-1, 1]) { const q = L ? v.point(k * w, L.head[1], L.head[2]) : v.point(k * w, hy, s.len / 2 + 0.05), a = f.x * Math.sin(v.heading) + f.z * Math.cos(v.heading); if (a < 0.2) this.glow.add(q.x, q.y, q.z, 0.95 - a * 0.35, 1, 0.93, 0.78); const t = L ? v.point(k * L.tail[0], L.tail[1], L.tail[2]) : v.point(k * w, hy + 0.08, -s.len / 2 - 0.05); if (a > -0.2) this.glow.add(t.x, t.y, t.z, v.brake ? 0.62 : 0.36, 1, 0.06, 0.04, v.brake * 0.6); } } if (v.siren) { const b = (this.time * 2.6) % 1 > 0.5, q = v.point(b ? 0.37 : -0.37, s.ht + 0.12, s.role === 'swat' ? 0.9 : -0.2); this.glow.add(q.x, q.y, q.z, 2.1, b ? 1 : 0.1, 0.1, b ? 0.1 : 1, 1); if (d < 40 && (this.time * 10) % 1 > 0.45 && night > 0.3) this.flash(q.x, q.y + 0.6, q.z, 5); } }
     if ((!p.vehicle || p.visible) && this.phone.lens !== 'back' && !this.tv.watching && !this.kitchen.open) { const v = p.vehicle; if (v) { p.pos.copy(v.point(v.spec.off || 0, 0.83, -0.18)); p.y = v.y; } if (this.mode !== 'title') this.chars.add(this.me()); } this.riding.begin(); for (const v of this.vehicles) if (seen(v.pos.x, v.pos.z, 5, 60)) this.riding.draw(v, P, dt, (c) => this.chars.add(c)); for (const v of this.vehicles) if (astride(v.spec) && v.driver === 'ai') { const r = this.rider(v); r.x = v.pos.x; r.y = v.pos.y; r.z = v.pos.z; r.rig.perch = perchIn(v, r.look.scale, r.rig.perch, !!v.remote); r.rig.stance = v.berth && v.remote ? 'board' : 'ride'; r.rig.update(dt); this.chars.add(seatedIn(v, r.rig, r.look)); } for (const n of this.npcs) if (seen(n.x, n.z, 2, 125)) this.chars.add(n); this.net.draw((x, z, r, m) => seen(x, z, r, m) && !this.tv.blocks(x, z)); this.lifts.draw(seen, (v) => this.cars.close(v), (c) => this.chars.add(c)); this.jobs.draw(); this.life.draw(); this.kitchen.update(dt); this.beast(); this.chars.end(); this.cars.end(); this.shade.end();
   }
+  /** Cars in the giant's hand and in the air. */
+  private flying(b: Beast | null, t: number) {
+    if (this.player.interior) return; const show = (l: Load, at: THREE.Vector3, q: THREE.Quaternion, size = 1) => { const k = l.id + l.color; let c = this.loose.get(k); if (!c) this.loose.set(k, (c = new LooseCar(specOf(l.id), l.color))); this.cars.add(c.place(at, q, size)); }; for (const r of this.giant.rocks) if (r.load) show(r.load, r.at, r.quat);
+    const l = b && t > 0.4 && t < 1.15 ? load(b.n) : null; if (l) { const at = b!.rig.where(9, new THREE.Vector3()); at.y -= 0.4; show(l, at, this.giant.grip(b!, new THREE.Quaternion()), clamp01(0.55 + (t - 0.4) * 3)); }
+  }
+  private loose = new Map<string, LooseCar>();
   /** The giant, its rocks, and the light in its eyes. */
   private beast() {
-    const b = this.giant.body, P = this.cam.cam.position, far = b ? Math.hypot(b.x - P.x, b.y + 6 - P.y, b.z - P.z) : 1e9, seen = !!b && !this.player.interior && far < this.cam.cam.far && (far < 16 || this.sight.sees(b.x, b.y, b.z, 5.5, 14)), R = b?.rig, t = R?.act === 'throw' ? R.at : 9; this.kapre.draw(R || null, seen, far, this.preset.fine >= 0.7, this.giant.rocks, t > 0.45 && t < 1.15 ? clamp01((t - 0.45) / 0.15) : 0);
+    const b = this.giant.body, P = this.cam.cam.position, far = b ? Math.hypot(b.x - P.x, b.y + 6 - P.y, b.z - P.z) : 1e9, seen = !!b && !this.player.interior && far < this.cam.cam.far && (far < 16 || this.sight.sees(b.x, b.y, b.z, 5.5, 14)), R = b?.rig, t = R?.act === 'throw' ? R.at : 9; this.kapre.draw(R || null, seen, far, this.preset.fine >= 0.7, this.giant.rocks.filter((r) => !r.load), t > 0.45 && t < 1.15 && !load(b!.n) ? clamp01((t - 0.45) / 0.15) : 0); this.flying(b, t);
     if (b && seen && b.fallen < 0) for (const q of this.kapre.eyes()) if ((P.x - q.x) * Math.sin(b.h) + (P.z - q.z) * Math.cos(b.h) > 0) this.glow.add(q.x, q.y, q.z, 0.75, 1, 0.6, 0.14, 0.25);
   }
   /** What the person at the wheel looks like, so they stay the same person once they are out of it. */

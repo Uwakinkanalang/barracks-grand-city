@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { rand, wrapAngle } from '../core/math';
 import { ACTS, GiantRig, type Act, type Blow } from '../render/giantRig';
+import { specOf } from '../render/vehicleSpecs';
 import { groundHeight } from '../world/citymap';
 import type { Game } from './game';
 import LIFE from './life.json';
@@ -9,7 +10,12 @@ import type { Vehicle } from './vehicle';
 /** Where it is, as told between games: x, z, heading, speed, what it does, how many things it has done, and how far it throws. */
 export type GiantState = [number, number, number, number, string, number, number?];
 export interface GiantNews { t?: string; id?: number; hp?: number; max?: number; host?: string; cash?: boolean; s?: GiantState; fresh?: boolean; gone?: 'fell' | 'left'; pay?: number }
-interface Rock { from: THREE.Vector3; to: THREE.Vector3; at: THREE.Vector3; t: number; dur: number }
+/** A car it throws. */
+export interface Load { id: string; color: string }
+/** What it has in its hand for its `n`th deed: a car, or a rock if nothing. Worked out from the number, so that every game sees the same. */
+export function load(n: number): Load | null { const h = (Math.imul(n + 7, 2654435761) ^ Math.imul(n + 3, 40503)) >>> 0; if ((h >>> 9) % 100 >= 64) return null; const id = CARS[(h >>> 17) % CARS.length], c = specOf(id).colors; return { id, color: c[(h >>> 4) % c.length] }; }
+const CARS = ['marlowe', 'jeepney', 'taxi', 'pip', 'brawler', 'tricycle', 'ridgeback', 'cruiser', 'haulmark', 'parcel'];
+export interface Rock { from: THREE.Vector3; to: THREE.Vector3; at: THREE.Vector3; t: number; dur: number; load: Load | null; quat: THREE.Quaternion; spin: THREE.Vector3; h: number }
 interface Prey { x: number; y: number; z: number; d: number; me: boolean }
 /** The giant as this player sees it. */
 export interface Beast {
@@ -17,7 +23,7 @@ export interface Beast {
   to: GiantState; age: number; n: number; aim: number; landed: boolean; steps: number; mine: number; told: number;
   /** Only in the game that moves it. */ mind: { wait: number; rock: number; roar: number; path: { x: number; z: number }[]; pathT: number; from: { x: number; z: number }; stuck: number; over: number; say: number; prey: string };
 }
-const G = LIFE.giant, WALK = 4.7, HURRY = 6, SEES = 240, SHOVE = 1.7, ACT = Object.keys(ACTS) as Act[], NAME = 'Kapre';
+const TURN = new THREE.Quaternion(), G = LIFE.giant, WALK = 4.7, HURRY = 6, SEES = 240, SHOVE = 1.7, ACT = Object.keys(ACTS) as Act[], NAME = 'Kapre';
 
 /**
  * The Kapre: a giant out of the old stories that comes down into the city. The city decides how strong it is and who gets something for it; the game of
@@ -107,11 +113,18 @@ export class Giant {
     if (!p.alive || p.interior || p.vehicle) return; const e = near(p); if (!e || g.fight.safe) return; g.doom = { by: `a ${NAME}`, t: g.time }; if (push > 0.6) p.knock(e.dx * 8, e.dz * 8, dmg * e.k); else p.hurt(dmg * e.k, x, z);
   }
   private toss(b: Beast) {
-    const g = this.g, from = b.rig.where(9, new THREE.Vector3()), x = b.x + Math.sin(b.h) * b.aim, z = b.z + Math.cos(b.h) * b.aim, street = g.surface(x, z), drop = g.phys.cast(x, street + 70, z, 0, -1, 0, 80), y = drop > 0 ? Math.max(street, street + 70 - drop) : street; from.y -= 0.4; this.rocks.push({ from, to: new THREE.Vector3(x, y, z), at: from.clone(), t: 0, dur: 0.55 + b.aim / 42 }); g.audio.whoosh();
+    const g = this.g, from = b.rig.where(9, new THREE.Vector3()), x = b.x + Math.sin(b.h) * b.aim, z = b.z + Math.cos(b.h) * b.aim, street = g.surface(x, z), drop = g.phys.cast(x, street + 70, z, 0, -1, 0, 80), y = drop > 0 ? Math.max(street, street + 70 - drop) : street; from.y -= 0.4; this.rocks.push({ from, to: new THREE.Vector3(x, y, z), at: from.clone(), t: 0, dur: 0.55 + b.aim / 42, load: load(b.n), quat: this.grip(b, new THREE.Quaternion()), spin: new THREE.Vector3(3.4 + (b.n % 3), 1.1 - (b.n % 5) * 0.5, 0.7).normalize(), h: b.h }); g.audio.whoosh();
   }
-  /** Rocks in the air, and where they come down. */
+  /** How a car lies in its hand: across the palm, nose up. */
+  grip(b: Beast, q: THREE.Quaternion) { return q.setFromEuler(new THREE.Euler(-0.55, b.h + 1.2, 0.35, 'YXZ')); }
+  /** A car comes down: it blows up, and one game leaves the wreck in the street for everyone. */
+  private wreck(r: Rock, l: Load) {
+    const g = this.g, { x, y, z } = r.to; g.fx.explode(x, y + 0.6, z); g.audio.boom(x, z); g.audio.crash(16, x, z); g.flash(x, y + 1.6, z, 90); g.props.smash(x, z, 5, Math.sin(r.h) * 5, Math.cos(r.h) * 5); this.shake(x, z, 0.9, 60); this.quake(x, z, y, 6.4, 44, 1.1); if (!this.host) return;
+    const v = g.spawnVehicle(l.id, l.color, x, z, r.h); v.hp = 0; v.dead = true; v.fire = 0; v.burnt = 0.5; const s = Math.sin(r.h), c = Math.cos(r.h), m = 5; v.body.setTranslation({ x, y: y + 1, z }, true); v.body.setRotation({ x: r.quat.x, y: r.quat.y, z: r.quat.z, w: r.quat.w }, true); v.body.setLinvel({ x: s * m, y: 3.4, z: c * m }, true); v.body.setAngvel({ x: c * 3, y: 0.6, z: -s * 3 }, true);
+  }
+  /** Rocks and cars in the air, and where they come down. */
   private fly(dt: number) {
-    const g = this.g; for (const r of this.rocks) { r.t += dt; const k = Math.min(1, r.t / r.dur); r.at.lerpVectors(r.from, r.to, k); r.at.y += Math.sin(Math.PI * k) * (2 + r.dur * 3.4); if (k < 1) continue; const { x, y, z } = r.to; g.audio.giant('blow', x, z); g.fx.dust(x, y + 0.3, z, 24, [0.55, 0.52, 0.47], 6, 1.4); g.fx.sparks(x, y + 0.4, z, 10, 6); this.shake(x, z, 0.6, 45); const w = ACTS.throw.hit!; this.quake(x, z, y, w.r, w.dmg, 1); }
+    const g = this.g; for (const r of this.rocks) { r.t += dt; const k = Math.min(1, r.t / r.dur); r.at.lerpVectors(r.from, r.to, k); r.at.y += Math.sin(Math.PI * k) * (2 + r.dur * 3.4); if (r.load) { r.quat.premultiply(TURN.setFromAxisAngle(r.spin, dt * 5.2)); if (Math.random() < dt * 30) g.fx.smoke(r.at.x, r.at.y, r.at.z, 0.9, 0.3, 0.9, 0.35); } if (k < 1) continue; if (r.load) { this.wreck(r, r.load); continue; } const { x, y, z } = r.to; g.audio.giant('blow', x, z); g.fx.dust(x, y + 0.3, z, 24, [0.55, 0.52, 0.47], 6, 1.4); g.fx.sparks(x, y + 0.4, z, 10, 6); this.shake(x, z, 0.6, 45); const w = ACTS.throw.hit!; this.quake(x, z, y, w.r, w.dmg, 1); }
     this.rocks = this.rocks.filter((r) => r.t < r.dur);
   }
   /** Driving into its feet hurts it, and the car even more. */

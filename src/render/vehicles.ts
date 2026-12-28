@@ -49,6 +49,16 @@ vec3 dent(vec3 p){ float dm=max(0.0,iState.w-.12); if(dm<=0.) return p; vec3 h=f
 const LIGHTS = `float lt=vM.w; if(lt>.5){ float bl=step(.5,fract(uTime*2.6)); float st=step(.45,fract(uTime*10.0)); if(lt<1.5) totalEmissiveRadiance+=vec3(1.0,.95,.82)*(vSt.x*3.4+.06); else if(lt<2.5) totalEmissiveRadiance+=vec3(1.0,.05,.02)*(vSt.x*.55+vSt.y*2.6); else if(lt<3.5) totalEmissiveRadiance+=vec3(1.0,.04,.03)*vSt.z*bl*st*5.0; else if(lt<4.5) totalEmissiveRadiance+=vec3(.06,.16,1.0)*vSt.z*(1.0-bl)*st*6.5; else if(lt<5.5) totalEmissiveRadiance+=vec3(1.0,.72,.2)*(.2+vSt.x*1.5); else totalEmissiveRadiance+=vec3(1.0,.66,.26)*step(.001,vSt.x)*(.75+vSt.x*.5); }`;
 
 export interface VehicleView { spec: VehicleSpec; matrix: THREE.Matrix4; wheels: THREE.Matrix4[]; paint: THREE.Color; head: number; brake: number; siren: number; damage: number; burnt: number; /** How far the left and right front doors stand open, from 0 to 1. */ doors: [number, number]; /** Angle of the front wheels. */ readonly wheel: number; /** Someone is at the wheel, so the instruments are lit. */ readonly on: boolean; /** What the dials show: speed and engine speed, both from 0 to 1. */ readonly dials: [number, number] }
+/** A car without physics, to be shown anywhere and at any angle. Its wheels hang loose. */
+export class LooseCar implements VehicleView {
+  matrix = new THREE.Matrix4(); wheels = [0, 1, 2, 3].map(() => new THREE.Matrix4()); paint = new THREE.Color(); head = 0; brake = 0; siren = 0; damage = 0.6; burnt = 0; doors: [number, number] = [0, 0]; readonly wheel = 0.25; readonly on = false; readonly dials: [number, number] = [0, 0];
+  constructor(readonly spec: VehicleSpec, color: string) { this.paint.set(color); }
+  /** Put it somewhere by its middle. */
+  place(at: THREE.Vector3, q: THREE.Quaternion, size = 1) {
+    const s = this.spec, up = new THREE.Vector3(0, -s.ht * 0.5 * size, 0).applyQuaternion(q); this.matrix.compose(up.add(at), q, new THREE.Vector3(size, size, size)); const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), k = new THREE.Vector3(s.ww, s.wr, s.wr), moto = s.kind === 'moto';
+    for (let i = 0; i < 4; i++) { const side = i > 1, front = side ? -1 : i ? -1 : 1, v = moto ? new THREE.Vector3(0, s.wr - 0.05, (i % 2 ? -1 : 1) * s.base / 2) : s.off ? new THREE.Vector3(side ? -0.82 : s.off, s.wr - 0.05, side ? -0.35 : (front * s.base) / 2) : new THREE.Vector3((i % 2 ? -1 : 1) * (s.wid / 2 - s.ww / 2 - 0.02), s.wr - 0.12, ((side ? -1 : 1) * s.base) / 2); this.wheels[i].multiplyMatrices(this.matrix, M.compose(v, Q, k)); } return this;
+  }
+}
 /** The parts that move, only drawn close up. */
 interface Moving { rig: CarRig; doors: Pool[]; helm?: Pool; needle?: Pool }
 /** `n` vehicles are drawn; `shade` more only cast shadows, standing in for the close-up sculpt. */
