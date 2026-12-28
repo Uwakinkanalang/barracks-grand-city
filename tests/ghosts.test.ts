@@ -53,6 +53,10 @@ describe('the same word, the same person', () => {
   it('everyone made up for the streets has one', () => { for (const k of ['ped', 'cop', 'gang', 'boss', 'swat', 'thief', 'actor'] as const) expect(new Npc(k, 0, 0).look.code, k).toMatch(/^[a-z]{2,8}:\d{1,10}$/); });
 });
 
+describe('a car somebody wants to lift', () => {
+  it('is known to the city at once, also when nobody else is around, and for as long as it is held', () => { const t = town(['a', on.x + 12, on.z + 12]), g = t.A, v = g.spawnVehicle('marlowe', '#c33', on.x + 14, on.z + 12, 0), ids = () => t.S.around(v.x, v.z, 9).map((k: any) => k.id); t.run(0.5); expect(ids()).toEqual([]); const id = g.streets.announce(v); expect(id).toBe(v.tag); expect(ids()).toEqual([id]); g.feats = { load: v }; t.run(1); expect(ids()).toEqual([id]); g.feats.load = null; t.run(2); expect(ids()).toEqual([]); });
+  it('may be one that is parked', () => { const t = town(['a', 20, 10], ['b', 45, -15]); t.A.time = 0; for (let i = 0; i < 60; i++) (t.A.traffic as any).parked(); const v = t.A.vehicles.find((q: Vehicle) => t.A.traffic.still(q))!; t.run(0.3); const id = t.A.streets.announce(v); t.run(0.3); expect(t.S.around(v.x, v.z, 3).map((k: any) => k.id)).toContain(id); });
+});
 describe('parked cars', () => {
   it('are in the same spots for everyone, without a word being said', () => {
     const t = town(['a', 20, 10], ['b', 45, -15]), list = (g: any) => new Map<string, string>(g.vehicles.map((v: Vehicle) => [`${v.x.toFixed(0)},${v.z.toFixed(0)}`, v.spec.id + v.color])); for (const g of [t.A, t.B]) { g.time = 0; for (let i = 0; i < 60; i++) (g.traffic as any).parked(); }

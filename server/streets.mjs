@@ -30,7 +30,7 @@ export function createStreets({ online, send, truce = HOLD, hush = HUSH }) {
     /** Whether somebody's game has said something in the last moments. One that is minimised does not. */
     awake: (id) => Date.now() - (eyes.get(id)?.at || 0) < 2600,
     /** What stands or drives around here. */
-    around: (x, z, r) => [...things.values()].filter((t) => Math.hypot(t.e[1] - x, t.e[3] - z) < r).map((t) => ({ id: t.e[0], x: t.e[1], y: t.e[2], z: t.e[3], man: t.man, keep: t.keep, held: t.held, spec: t.man ? '' : t.e[12] })),
+    around: (x, z, r) => [...things.values()].filter((t) => Math.hypot(t.e[1] - x, t.e[3] - z) < r).map((t) => ({ id: t.e[0], x: t.e[1], y: t.e[2], z: t.e[3], man: t.man, keep: t.keep, host: t.host, held: t.held, spec: t.man ? '' : t.e[12] })),
     /** Into somebody's hands. Nobody else can take it until they let go. */
     hold(id, by) { const t = things.get(id); if (!t) return; if (t.host !== by) give(t, by); t.held = true; },
     /** Out of their hands again. While it flies, it stays theirs for a moment. */

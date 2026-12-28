@@ -44,7 +44,7 @@ export class Heroes {
   /** Whether a fall does them no harm. */ get safe() { return ['jump', 'fly', 'run', 'line', 'climb', 'blink'].some((p) => this.can.has(p)); }
   /** Who another player is. */
   of(id: string) { return this.others.get(id) || null; }
-  private take(m: any) { this.tough = m?.tough === true; this.tune = { ...BOOK.tune, ...m?.tune }; this.may = (Array.isArray(m?.may) ? m.may : []).filter((h: unknown) => HEROES.some((k) => k.id === h)); this.now = guise(m?.on, m?.form); this.can = new Set(this.now && Array.isArray(m?.can) ? m.can.filter((p: string) => POWERS.has(p)) : []); if (!this.now) { this.energy = BOOK.most.energy; this.rests.clear(); } }
+  private take(m: any) { const was = this.now?.hero.id; this.tough = m?.tough === true; this.tune = { ...BOOK.tune, ...m?.tune }; this.may = (Array.isArray(m?.may) ? m.may : []).filter((h: unknown) => HEROES.some((k) => k.id === h)); this.now = guise(m?.on, m?.form); this.can = new Set(this.now && Array.isArray(m?.can) ? m.can.filter((p: string) => POWERS.has(p)) : []); if (!this.now) { this.energy = BOOK.most.energy; this.rests.clear(); } else if (this.now.hero.id !== was) this.g.player?.select?.('fists'); /* powers need free hands */ }
   /** Coming into the city, or back into it. */
   welcome(m: any) { this.take(m); this.others.clear(); if (m?.others && typeof m.others === 'object') for (const [id, o] of Object.entries<any>(m.others)) { const k = guise(o?.id, o?.form); if (k) this.others.set(id, k); } }
   heard(m: any) {

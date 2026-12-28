@@ -39,7 +39,7 @@ export function createPowers({ online, send, note, streets, strike, hero }) {
   };
   const drop = (c) => { if (!c.lifts) return; streets.free(c.lifts); c.lifts = ''; };
   const lift = (c, m) => {
-    if (!ready(c, 'lift') || typeof m.id !== 'string') return; const no = (s) => { note(c.id, s, 'warn'); send(c.id, { t: 'lifted', id: m.id, ok: false }); }; if (c.lifts) return no('Put down what you hold first.'); const s = c.state, t = streets.around(s[0], s[2], SUPER.reach.lift).find((k) => k.id === m.id); if (!t || t.man || t.keep || t.held || Math.abs(t.y - s[1]) > SUPER.reach.lift) return no('You cannot lift that.');
+    if (!ready(c, 'lift') || typeof m.id !== 'string') return; const no = (s) => { note(c.id, s, 'warn'); send(c.id, { t: 'lifted', id: m.id, ok: false }); }; if (c.lifts) return no('Put down what you hold first.'); const s = c.state, t = streets.around(s[0], s[2], SUPER.reach.lift).find((k) => k.id === m.id); if (!t || t.man || (t.keep && t.host !== c.id) || t.held || Math.abs(t.y - s[1]) > SUPER.reach.lift) return no('You cannot lift that.');
     if ((own(SUPER.weights, t.spec) || 1e9) > SUPER.strength[level(c) - 1].lift) return no('That is too heavy for you in this form.'); streets.hold(t.id, c.id); c.lifts = t.id; send(c.id, { t: 'lifted', id: t.id, ok: true });
   };
   const toss = (c, m) => { if (!c.lifts || m.id !== c.lifts || !ready(c, 'lift')) return; const id = c.lifts, v = [m.vx, m.vy, m.vz].map((k) => (real(k) ? k : 0)), l = Math.hypot(...v), most = SUPER.strength[level(c) - 1].toss, k = l > most ? most / l : 1; streets.free(id, true); c.lifts = ''; send(c.id, { t: 'tossed', id, vx: r2(v[0] * k), vy: r2(v[1] * k), vz: r2(v[2] * k) }); };

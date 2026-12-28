@@ -21,6 +21,8 @@ interface Held { id: string; left: number; net: boolean; c: Tint }
 interface Twins { left: number; all: number; next: number; n: number; dash: number; to: Spot | null; g: Guise }
 
 const HAND = 1.35, EYES = 1.62, FAR = 230, NEAR = 2.4, /** Seconds between two words to the city about a beam. */ TELL = 0.06, /** How often a beam bites. */ BITE = 0.16;
+/** How wide the great ball is drawn. Half of that is its bright core. */
+const ORB = 2.1;
 const FROST: Tint = [0.62, 0.86, 1], TWINE: Tint = [0.72, 0.7, 0.6], DARK: Tint = [0.05, 0.06, 0.08];
 const real = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v), spot = (m: any): Spot | null => (m && [m.x, m.y, m.z].every(real) ? { x: m.x, y: m.y, z: m.z } : null), list = (v: unknown): Spot | null => (Array.isArray(v) && v.length === 3 && v.every(real) ? { x: v[0], y: v[1], z: v[2] } : null);
 /** Powers with a button that is held, those the player's own steps take care of, and those that end with a bang. */
@@ -47,6 +49,7 @@ export class Feats {
     return ![...npcs.filter((n) => n.state !== 'dead' && n.kind !== 'actor'), ...company.near(NEAR)].some((n) => { const x = n.x - p.x, z = n.z - p.z, d = Math.hypot(x, z); return d < NEAR && Math.abs(n.y - p.y) < 1.6 && (d < 0.6 || (x * s + z * c) / d > 0.6); });
   }
   /** Whether the hands are taken by a power or a car, so a press is no punch. */ get hands() { return !!this.load || this.shoots; }
+  /** How much farther back the camera stands, so there is room for something huge overhead. */ get room() { return this.load ? 3.4 : this.casts.some((c) => !c.id && !c.on && c.p.id === 'orb') ? 3 : 0; }
   /** Whether there is anything to aim, so the crosshair helps. */
   get aims() { const h = this.g.hero; return this.free && this.bare && ['bolt', 'heat', 'ice', 'ray', 'orb', 'disc', 'rocket', 'snare', 'blink', 'line'].some((p) => h.has(p)); }
   /** What the fists of somebody strong do, or nothing for anyone else. */
@@ -90,11 +93,11 @@ export class Feats {
   // ---- strong arms
   private grab(down: boolean) {
     const g = this.g, p = g.player, S = SUPER.strength[this.level]; if (this.load) { const v = this.load; if (down) return g.net.send({ t: 'toss', id: v.tag, vx: 0, vy: 0, vz: 0 }); const q = p.sighted(60), x = q.x - v.x, y = q.y - v.y, z = q.z - v.z, l = Math.hypot(x, y, z) || 1, up = y / l + Math.min(0.22, l * 0.006), k = S.toss / (Math.hypot(x / l, up, z / l) || 1); this.facing = 0.3; p.rig.play(CASTS.toss); return g.net.send({ t: 'toss', id: v.tag, vx: (x / l) * k, vy: up * k, vz: (z / l) * k }); }
-    if (this.asked > 0) return; const s = Math.sin(g.cam.yaw), c = Math.cos(g.cam.yaw), v = (g.vehicles as Vehicle[]).filter((v) => v.tag && !v.dead && (!v.remote || v.ghost) && Math.abs(v.y - p.y) < 4).map((v) => ({ v, d: Math.hypot(v.x - p.x, v.z - p.z) - v.spec.len / 2 - ((v.x - p.x) * s + (v.z - p.z) * c) * 0.2 })).filter((q) => q.d < 2.6).sort((a, b) => a.d - b.d)[0]?.v;
-    if (!v) return g.hud.toast('Stand next to a car to lift it'); this.asked = 0.6; g.net.send({ t: 'lift', id: v.tag });
+    if (this.asked > 0) return; const s = Math.sin(g.cam.yaw), c = Math.cos(g.cam.yaw), v = (g.vehicles as Vehicle[]).filter((v) => !v.dead && v !== p.vehicle && (!v.remote || v.ghost) && Math.abs(v.y - p.y) < 4).map((v) => ({ v, d: Math.hypot(v.x - p.x, v.z - p.z) - v.spec.len / 2 - ((v.x - p.x) * s + (v.z - p.z) * c) * 0.2 })).filter((q) => q.d < 2.6).sort((a, b) => a.d - b.d)[0]?.v;
+    if (!v) return g.hud.toast('Stand next to a car to lift it'); this.asked = 0.6; g.net.send({ t: 'lift', id: g.streets.announce(v) });
   }
   /** What the city says about a car the player wants to lift. */
-  lifted(m: any) { const g = this.g, v = (g.vehicles as Vehicle[]).find((k) => k.tag === m.id); this.asked = 0; if (!m.ok || !v || !g.hero.has('lift')) { if (m.ok) g.net.send({ t: 'toss', id: m.id, vx: 0, vy: 0, vz: 0 }); return; } g.unseat(v); this.load = v; this.loadT = 0; g.audio.crash(3, v.x, v.z); g.fx.dust(v.x, v.y + 0.2, v.z, 8, [0.6, 0.56, 0.5], 2, 0.7); }
+  lifted(m: any) { const g = this.g, v = (g.vehicles as Vehicle[]).find((k) => k.tag === m.id); this.asked = 0; if (!m.ok || !v || !g.hero.has('lift')) { if (m.ok) g.net.send({ t: 'toss', id: m.id, vx: 0, vy: 0, vz: 0 }); return; } g.unseat(v); v.stolen = true; this.load = v; this.loadT = 0; g.audio.crash(3, v.x, v.z); g.fx.dust(v.x, v.y + 0.2, v.z, 8, [0.6, 0.56, 0.5], 2, 0.7); }
   tossed(m: any) { const v = this.load; if (!v || v.tag !== m.id) return; this.release(m.vx, m.vy, m.vz); if (Math.hypot(m.vx, m.vz) > 3) { this.flung = { v, t: 4 }; this.g.audio.whoosh(); this.g.cam.shake(0.2); } }
   private release(x: number, y: number, z: number) { const v = this.load, g = this.g, p = g.player; if (!v) return; this.load = null; p.rig.hoist = 0; if (p.y < groundHeight(p.x, p.z) + 1 && g.nav.inside(v.x, v.z, 0.6)) { const q = { x: v.x, z: v.z }; g.nav.pushOut(q, v.spec.wid / 2 + 0.3); v.carry(q.x, v.y, q.z, v.heading); } /* never into a house */ v.letGo(x, y, z); }
   /** Every step of the world: the car goes where the hands are, and one that was thrown hits the giant. */
@@ -157,10 +160,10 @@ export class Feats {
   }
   private turn(c: Cast, to: Spot) { const x = to.x - c.at.x, y = to.y - c.at.y, z = to.z - c.at.z, l = Math.hypot(x, y, z); c.l = l; if (l > 0.01) c.d = [x / l, y / l, z / l]; }
   /** Where energy gathers before it goes: between the hands, at the hip, or high overhead. */
-  private gather(c: Cast): Spot { const k = c.p.id, on = c.on || c.t > (c.p.after || 0); return k === 'orb' ? this.from(c.id, 3.4, 0.1) : k === 'disc' ? this.from(c.id, on ? 1.45 : 1.35, on ? 0.8 : 0.15, 0.55) : this.from(c.id, on ? 1.38 : 1.05, on ? 0.75 : 0.1, on ? 0 : 0.35); }
+  private gather(c: Cast): Spot { const k = c.p.id, on = c.on || c.t > (c.p.after || 0); return k === 'orb' ? this.from(c.id, 2.1, 0.1) : k === 'disc' ? this.from(c.id, on ? 1.45 : 1.35, on ? 0.8 : 0.15, 0.55) : this.from(c.id, on ? 1.38 : 1.05, on ? 0.75 : 0.1, on ? 0 : 0.35); }
   /** It leaves the hands. A great ray is everywhere along its way at once. */
   private leave(c: Cast) {
-    const g = this.g, { x, z } = c.from, near = this.near(c.from); if (c.p.id === 'ray') { if (!c.id) for (const h of this.along(c.from, c.d, c.l + 1, 1.7)) this.harm(h.q, this.force(c.g, c.p), c.d[0], c.d[2], 9, 4); this.pop(c.from, 1.6, tint(c.g.form.aura), 0.3); this.pop(c.to, 3, tint(c.g.form.aura), 0.5); g.fx.ring(c.to.x, c.to.y, c.to.z, 3, tint(c.g.form.aura)); g.fx.dust(c.to.x, c.to.y, c.to.z, 14, [0.6, 0.56, 0.5], 5, 1); g.audio.boom(x, z); g.audio.zap(1.4, x, z); g.flash(c.from.x, c.from.y, c.from.z); g.cam.shake(0.5 * near); if (!c.id) g.alarm(c.to.x, c.to.z, 50, 'player'); return; }
+    const g = this.g, { x, z } = c.from, near = this.near(c.from); if (c.p.id === 'ray') { if (!c.id) for (const h of this.along(c.from, c.d, c.l + 1, 1.7)) this.harm(h.q, this.force(c.g, c.p), c.d[0], c.d[2], 9, 4); this.pop(c.from, 0.8, tint(c.g.form.aura), 0.25); this.pop(c.to, 3, tint(c.g.form.aura), 0.5); g.fx.ring(c.to.x, c.to.y, c.to.z, 3, tint(c.g.form.aura)); g.fx.dust(c.to.x, c.to.y, c.to.z, 14, [0.6, 0.56, 0.5], 5, 1); g.audio.boom(x, z); g.audio.zap(1.4, x, z); g.flash(c.from.x, c.from.y, c.from.z); g.cam.shake(0.5 * near); if (!c.id) g.alarm(c.to.x, c.to.z, 50, 'player'); return; }
     if (c.p.id === 'bolt') { g.audio.zap(0.55, x, z); g.fx.impact(c.from.x, c.from.y, c.from.z, tint(c.g.form.aura), 0.5); } else if (c.p.id === 'rocket') { g.audio.strike(true, false, x, z); g.fx.muzzle(c.from.x, c.from.y, c.from.z); } else g.audio.whoosh(); if (c.p.id === 'orb') g.cam.shake(0.25 * near);
   }
   /** How much of something over there is felt here. */ private near(q: Spot) { const p = this.g.player; return clamp01(1.15 - Math.hypot(q.x - p.x, q.z - p.z) / 55); }
@@ -200,9 +203,9 @@ export class Feats {
   }
   private show(c: Cast) {
     const g = this.g, E = g.energy, k = c.p.id, a = tint(c.g.form.aura), wait = c.p.after || 0, { x, y, z } = c.at; if (k === 'palms') { for (const s of [-1, 1]) { const q = this.from(c.id, 1.25, 0.55 + 0.35 * Math.abs(Math.sin(c.t * 19.6 + (s > 0 ? 0 : 1.57))), s * 0.2); E.ball(q.x, q.y, q.z, 0.3, a, 0.85); } return; }
-    if (!c.on) { const u = clamp01(c.t / wait), q = u * u * (3 - 2 * u); if (k === 'orb') E.ball(x, y + q * 1.2, z, 0.5 + q * 3.4, a, Math.min(1, c.t * 4)); else if (k === 'disc') E.disc(x, y + 0.2, z, 0.2 + q * 0.7, a, Math.min(1, c.t * 6)); else E.ball(x, y, z, 0.2 + q * 0.75, a, 1); g.glow.add(x, y, z, 1 + q * (k === 'orb' ? 7 : 2), a[0] * q, a[1] * q, a[2] * q, 0.5); return; }
-    if (k === 'ray') { const u = clamp01((c.t - wait) / 0.6), w = 0.95 * (1 - u * u) * Math.min(1, (c.t - wait) * 14 + 0.3), o = c.from; E.beam(o.x, o.y, o.z, c.to.x, c.to.y, c.to.z, w, a, 1 - u * u); E.ball(o.x, o.y, o.z, w * 1.6, a, 1 - u); E.ball(c.to.x, c.to.y, c.to.z, w * 2.6, a, 1 - u); g.glow.add(c.to.x, c.to.y, c.to.z, 6 * (1 - u), a[0], a[1], a[2], 0.6); return; }
-    if (k === 'bolt') { const l = Math.min(1.5, c.gone + 0.2); E.beam(x - c.d[0] * l, y - c.d[1] * l, z - c.d[2] * l, x, y, z, 0.1, a, 1); E.ball(x, y, z, 0.3, a, 1); g.glow.add(x, y, z, 1.1, a[0], a[1], a[2], 0.4); return; } if (k === 'orb') { E.ball(x, y + 1.2 * Math.max(0, 1 - c.gone / 6), z, 3.9, a, 1); g.glow.add(x, y, z, 8, a[0], a[1], a[2], 0.5); return; } if (k === 'disc') { E.disc(x, y, z, 1.15, a, 1); g.glow.add(x, y, z, 2.4, a[0], a[1], a[2], 0.4); return; }
+    if (!c.on) { const u = clamp01(c.t / wait), q = u * u * (3 - 2 * u); if (k === 'orb') E.ball(x, y + 0.15 + q * ORB * 0.5, z, 0.4 + q * (ORB - 0.4), a, Math.min(1, c.t * 4)); else if (k === 'disc') E.disc(x, y + 0.2, z, 0.2 + q * 0.7, a, Math.min(1, c.t * 6)); else E.ball(x, y, z, 0.15 + q * 0.42, a, 1); g.glow.add(x, y, z, 0.8 + q * (k === 'orb' ? 3.4 : 1), a[0] * q * 0.7, a[1] * q * 0.7, a[2] * q * 0.7, 0.4); return; }
+    if (k === 'ray') { const u = clamp01((c.t - wait) / 0.6), w = 0.95 * (1 - u * u) * Math.min(1, (c.t - wait) * 14 + 0.3), o = c.from; E.beam(o.x, o.y, o.z, c.to.x, c.to.y, c.to.z, w, a, 1 - u * u); E.ball(o.x, o.y, o.z, w * 0.62, a, 1 - u); E.ball(c.to.x, c.to.y, c.to.z, w * 2.6, a, 1 - u); g.glow.add(c.to.x, c.to.y, c.to.z, 4 * (1 - u), a[0], a[1], a[2], 0.5); return; }
+    if (k === 'bolt') { const l = Math.min(1.5, c.gone + 0.2); E.beam(x - c.d[0] * l, y - c.d[1] * l, z - c.d[2] * l, x, y, z, 0.1, a, 1); E.ball(x, y, z, 0.3, a, 1); g.glow.add(x, y, z, 1.1, a[0], a[1], a[2], 0.4); return; } if (k === 'orb') { E.ball(x, y + ORB * 0.5 * Math.max(0, 1 - c.gone / 6), z, ORB * (1 + Math.min(0.5, c.gone * 0.02)), a, 1); g.glow.add(x, y, z, 4.5, a[0] * 0.7, a[1] * 0.7, a[2] * 0.7, 0.4); return; } if (k === 'disc') { E.disc(x, y, z, 1.15, a, 1); g.glow.add(x, y, z, 2.4, a[0], a[1], a[2], 0.4); return; }
     if (k === 'rocket') { E.rope(x - c.d[0] * 0.42, y - c.d[1] * 0.42, z - c.d[2] * 0.42, x, y, z, 0.075, DARK); E.ball(x - c.d[0] * 0.5, y - c.d[1] * 0.5, z - c.d[2] * 0.5, 0.34, [1, 0.5, 0.15], 1); g.glow.add(x, y, z, 1.6, 1, 0.5, 0.15, 0.5); return; }
     const r = 0.25 + Math.min(0.75, c.gone * 0.07); E.shell(x, y, z, r, r, r * 0.6, Math.atan2(c.d[0], c.d[2]) + c.t * 5, TWINE, NET, 1); const o = this.from(c.id, HAND, 0.6, 0.15); E.rope(o.x, o.y, o.z, x, y, z, 0.012, TWINE);
   }

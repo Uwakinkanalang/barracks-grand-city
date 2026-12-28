@@ -53,15 +53,18 @@ export class Streets {
     const r = n.rig, e: Line = [this.name(n, 'p'), n2(n.x), n2(n.y), n2(n.z), n2(n.heading), n1(r.speed), n.state, r.stance, r.weapon, r.aim > 0.5 ? 1 : 0, n2(r.aimPitch), n.shots & 255, Math.max(0, Math.ceil(n.hp))];
     if (full) e.push(n.kind, n.look.code || `${n.kind}:${n.id}`, !n.loose && (n.persistent || n.kind !== 'ped') ? 1 : 0); return e;
   }
+  private shown: { v: Vehicle; until: number } | null = null;
+  /** Have the city know a car at once, whether or not anybody is around to see it. Gives back its name. */
+  announce(v: Vehicle) { if (!v.remote) { const l = this.car(v, true); this.shown = { v, until: clock() + 1 }; this.told.set(l[0], (this.bound(v) ? '1' : '0') + (v.driver === 'none' ? '' : 'd') + JSON.stringify(l.slice(0, 12))); this.send({ t: 'w', e: [l] }); } return v.tag; }
   /** Everything this game looks after that somebody else can see. */
   private tell() {
-    const g = this.g, me = this.spot, eyes = this.others().filter((o) => Math.hypot(o.x - me.x, o.z - me.z) < 580), e: Line[] = [], x: string[] = [], near = (q: { x: number; z: number }) => q.x < 1500 && Math.hypot(q.x - me.x, q.z - me.z) < 325 && eyes.some((o) => Math.hypot(o.x - q.x, o.z - q.z) < SHOWN), people = ++this.turn % 2 === 0, still = new Set<string>();
+    const g = this.g, me = this.spot, eyes = this.others().filter((o) => Math.hypot(o.x - me.x, o.z - me.z) < 580), e: Line[] = [], x: string[] = [], near = (q: { x: number; z: number }) => q.x < 1500 && Math.hypot(q.x - me.x, q.z - me.z) < 325 && eyes.some((o) => Math.hypot(o.x - q.x, o.z - q.z) < SHOWN), people = ++this.turn % 2 === 0, still = new Set<string>(), held = g.feats?.load || (this.shown && clock() < this.shown.until ? this.shown.v : null);
     const add = (o: Vehicle | Npc, line: (full: boolean) => Line) => { const had = o.tag ? this.told.get(o.tag) : undefined, l = line(false), j = JSON.stringify(l), keep = l[0][0] === 'c' ? (this.bound(o as Vehicle) ? '1' : '0') + ((o as Vehicle).driver === 'none' ? '' : 'd') : (o as Npc).persistent ? '1' : '0', s = keep + j; still.add(l[0]); if (had === s) return; e.push(had && had.slice(0, had.indexOf('[')) === keep ? l : line(true)); this.told.set(l[0], s); };
     if (eyes.length) {
-      const p = g.player, mine = p.guest ? null : p.vehicle || p.aboard; for (const v of g.vehicles) if (!v.remote && v !== mine && !g.traffic.still(v) && near(v)) add(v, (full) => this.car(v, full));
+      const p = g.player, mine = p.guest ? null : p.vehicle || p.aboard; for (const v of g.vehicles) if (!v.remote && v !== mine && (v === held || !g.traffic.still(v)) && near(v)) add(v, (full) => this.car(v, full));
       if (people) { for (const n of g.npcs) if (!n.ghost && !n.gone && !n.name && KINDS.has(n.kind) && near(n)) add(n, (full) => this.man(n, full)); } else for (const k of this.told.keys()) if (k[0] === 'p') still.add(k);
     }
-    for (const k of this.told.keys()) if (!still.has(k)) { x.push(k); this.told.delete(k); }
+    if (held?.tag && !held.remote && this.told.has(held.tag)) still.add(held.tag); for (const k of this.told.keys()) if (!still.has(k)) { x.push(k); this.told.delete(k); }
     const b = [...this.wounds].map(([k, w]) => [k, ...w.map(n1)]); this.wounds.clear(); const h = g.police.heli, fly = !!h && eyes.length > 0, up = fly && this.turn % 2 === 0 ? { h: [n1(h!.x), n1(h!.y), n1(h!.z), n2(h!.h), n1(h!.tx), n1(h!.ty), n1(h!.tz)] } : !fly && this.flew ? { h: 0 } : null; this.flew = fly;
     if (e.length || x.length || b.length || up || this.beat <= 0) { this.beat = 1; this.send({ t: 'w', ...(e.length ? { e } : {}), ...(x.length ? { x } : {}), ...(b.length ? { b } : {}), ...up }); }
   }
