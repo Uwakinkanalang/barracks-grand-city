@@ -7,7 +7,7 @@ import './ui/style.css';
 import { Game } from './game/game';
 import { arriving, whoAmI } from './net/account';
 import { RAPIER } from './game/physics';
-import { loadPeople, loadWardrobe } from './render/people';
+import { loadPeople, loadSkin, loadWardrobe } from './render/people';
 import peopleUrl from './assets/people.bin?url';
 import wardrobeUrl from './assets/wardrobe.bin?url';
 import { loadCars } from './render/vehicles';
@@ -17,6 +17,8 @@ import { loadProps } from './world/props';
 import propsUrl from './assets/props.bin?url';
 import { loadKitchen } from './world/ware';
 import kitchenUrl from './assets/kitchen.bin?url';
+import reliefUrl from './assets/skin-relief.webp';
+import toneUrl from './assets/skin-tone.webp';
 import { loadFaces } from './render/faces';
 import facesUrl from './assets/faces.bin?url';
 
@@ -25,7 +27,7 @@ const step = async (n: number, t: string) => { bar.style.transform = `scaleX(${n
 /** The costumes follow once the game is running. If the connection drops, it tries again. */
 const costumes = (left = 6) => { void loadWardrobe(wardrobeUrl).catch(() => { if (left) setTimeout(() => costumes(left - 1), 10000); }); };
 async function start() {
-  await step(0.1, 'Waking up the physics'); await Promise.all([RAPIER.init(), whoAmI()]); if (arriving()) return void (msg.textContent = 'Going to Discord to log in'); await step(0.25, 'Painting the signs'); await Promise.all([loadPeople(peopleUrl), loadCars(carsUrl, jeepsUrl), loadProps(propsUrl), loadKitchen(kitchenUrl), loadFaces(facesUrl), ...['800 40px "Big Shoulders Stencil Display"', '600 40px "Barlow Condensed"', '700 40px "Barlow Condensed"'].map((f) => document.fonts.load(f).catch(() => null))]);
+  await step(0.1, 'Waking up the physics'); await Promise.all([RAPIER.init(), whoAmI()]); if (arriving()) return void (msg.textContent = 'Going to Discord to log in'); await step(0.25, 'Painting the signs'); await Promise.all([loadPeople(peopleUrl), loadCars(carsUrl, jeepsUrl), loadProps(propsUrl), loadKitchen(kitchenUrl), loadFaces(facesUrl), loadSkin(reliefUrl, toneUrl), ...['800 40px "Big Shoulders Stencil Display"', '600 40px "Barlow Condensed"', '700 40px "Barlow Condensed"'].map((f) => document.fonts.load(f).catch(() => null))]);
   await step(0.4, 'Raising the skyline'); const game = new Game(document.getElementById('view') as HTMLCanvasElement, () => {}); await step(0.85, 'Letting the traffic in'); (window as unknown as { game: Game }).game = game; let last = performance.now(), failed = 0;
   game.renderer.setAnimationLoop(() => { const now = performance.now(), dt = Math.max(0, (now - last) / 1000); last = now; try { game.frame(dt); failed = 0; } catch (e) { console.error(e); if (++failed > 30) { game.renderer.setAnimationLoop(null); fail(e); } } }); costumes(); await step(1, 'Ready'); boot.classList.add('gone'); setTimeout(() => boot.remove(), 800);
 }

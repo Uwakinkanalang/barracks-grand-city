@@ -9,7 +9,7 @@ import { BUILD, add, angles, apply, euler, flip, grasp, mul, sub, type Vec } fro
  */
 
 /** The lips, measured from the joint that turns the head. */
-export const LIPS: Vec = [0, 0.075, 0.0975];
+export const LIPS: Vec = [0, 0.075, 0.109];
 /** Someone's hips: where they are in the world, which way they face, how big they are, the floor below them, and whether they sit. */
 export interface Hips { x: number; y: number; z: number; h: number; s: number; floor: number; seated: boolean }
 /** What one of them does: how the back bends, twists and leans, which way the head looks compared with the hips, where the hands go (if anywhere), how far the knees give, and how far the whole body turns to the other one in the seat. */

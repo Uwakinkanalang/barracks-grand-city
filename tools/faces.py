@@ -1,5 +1,8 @@
-"""First half of making the faces for the character creator: takes shapes out of Google GNM. tools/faces.mjs does the rest.
-  <GrandCityStudio>/env/Scripts/python.exe tools/faces.py <folder>, then node tools/faces.mjs <folder>
+"""First step of making heads and faces: takes shapes out of Google GNM. Then tools/heads.py, tools/people.mjs and tools/faces.mjs, in that order:
+  <GrandCityStudio>/env/Scripts/python.exe tools/faces.py <folder>
+  blender --background --factory-startup --python tools/heads.py -- <folder>
+  HEADS=<folder> node tools/people.mjs head headf eyes brows browsf
+  node tools/faces.mjs <folder>
 GNM is set up by studio/setup.bat. Its code and models are Apache 2.0."""
 import json, os, sys
 from pathlib import Path
@@ -89,6 +92,12 @@ for s in crowd:
     while len(chosen) < PRESETS: gap = np.min([np.linalg.norm(mark[ok] - mark[c], axis=1) for c in chosen], 0); chosen.append(ok[np.argmax(gap)])
     looks[s] = d[chosen] * 1.42; print(s, 'faces move up to', np.round(np.linalg.norm(looks[s][:, skin], axis=2).max(1) * 1000, 1), 'mm')
 
+# ---------------------------------------------------------------- the two heads themselves
+# An average is milder than anyone you meet: set the two further apart, and lift the corners of the mouth a little.
+lift = moves[[s[0] for s in SLIDERS].index('mouthCorners')]; head = {s: base[s] + (base[s] - M) * 0.7 + lift * 0.45 for s in base}
+whole = (mask('skin') & ~mask('mouth_sock')); num = np.cumsum(whole) - 1; quads = np.asarray(G.quads); keep = whole[quads].all(1); GROUPS = ['upper_lip', 'lower_lip', 'nose_region', 'ears', 'hockey_mask', 'eye_sockets', 'forehead_region']
+np.savez(OUT / 'heads.npz', M=head['MALE'][whole], F=head['FEMALE'][whole], quads=num[quads[keep]], uv=np.asarray(G.quad_uvs)[keep], groups=np.stack([np.asarray(G.vertex_group_mask(g)) for g in GROUPS]).astype(np.float32)[:, whole], names=GROUPS, inner=(whole & ~mask('skin_exterior'))[whole], brow=(mask('left_brow_region') | mask('right_brow_region'))[whole], number=np.flatnonzero(whole))
+
 # ---------------------------------------------------------------- write
 use = mask('skin_exterior'); new = np.cumsum(use) - 1; faces = new[tri[use[tri].all(1)]]
 white = right('scleras')
@@ -100,5 +109,5 @@ def centre_of(d):
 ball = lambda d: d[eye].mean(0); lips = (mask('upper_lip') | mask('lower_lip'))[use]
 deltas = [*looks['MALE'], *looks['FEMALE'], *moves]
 np.concatenate([a.ravel() for a in [base['MALE'][use], base['FEMALE'][use], *[d[use] for d in deltas], *[ball(d) for d in deltas]]]).astype('<f4').tofile(OUT / 'shapes.f32'); faces.astype('<u4').tofile(OUT / 'faces.u32')
-json.dump(dict(n=int(use.sum()), tris=len(faces), presets=PRESETS, sliders=[s[0] for s in SLIDERS], blend=1, eye=[centre_of(base[s]).tolist() for s in ('MALE', 'FEMALE')], lips=np.flatnonzero(lips).tolist(), ears=np.flatnonzero(mask('ears')[use]).tolist(), lid=new[lid].tolist(), marks={k: int(new[v]) for k, v in L.items()}), open(OUT / 'faces.json', 'w'))
+json.dump(dict(n=int(use.sum()), tris=len(faces), presets=PRESETS, sliders=[s[0] for s in SLIDERS], blend=1, eye=[centre_of(head[s]).tolist() for s in ('MALE', 'FEMALE')], lips=np.flatnonzero(lips).tolist(), ears=np.flatnonzero(mask('ears')[use]).tolist(), lid=new[lid].tolist(), marks={k: int(new[v]) for k, v in L.items()}), open(OUT / 'faces.json', 'w'))
 for k in ('inner', 'outer', 'lidup', 'lidlow', 'corner', 'liptop', 'lipbottom', 'tip', 'alar', 'nasion', 'subnasal', 'menton', 'pogonion', 'gonion', 'jaw', 'chinside', 'zygion'): print(k.ljust(10), np.round((M[L[k]] - E) * 1000, 1))

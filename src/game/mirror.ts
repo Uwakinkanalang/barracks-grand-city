@@ -11,7 +11,7 @@ const VIEWS = { whole: { mid: 0.93, seen: 2.2, d: 3.1 }, head: { mid: 1.64, seen
 /** The way the camera looks from, how far the person turns away from it, and what sits on a head and hides it: caps, glasses and helmets. */
 const FROM = 0.2, TURN = 0.28, HATS = 1 | 2 | 8 | 32, SMALL = 128;
 export type View = keyof typeof VIEWS;
-const SPOTS: [Part, number, number, number][] = [['eyes', 0.0315, 1.681, 0.087], ['brows', 0.034, 1.7, 0.088], ['brows', 0, 1.73, 0.09], ['nose', 0, 1.644, 0.115], ['nose', 0, 1.665, 0.105], ['mouth', 0, 1.607, 0.1], ['mouth', 0.018, 1.607, 0.09], ['jaw', 0, 1.572, 0.092], ['jaw', 0.05, 1.59, 0.045], ['cheeks', 0.05, 1.645, 0.068], ['cheeks', 0.08, 1.665, -0.01]];
+const SPOTS: [Part, number, number, number][] = [['eyes', 0.0315, 1.681, 0.087], ['brows', 0.034, 1.7, 0.088], ['brows', 0, 1.73, 0.09], ['nose', 0, 1.644, 0.115], ['nose', 0, 1.665, 0.105], ['mouth', 0, 1.607, 0.109], ['mouth', 0.018, 1.607, 0.1], ['jaw', 0, 1.572, 0.092], ['jaw', 0.05, 1.59, 0.045], ['cheeks', 0.05, 1.645, 0.068], ['cheeks', 0.08, 1.665, -0.01]];
 
 /** The part of the face at a point of the screen, or null when it is nowhere near. */
 export function partAt(g: Pick<Game, 'player' | 'cam'>, px: number, py: number, reach = 0.034): Part | null {

@@ -73,12 +73,15 @@ export function grow(style, env, share, segs, across, widen = 1) {
 export const finish = (o) => ({ pos: new Float32Array(o.pos), nor: new Float32Array(o.nor), tan: new Float32Array(o.tan), u: new Float32Array(o.u), v: new Float32Array(o.v), ao: new Float32Array(o.ao), idx: new Uint32Array(o.idx) });
 
 /** Eyebrows and lashes, hair by hair. `skin` is the face, `k` widens the eyes and thins the brows for the feminine face. */
-export function brows(skin, eye, k) {
+/** `few`: half as many hairs, each wider, for a few steps away. */
+export function brows(skin, eye, k, rims, few = 1) {
   const rnd = chance(77 + k), out = tuft(), put = (x, y) => { let z = 0.12; for (let i = 0; i < 40; i++) { const s = skin(x, y, z); if (s < 0.0002) break; z -= s * 0.7; } return [x, y, z]; };
   for (const sd of [-1, 1]) {
-    const many = k ? 170 : 240; for (let i = 0; i < many; i++) { const t = (i + rnd()) / many, a = 0.0125 + t * 0.0405, arch = 1.6985 + 0.0068 * sin(min(1, t * 1.15) * 2.25) - 0.0035 * smooth(0.72, 1, t) + (k ? 0.0022 : 0), th = mix(k ? 0.0034 : 0.0052, 0.0012, smooth(0.35, 1, t)) * smooth(-0.1, 0.12, t), y = arch + (rnd() - 0.5) * 2 * th * 0.8, p = put(sd * a, y), n = grad(skin, p), up = mix(1.25, -0.25, smooth(0, 0.4, t)) - (y - arch) * 180 * (t > 0.25 ? 1 : 0);
-      lock({ p, n }, { len: mix(0.0075, 0.0058, t) * mix(0.8, 1.2, rnd()), wide: 0.00052, bend: 0.5, solid: skin, lift: (q) => 0.0004 + 0.0007 * sin(q * PI), dark: 0.75, dir: () => [sd * 1, up, -0.25] }, out, 3, 2); }
-    const open = k ? 0.0043 : 0.0036; for (let i = 0; i < 46; i++) { const u = (i + 0.5) / 46, ex = mix(-0.0128, 0.0146, u), q = clamp(1 - (ex / 0.0148) ** 2), up = open * q ** 0.62 + 0.0003 + ex * 0.06, y = eye[1] + up + 0.0003, z = eye[2] + sqrt(max(0, 0.0141 ** 2 - ex * ex - up * up)); const n = unit([sd * ex, up, 0.012]); lock({ p: [sd * (eye[0] + ex), y, z], n }, { len: (k ? 0.0075 : 0.005) * mix(0.75, 1.1, rnd()) * mix(0.75, 1.1, u), wide: k ? 0.0008 : 0.00062, bend: 0.35, solid: () => 1, lift: () => 0, dark: 1, face: () => [0, 1, 0.2], dir: (p, t) => [sd * ex * 42, -0.18 + t * 1.5, 1] }, out, 3, 2); }
+    const many = (k ? 230 : 330) * few; for (let i = 0; i < many; i++) { const t = (i + rnd()) / many, a = 0.0125 + t * 0.0405, arch = 1.6962 + 0.0068 * sin(min(1, t * 1.15) * 2.25) - 0.0035 * smooth(0.72, 1, t) + (k ? 0.0022 : 0), th = mix(k ? 0.0038 : 0.006, 0.0014, smooth(0.35, 1, t)) * smooth(-0.1, 0.12, t), y = arch + (rnd() - 0.5) * 2 * th * 0.8, p = put(sd * a, y), n = grad(skin, p), up = mix(1.25, -0.25, smooth(0, 0.4, t)) - (y - arch) * 180 * (t > 0.25 ? 1 : 0);
+      lock({ p, n }, { len: mix(0.0075, 0.0058, t) * mix(0.8, 1.2, rnd()), wide: 0.00042 / few, bend: 0.5, solid: skin, lift: (q) => 0.0004 + 0.0007 * sin(q * PI), dark: 0.75, dir: () => [sd * 1, up, -0.25] }, out, 3, 2); }
+    // Lashes grow along the very edge of each lid: long ones above, a few fine ones below.
+    const along = (rim, u) => { const x = mix(rim[0][0] + 0.0016, rim.at(-1)[0] - 0.0004, u); let q = 1; while (q < rim.length - 1 && rim[q][0] < x) q++; const [a, b] = [rim[q - 1], rim[q]], t = clamp((x - a[0]) / (b[0] - a[0] || 1)); return a.map((v, c) => mix(v, b[c], t)); };
+    for (const [low, rim] of rims.entries()) { const many = (low ? 24 : 54) * few; for (let i = 0; i < many; i++) { const u = (i + 0.3 + 0.4 * rnd()) / many, p = along(rim, u), ex = p[0] - eye[0], n = unit([sd * ex, low ? -0.004 : 0.004, 0.012]); lock({ p: [sd * p[0], p[1], p[2] + 0.0002], n }, { len: (low ? 0.0032 : k ? 0.0078 : 0.0058) * mix(0.75, 1.1, rnd()) * mix(0.7, 1.12, u), wide: (low ? 0.00032 : k ? 0.00062 : 0.0005) / few, bend: 0.35, solid: () => 1, lift: () => 0, dark: 1, face: () => [0, 1, 0.2], dir: (q, t) => (low ? [sd * ex * 40, -0.5 + t * 0.5, 1] : [sd * ex * 42, -0.15 + t * 1.5, 1]) }, out, 3, 2); } }
   }
   return finish(out);
 }
