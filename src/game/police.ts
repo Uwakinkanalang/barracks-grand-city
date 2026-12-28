@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { clamp, clamp01, damp, dampAngle, pick, rand } from '../core/math';
 import { MeshBuilder, patch } from '../render/shared';
+import type { CityData } from '../world/citymap';
 import { WEAPONS } from './combat';
 import { ChaseBrain, TrafficBrain } from './drivers';
 import type { Game } from './game';
@@ -11,8 +12,14 @@ import type { Vehicle } from './vehicle';
 /** A helicopter with its turning blades and its searchlight. */
 export interface Craft { frame: THREE.Group; rotor: THREE.Object3D; beam: THREE.Mesh }
 interface Unit { v: Vehicle; crew: number; swat: boolean; out: number }
+/** Everything a helicopter has to climb over, inside EDSA and outside. */
+export function tallest(city: Pick<CityData, 'buildings' | 'houses'>) {
+  const out: { x: number; z: number; rx: number; rz: number; top: number }[] = []; for (const b of city.buildings) if (b.y + b.h > 20) out.push({ x: b.x, z: b.z, rx: b.w / 2, rz: b.d / 2, top: b.y + b.h });
+  for (const h of city.houses) if (h.y + h.h > 20) { const c = Math.abs(Math.cos(h.rot)), s = Math.abs(Math.sin(h.rot)); out.push({ x: h.x, z: h.z, rx: (h.w * c + h.d * s) / 2, rz: (h.w * s + h.d * c) / 2, top: h.y + h.h }); } return out;
+}
 /** Dispatch, pursuit, foot officers, roadblocks and air support. */
 export class Police {
+  private tall?: ReturnType<typeof tallest>;
   units: Unit[] = []; provoked = 0; detain = 0; seen = false; private spawnT = 0; private blockT = 12; heli: { x: number; y: number; z: number; h: number; a: number; cd: number; out: boolean; /** What the searchlight is on. */ tx: number; ty: number; tz: number } | null = null; readonly heliMesh: THREE.Group; private rotor: THREE.Mesh; private beam: THREE.Mesh; private losT = 0;
   constructor(private g: Game) {
     const m = new MeshBuilder(), dark = '#1b2230', white = '#e6eaee', B = (x: number, y: number, z: number, w: number, h: number, d: number, c: string) => m.box(x, y, z, w, h, d, c, { bottom: true }); B(0, 0.4, 0.4, 1.7, 1.5, 3, dark); B(0, 0.6, 2, 1.4, 1, 0.9, '#0b1014'); B(0, 1.9, 0.1, 0.7, 0.4, 1.6, white); B(0, 1.2, -3.4, 0.36, 0.42, 5, white); B(0, 1.4, -5.8, 0.12, 1.5, 0.7, dark); B(0, 1.5, -5.6, 1.7, 0.08, 0.5, dark); for (const s of [-1, 1]) { B(s * 0.95, 0, 0.4, 0.1, 0.1, 3.4, '#5b6066'); B(s * 0.9, 0.05, 1.2, 0.07, 0.5, 0.07, '#5b6066'); B(s * 0.9, 0.05, -0.4, 0.07, 0.5, 0.07, '#5b6066'); } B(0, 0.95, 0.4, 1.74, 0.22, 2.6, '#d6a52c');
@@ -45,7 +52,7 @@ export class Police {
   }
   private air(dt: number, S: number) {
     const g = this.g, p = g.player; if (S >= 4 && !this.heli && !p.interior) { const a = rand(0, 6.28); this.heli = { x: p.x + Math.sin(a) * 210, y: 60, z: p.z + Math.cos(a) * 210, h: a + Math.PI, a, cd: 3, out: false, tx: p.x, ty: p.y, tz: p.z }; } const h = this.heli; this.heliMesh.visible = this.beam.visible = !!h; if (!h) return; h.out = S < 4 || !!p.interior;
-    const tx = this.seen ? p.x : g.wanted.lastX, tz = this.seen ? p.z : g.wanted.lastZ; h.a += dt * 0.22; const R = h.out ? 420 : 24, gx = tx + Math.sin(h.a) * R, gz = tz + Math.cos(h.a) * R, k = h.out ? 0.35 : 0.75, ox = h.x, oz = h.z; h.x = damp(h.x, gx, k, dt); h.z = damp(h.z, gz, k, dt); let roof = 0; for (const b of g.city.buildings) if (Math.abs(b.x - h.x) < b.w / 2 + 14 && Math.abs(b.z - h.z) < b.d / 2 + 14) roof = Math.max(roof, b.y + b.h); h.y = damp(h.y, Math.max(34, roof + 12), 0.9, dt); h.h = dampAngle(h.h, Math.atan2(tx - h.x, tz - h.z), 1.6, dt); if (h.out && Math.hypot(h.x - p.x, h.z - p.z) > 330) { this.heli = null; return; }
+    const tx = this.seen ? p.x : g.wanted.lastX, tz = this.seen ? p.z : g.wanted.lastZ; h.a += dt * 0.22; const R = h.out ? 420 : 24, gx = tx + Math.sin(h.a) * R, gz = tz + Math.cos(h.a) * R, k = h.out ? 0.35 : 0.75, ox = h.x, oz = h.z; h.x = damp(h.x, gx, k, dt); h.z = damp(h.z, gz, k, dt); let roof = 0; for (const b of (this.tall ||= tallest(g.city))) if (Math.abs(b.x - h.x) < b.rx + 14 && Math.abs(b.z - h.z) < b.rz + 14) roof = Math.max(roof, b.top); h.y = damp(h.y, Math.max(34, roof + 12), 0.9, dt); h.h = dampAngle(h.h, Math.atan2(tx - h.x, tz - h.z), 1.6, dt); if (h.out && Math.hypot(h.x - p.x, h.z - p.z) > 330) { this.heli = null; return; }
     h.tx = tx; h.ty = p.y; h.tz = tz; this.hover({ frame: this.heliMesh, rotor: this.rotor, beam: this.beam }, [h.x, h.y, h.z, h.h, tx, p.y, tz], Math.hypot(h.x - ox, h.z - oz) / Math.max(dt, 1e-3), dt); const L = Math.hypot(tx - h.x, h.y - p.y, tz - h.z);
     if (S >= 5 && this.seen && (h.cd -= dt) < 0 && L < 75) { h.cd = Math.random() < 0.75 ? 0.13 : rand(1.4, 2.8); const dx = p.x - h.x, dy = p.y + 1 - h.y, dz = p.z - h.z; g.combat.fire(new Npc('swat', h.x, h.z, undefined, h.y), WEAPONS.rifle, h.x + dx / L, h.y + dy / L, h.z + dz / L, dx / L, dy / L, dz / L, 0.075, 0.22); }
   }

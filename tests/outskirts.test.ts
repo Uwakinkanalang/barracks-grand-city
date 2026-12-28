@@ -9,6 +9,7 @@ import { Vehicle } from '../src/game/vehicle';
 import { specOf } from '../src/render/vehicles';
 import { TrafficBrain, type DriveWorld } from '../src/game/drivers';
 import { kerbSpot, laneSpot } from '../src/game/spots';
+import { tallest } from '../src/game/police';
 import { POOL, filled } from '../src/game/traffic';
 
 vi.setConfig({ testTimeout: 60000 });
@@ -20,6 +21,7 @@ describe('places to be found near someone', () => {
   it('are spots on a pavement, not on a road, a bridge or in a house', () => { for (const [x, z] of where) for (let i = 0; i < 25; i++) { const q = kerbSpot(nav, x, z, 30, 140); expect(q, `${x},${z}`).toBeTruthy(); const d = Math.hypot(q!.x - x, q!.z - z); expect(d).toBeGreaterThan(30); expect(d).toBeLessThan(140); expect(nav.inside(q!.x, q!.z, 0.5)).toBe(false); expect(isWater(q!.x, q!.z)).toBe(false); if (outside(q!.x, q!.z)) { expect(onDeck(q!.x, q!.z)).toBe(false); expect(roadGap(q!.x, q!.z, false)).toBeGreaterThan(0.2); expect(onPavement(q!.x, q!.z)).toBe(true); } } });
   it('can be reached without a long way round', () => { for (let i = 0; i < 12; i++) { const q = kerbSpot(nav, -560, -400, 150, 420, 1.6); if (!q) continue; const r = nav.route(-560, -400, q.x, q.z); let d = 0; for (let k = 1; k < r.length; k++) d += Math.hypot(r[k].x - r[k - 1].x, r[k].z - r[k - 1].z); expect(d).toBeLessThan(1.65 * Math.hypot(q.x + 560, q.z + 400)); } });
 });
+describe('a police helicopter', () => { it('knows the towers outside EDSA too', () => { const T = tallest(city), H = city.houses.filter((h) => h.y + h.h > 40); expect(H.length).toBeGreaterThan(5); for (const h of H) expect(T.some((t) => Math.abs(t.x - h.x) < t.rx && Math.abs(t.z - h.z) < t.rz && t.top >= h.y + h.h)).toBe(true); expect(T.length).toBeLessThan(2500); }); });
 describe('traffic outside EDSA', () => {
   it('has its lights beside the road', () => { const S = signalSpots(city).filter((s) => outside(s.x, s.z)); expect(S.length).toBeGreaterThan(100); const bad = S.filter((s) => roadGap(s.x, s.z, false) < 0.2 || nav.inside(s.x, s.z, 0.1)); expect(bad.map((s) => `${s.x | 0},${s.z | 0}`).slice(0, 8)).toEqual([]); });
   it('keeps to its lanes around the bends, gives way at crossings and stays whole for a minute', () => {
