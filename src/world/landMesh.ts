@@ -1,14 +1,13 @@
 import * as THREE from 'three';
 import { Rng } from '../core/math';
 import type { MeshBuilder } from '../render/shared';
-import { BANK, DECKS, KERB, LAND, RAIL_H, RIVERS, RIM, STREETS, WALLS, WALL_H, XS, ZS, at, bend, coastShift, crossing, footways, islands, landHeight, leaves, meeting, offset, riverDepth, shores, type Pt, type Street } from './land';
+import { BANK, DECKS, KERB, LAND, RAIL_H, RIVERS, STREETS, WALLS, WALL_H, XS, ZS, bend, coastShift, crossing, footways, islands, landHeight, leaves, meeting, offset, riverDepth, shores, type Pt, type Street } from './land';
 
 /** Draws the ground outside EDSA: land, river banks, winding roads, pavements, road paint and bridges. */
 export interface Tri { pos: Float32Array; idx: Uint32Array }
 type V = [number, number, number];
-const UV = [0, 0, 1, 0, 1, 1, 0, 1];
 /** A flat band between two lines that bend together. */
-function band(m: MeshBuilder, a: Pt[], b: Pt[], y: number, color = '#fff') { for (let i = 1; i < a.length; i++) { const [p, q, r, s] = [a[i - 1], a[i], b[i], b[i - 1]]; m.quad([p[0], y, p[1]], [q[0], y, q[1]], [r[0], y, r[1]], [s[0], y, s[1]], [0, 1, 0], [...p, ...q, ...r, ...s], color); } }
+function band(m: MeshBuilder, a: Pt[], b: Pt[], y: number, color = '#fff') { for (let i = 1; i < a.length; i++) { const [p, q, r, s] = [a[i - 1], a[i], b[i], b[i - 1]]; const up = (r[0] - p[0]) * (q[1] - p[1]) - (r[1] - p[1]) * (q[0] - p[0]) > 0, l = up ? [p, q, r, s] : [s, r, q, p]; m.quad([l[0][0], y, l[0][1]], [l[1][0], y, l[1][1]], [l[2][0], y, l[2][1]], [l[3][0], y, l[3][1]], [0, 1, 0], l.flat(), color); } }
 const disc = (m: MeshBuilder, [x, z]: Pt, r: number, y: number, color = '#fff', n = 14) => { const p = (k: number): V => [x + Math.cos((k / n) * 6.2832) * r, y, z - Math.sin((k / n) * 6.2832) * r]; for (let k = 0; k < n; k += 2) { const l = [[x, y, z], p(k), p(k + 1), p(k + 2)]; m.quad(l[0], l[1], l[2], l[3], [0, 1, 0], l.flatMap((q) => [q[0], q[2]]), color); } };
 
 /** The three pieces of land, as triangles that face up. */
@@ -61,5 +60,4 @@ export function paintLand(m: MeshBuilder) {
   }
   // Yellow boxes where the big streets meet.
   for (const k of new Set(STREETS.flatMap((s) => [s.a, s.b]))) { const all = meeting(k); if (all.length < 4 || all.filter((s) => s.kind !== 'road').length < 2) continue; const [x, z] = crossing(k), l = leaves(all[0], k), r = Math.min(...all.map((s) => s.half)) * 0.92, rot = Math.atan2(l[0], l[1]); for (const q of [-1, 1]) { m.flat(x + l[0] * q * r, z + l[1] * q * r, r * 2, 0.16, Y + 0.002, yellow, rot); m.flat(x - l[1] * q * r, z + l[0] * q * r, 0.16, r * 2, Y + 0.002, yellow, rot); } for (let c = -r * 1.6; c <= r * 1.61; c += r * 0.4) for (const q of [1, -1]) { const len = (r * 2 - Math.abs(c)) * 1.414 - 0.3; if (len > 0.6) { const u = c / 2, v = (q * c) / 2; m.flat(x - l[1] * u + l[0] * v, z + l[0] * u + l[1] * v, 0.12, len, Y + 0.002, yellow, rot + (q * Math.PI) / 4); } } }
-  void RIM; void UV; void at;
 }
