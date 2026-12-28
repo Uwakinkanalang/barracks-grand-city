@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { PRESETS } from '../src/game/presets';
+import { PRESETS, sharpness } from '../src/game/presets';
 import { Pace, guess, type Device } from '../src/core/power';
 import { Detail, carLevel } from '../src/render/detail';
 import { defaultSettings, mergeSettings } from '../src/core/store';
@@ -34,6 +34,12 @@ describe('choosing the graphics for a device', () => {
 });
 describe('a lighter picture', () => {
   it('gets lighter with every step', () => { const o = (['lite', 'low', 'medium', 'high', 'ultra'] as const).map((q) => PRESETS[q]); for (let i = 1; i < o.length; i++) for (const k of ['pr', 'min', 'cars', 'peds', 'props', 'far', 'paint', 'fine'] as const) expect(o[i][k], `${k} ${i}`).toBeGreaterThanOrEqual(o[i - 1][k]); });
+  it('is sharper on the small screen of a phone, and as before on a monitor', () => {
+    const P = PRESETS; expect(sharpness(P.low, 1, 1920, 1080)).toBeCloseTo(0.7); expect(sharpness(P.medium, 1, 1920, 1080)).toBe(1); expect(sharpness(P.high, 2, 1440, 900)).toBeCloseTo(1.25); expect(sharpness(P.high, 1, 1440, 900)).toBe(1);
+    expect(sharpness(P.low, 3, 760, 350)).toBeGreaterThan(0.95); expect(sharpness(P.low, 3, 390, 780)).toBeGreaterThan(0.95); expect(sharpness(P.lite, 2, 640, 340)).toBeGreaterThan(0.8); expect(sharpness(P.ultra, 2, 760, 350)).toBe(2);
+    for (const p of Object.values(P)) for (const d of [1, 2, 3]) expect(sharpness(p, d, 760, 350)).toBeGreaterThanOrEqual(p.min);
+    const dots = (p: typeof P.low, w: number, h: number) => w * h * sharpness(p, 3, w, h) ** 2; expect(dots(P.low, 850, 390)).toBeLessThan(dots(P.low, 1384, 658));
+  });
   it('draws people more simply', () => { const levels = (fine: number) => { const d = new Detail(); d.fine = fine; const near = [2, 2.5, 3, 5, 6, 12, 20]; d.begin(); near.forEach((f) => d.of(f)); d.begin(); return near.map((f) => d.of(f)); }; const full = levels(1), light = levels(0.5); expect(full[0]).toBe(0); expect(light[0]).toBe(1); light.forEach((l, i) => expect(l).toBeGreaterThanOrEqual(full[i])); expect(light.filter((l) => l < 2).length).toBeLessThan(full.filter((l) => l < 2).length); const close = new Detail(); close.fine = 0.5; close.begin(); expect(close.of(1)).toBe(0); });
   it('never needs the finest people on the lowest setting, however close the camera gets', () => { const d = new Detail(); d.fine = PRESETS.lite.fine; d.begin(); expect(d.of(0.3)).toBe(1); d.fine = PRESETS.low.fine; d.begin(); expect(d.of(0.3)).toBe(0); });
   it('draws cars more simply too', () => {
