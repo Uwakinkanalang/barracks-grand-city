@@ -5,7 +5,8 @@ import { houses, type House } from './barrio';
 import { addresses } from './addresses';
 import { streetside } from './streetside';
 import type { Cable } from './wires';
-import { LINES, railPosts, trackAt, type Post } from './metro';
+import { railPosts, type Post } from './metro';
+import { hallPosts, inStairs, stationBoards, stationSpots } from './stations';
 import { placeLife, placePoles } from './wires';
 
 /** Metres. x = east, z = south, y = up. */
@@ -43,7 +44,7 @@ export interface Building {
 }
 export type PropType = 'lamp' | 'palm' | 'tree' | 'bush' | 'bench' | 'bin' | 'hydrant' | 'cone' | 'dumpster' | 'container' | 'tank' | 'pump' | 'barrel' | 'crate' | 'umbrella' | 'fence' | 'hedge' | 'barrier' | 'antenna' | 'watertower' | 'newsbox' | 'planter' | 'table' | 'lounger' | 'pole' | 'trafo' | 'drum' | 'cart' | 'monobloc' | 'laundry' | 'watertank' | 'atm';
 export interface Prop { type: PropType; x: number; y: number; z: number; rot: number; s: number; c?: string; len?: number; /** Stands in the wider city. */ out?: boolean }
-export type PoiType = 'hq' | 'gun' | 'clothes' | 'food' | 'store' | 'dealer' | 'garage' | 'police' | 'hospital' | 'property' | 'atm' | 'mission' | 'npc' | 'home' | 'hotel' | 'gym' | 'work' | 'court';
+export type PoiType = 'hq' | 'gun' | 'clothes' | 'food' | 'store' | 'dealer' | 'garage' | 'police' | 'hospital' | 'property' | 'atm' | 'mission' | 'npc' | 'home' | 'hotel' | 'gym' | 'work' | 'court' | 'station';
 export interface Poi { id: string; type: PoiType; name: string; x: number; z: number; rot: number }
 export interface Slot { x: number; z: number; rot: number; pool: 'street' | 'lot' | 'work' | 'lux' }
 export interface SignDef { text: string; x: number; y: number; z: number; rot: number; w: number; h: number; color: string; style: 'neon' | 'board' | 'road' | 'ad'; /** Hangs out over the pavement and is read from both sides. */ blade?: boolean; /** Drawn with a little less detail, to leave room for the others. */ small?: boolean }
@@ -529,9 +530,14 @@ export function generateCity(seed = 7741): CityData {
     const f = freeSpot(buildings, x, z, 0.8);
     return { x: f.x, y: groundHeight(f.x, f.z) + 1, z: f.z };
   });
-  const posts = [...railPosts(), ...landmarkPosts()]; clearView(signs, props, lights, pois, slots, posts); for (const s of signs) if (s.style === 'neon' && s.y < 6 && !s.blade) { const b = buildings.find((q) => Math.abs(s.x - q.x) < q.w / 2 && Math.abs(Math.abs(s.z - q.z) - q.d / 2) < 0.7 && s.y > q.y && s.y < q.y + q.h); if (b) b.front = s.z > b.z ? 0 : 1; }
-  for (const l of LINES) for (const q of l.stations) { const p = trackAt(l, q.s), rot = Math.atan2(p.dx, p.dz); for (const k of [-1, 1]) signs.push({ text: q.name, x: p.x - p.dz * k * 7.14, y: l.y + 1.62, z: p.z + p.dx * k * 7.14, rot: rot - (k * Math.PI) / 2, w: 11, h: 1.35, color: l.stripe, style: 'board' }); }
-  const city = { yards, nodes, edges, types, buildings, props, pois, slots, signs, lights, ground, ramps, tags }; props.push(...placePoles(city, posts)); props.push(...placeLife(city, posts)); const H = houses(), own = addresses(H); city.pois.push(...own.pois); city.signs.push(...own.signs); for (const q of city.pois) if (q.type === 'atm') { const x = q.x - Math.sin(q.rot) * 0.64, z = q.z - Math.cos(q.rot) * 0.64, out = outside(x, z); props.push({ type: 'atm', x, y: out && !onPavement(x, z) ? 0 : CURB, z, rot: q.rot, s: 1, out }); } const wide = streetside(own.signs); props.push(...wide.props); lights.push(...wide.lights); return { ...city, posts, houses: H, lines: wide.lines };
+  const posts = [...railPosts(), ...hallPosts(), ...landmarkPosts()]; clearView(signs, props, lights, pois, slots, posts); for (const s of signs) if (s.style === 'neon' && s.y < 6 && !s.blade) { const b = buildings.find((q) => Math.abs(s.x - q.x) < q.w / 2 && Math.abs(Math.abs(s.z - q.z) - q.d / 2) < 0.7 && s.y > q.y && s.y < q.y + q.h); if (b) b.front = s.z > b.z ? 0 : 1; }
+  for (const q of stationBoards()) signs.push({ ...q, style: 'board' }); for (const q of stationSpots()) pois.push({ ...q, type: 'station' });
+  const city = { yards, nodes, edges, types, buildings, props, pois, slots, signs, lights, ground, ramps, tags }; props.push(...placePoles(city, posts)); props.push(...placeLife(city, posts)); const H = houses(), own = addresses(H); city.pois.push(...own.pois); city.signs.push(...own.signs); for (const q of city.pois) if (q.type === 'atm') { const x = q.x - Math.sin(q.rot) * 0.64, z = q.z - Math.cos(q.rot) * 0.64, out = outside(x, z); props.push({ type: 'atm', x, y: out && !onPavement(x, z) ? 0 : CURB, z, rot: q.rot, s: 1, out }); } const wide = streetside(own.signs); props.push(...wide.props); lights.push(...wide.lights); makeWay(props, lights); return { ...city, posts, houses: H, lines: wide.lines };
+}
+
+/** Clears away what would stand in the stairs of a station, and the light of any lamp that goes. */
+function makeWay(props: Prop[], lights: LampLight[]) {
+  const TALL: Partial<Record<PropType, number>> = { lamp: 12, tree: 12, palm: 12, pole: 12 }; for (let i = props.length - 1; i >= 0; i--) { const p = props[i]; if (p.y > 2 || !inStairs(p.x, p.z, TALL[p.type] ?? 1.2)) continue; props.splice(i, 1); if (p.type !== 'lamp') continue; let k = -1, d = 3.2; lights.forEach((l, j) => { const q = Math.hypot(l.x - p.x, l.z - p.z); if (q < d) { d = q; k = j; } }); if (k >= 0) lights.splice(k, 1); }
 }
 
 /** Quiapo church on Plaza Miranda, the monument and flag in Rizal Park, the arch into Binondo and the wheel by the bay. */

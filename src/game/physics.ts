@@ -2,6 +2,7 @@ import RAPIER from '@dimforge/rapier3d-compat';
 import { COURT, FENCE } from '../../server/hoops.mjs';
 import { spot } from '../world/barrio';
 import { LAND, slabs } from '../world/land';
+import { gates, walkMesh } from '../world/stations';
 import { BLOCK_HALF, BOUNDS, CURB, NX, NZ, blockX, blockZ, type CityData, COURT_Y, courtFence } from '../world/citymap';
 
 export { RAPIER };
@@ -33,6 +34,7 @@ export class Physics {
     }
     for (const p of city.posts) box(p.x, p.h / 2, p.z, p.w / 2, p.h / 2, p.d / 2, p.rot ?? 0, 0.2);
     for (const f of courtFence()) this.box((f.x1 + f.x2) / 2, COURT_Y + FENCE.h / 2, (f.z1 + f.z2) / 2, 0.05, FENCE.h / 2, Math.hypot(f.x2 - f.x1, f.z2 - f.z1) / 2 + 0.05, Math.atan2(f.x2 - f.x1, f.z2 - f.z1), 0.2, G_FENCE); for (const s of [-1, 1]) this.box(COURT.x + s * (COURT.half + 0.55), COURT_Y + 1.5, COURT.z, 0.13, 1.5, 0.13, 0, 0.2, G_FENCE);
+    { const m = walkMesh(), g = gates(), Q = (rot: number) => new RAPIER.Quaternion(0, Math.sin(rot / 2), 0, Math.cos(rot / 2)); this.world.createCollider(RAPIER.ColliderDesc.trimesh(m.pos, m.idx).setCollisionGroups(groups(G_STATIC, 0xffff)).setFriction(0.7)); this.world.createCollider(RAPIER.ColliderDesc.compound(g.map((q) => new RAPIER.Cuboid(q.hx, q.hy, q.hz)), g.map((q) => new RAPIER.Vector3(q.x, q.y, q.z)), g.map((q) => Q(q.rot))).setCollisionGroups(groups(G_FENCE, 0xffff)).setFriction(0.2)); }
     for (const s of signals) box(s.x, 3, s.z, 0.14, 3, 0.14);
     for (const e of city.edges) if (e.kind === 'freeway' && e.len > 40) box((e.x1 + e.x2) / 2, 0.42, (e.z1 + e.z2) / 2, 0.28, 0.42, (e.len - 34) / 2, Math.atan2(e.dx, e.dz), 0.1);
     const B = BOUNDS, mx = (B.minX + B.maxX) / 2, mz = (B.minZ + B.maxZ) / 2, hx = (B.maxX - B.minX) / 2 + 2, hz = (B.maxZ - B.minZ) / 2 + 2;

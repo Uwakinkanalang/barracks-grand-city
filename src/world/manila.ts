@@ -6,12 +6,12 @@ import { Rng } from '../core/math';
 import { ARCH, CHURCH, CURB, FLAG, MONUMENT, WATER_Y, WHEEL, roadX, roadZ, type CityData } from './citymap';
 import { CAR, LINES, PLATFORM, TRACK, trackAt, trainAt, type Line } from './metro';
 import { cyl } from './props';
+import { Tiles, face, type V } from './shapes';
+import { HALTS } from './stations';
+import { coachFar, drawStation } from './stationMesh';
 import { cables, type Cable } from './wires';
 
-type V = [number, number, number];
-const UV = [0, 0, 1, 0, 1, 1, 0, 1], CONCRETE = '#aaa69c', DARK = '#6f6d68';
-/** A quad facing `n`, whichever way round its corners are given. */
-function face(m: MeshBuilder, a: V, b: V, c: V, d: V, n: V, color: string) { const u = [c[0] - a[0], c[1] - a[1], c[2] - a[2]], v = [d[0] - b[0], d[1] - b[1], d[2] - b[2]], k = (u[1] * v[2] - u[2] * v[1]) * n[0] + (u[2] * v[0] - u[0] * v[2]) * n[1] + (u[0] * v[1] - u[1] * v[0]) * n[2]; if (k >= 0) m.quad(a, b, c, d, n, UV, color); else m.quad(d, c, b, a, n, UV, color); }
+const CONCRETE = '#aaa69c', DARK = '#6f6d68';
 /** Turn an outline of [radius, height] steps around an upright axis. */
 function lathe(m: MeshBuilder, x: number, y: number, z: number, line: [number, number][], color: string, seg = 16) { for (let i = 0; i < seg; i++) { const a = (i / seg) * 6.2832, b = ((i + 1) / seg) * 6.2832, k = (a + b) / 2; for (let j = 1; j < line.length; j++) { const [r0, h0] = line[j - 1], [r1, h1] = line[j], l = Math.hypot(r1 - r0, h1 - h0) || 1, p = (t: number, r: number, h: number): V => [x + Math.sin(t) * r, y + h, z + Math.cos(t) * r]; face(m, p(a, r0, h0), p(b, r0, h0), p(b, r1, h1), p(a, r1, h1), [(Math.sin(k) * (h1 - h0)) / l, (r0 - r1) / l, (Math.cos(k) * (h1 - h0)) / l], color); } } }
 const dome = (r: number, h: number, n = 6): [number, number][] => Array.from({ length: n + 1 }, (_, k) => [r * Math.cos((k / n) * 1.5), h * Math.sin((k / n) * 1.5)]);
@@ -29,9 +29,6 @@ function hut(m: MeshBuilder, lit: MeshBuilder, b: Hut) {
   const n = Math.max(2, Math.round(b.w / 2.7)); for (let f = 0; f < Math.max(1, Math.floor((b.h - 0.4) / 2.7)); f++) for (let q = 0; q < n; q++) { const u = (q + 0.5) / n - 0.5; if ((b.seed * 7 + f * 3.1 + u) % 1 > 0.3) face(lit, P(u * b.w - 0.62, 1 + f * 2.7, D + 0.04), P(u * b.w + 0.62, 1 + f * 2.7, D + 0.04), P(u * b.w + 0.62, 2.1 + f * 2.7, D + 0.04), P(u * b.w - 0.62, 2.1 + f * 2.7, D + 0.04), N(0, 0, 1), b.seed > 0.8 ? '#dfe9f2' : '#f2c987'); }
 }
 
-/** Static shapes are gathered in tiles, so the ones outside the picture are skipped. `lit` holds windows and lamps that glow after dark. */
-class Tiles { constructor(private size = 150) {} private map = new Map<string, { solid: MeshBuilder; lit: MeshBuilder }>(); at(x: number, z: number) { const k = Math.floor(x / this.size) + ',' + Math.floor(z / this.size); let t = this.map.get(k); if (!t) this.map.set(k, (t = { solid: new MeshBuilder(), lit: new MeshBuilder() })); return t; } list() { return [...this.map.values()]; } }
-
 /** Sweep an outline of [across, up] along a railway. */
 function sweep(T: Tiles, l: Line, s0: number, s1: number, line: [number, number][], y: number, color: string | string[], step = 30) {
   const cuts = [s0]; for (const q of [...l.at, ...Array.from({ length: Math.ceil(l.len / step) }, (_, k) => k * step)].sort((a, b) => a - b)) if (q > cuts[cuts.length - 1] + 0.4 && q < s1 - 0.4) cuts.push(q); cuts.push(s1);
@@ -44,27 +41,8 @@ function railway(T: Tiles, l: Line) {
   for (const t of [-TRACK, TRACK]) for (const r of [-0.72, 0.72]) sweep(T, l, 0, l.len, [[t + r - 0.05, 0], [t + r - 0.05, 0.14], [t + r + 0.05, 0.14], [t + r + 0.05, 0]], l.y, '#5c5650', 60);
   const mrt = l.id === 'mrt';
   for (const c of l.columns) { const p = trackAt(l, c.s), rot = Math.atan2(p.dx, p.dz), m = T.at(c.x, c.z).solid, top = l.y - l.deep; if (mrt) { cyl(m, c.x, 0, c.z, 0.95, 0.95, 1.1, '#8f8b80', 12); cyl(m, c.x, 1.1, c.z, 0.7, 0.7, top - 2.1, CONCRETE, 12, false); m.box(c.x, top - 1, c.z, 3.4, 0.5, 1.5, CONCRETE, { rot, bottom: true }); m.box(c.x, top - 0.5, c.z, 5.6, 0.5, 1.7, CONCRETE, { rot, bottom: true }); } else { for (const k of [-1, 1]) { m.box(c.x, 0, c.z + k * 8.75, 0.9, top - 0.9, 0.9, CONCRETE); m.box(c.x, CURB, c.z + k * 8.75, 0.94, 1.1, 0.94, '#d9b23a', { noTop: false }); } m.box(c.x, top - 0.9, c.z, 1.1, 0.9, 18.4, '#9f9b91', { bottom: true }); } }
-  for (const q of l.stations) station(T, l, q.s, !!q.end);
+  for (const h of HALTS) if (h.line === l) drawStation(T, h);
 }
-function station(T: Tiles, l: Line, s: number, end: boolean) {
-  const L = PLATFORM, half = L / 2, p = trackAt(l, s), rot = Math.atan2(p.dx, p.dz), rx = -p.dz, rz = p.dx, { solid: m, lit } = T.at(p.x, p.z), Y = l.y, P = (u: number, y: number, v: number): V => [p.x + rx * u + p.dx * v, Y + y, p.z + rz * u + p.dz * v], at = (b: MeshBuilder, u: number, y: number, v: number, w: number, h: number, d: number, c: string, bottom = false) => { const [x, yy, z] = P(u, y, v); b.box(x, yy, z, w, h, d, c, { rot, bottom }); };
-  for (const k of [-1, 1]) {
-    at(m, k * 5.55, 0.1, 0, 2.9, 0.95, L, '#b9b5aa', true); at(m, k * 4.32, 1.05, 0, 0.36, 0.02, L, '#e2b92e'); at(m, k * 7, 0.1, 0, 0.16, 2.1, L, l.stripe, true); at(m, k * 7.02, 2.2, 0, 0.12, 0.16, L, '#e8e6df');
-    for (let v = -half + 1.2; v <= half; v += 7.1) { at(m, k * 6.7, 1, v, 0.2, 4.4, 0.2, '#8b9094'); at(m, k * 5.6, -0.7, v, 3.2, 0.8, 0.5, '#8f8c84', true); }
-    if (end) { at(m, k * 7, 3.7, 0, 0.16, 1.9, L, '#d9d6cc', true); at(lit, k * 7.02, 2.36, 0, 0.1, 1.34, L, '#8fb2c4'); } else for (let v = -half + 5; v < half; v += 9) at(lit, k * 5.4, 5.05, v, 0.16, 0.08, 2.4, '#fff3d6', true);
-    for (const v of end ? [] : [-14, 0, 14]) at(m, k * 6.55, 1.05, v, 0.5, 0.45, 2.4, '#3f6f9a');
-  }
-  const roof = Array.from({ length: 9 }, (_, k): [number, number] => { const a = -1 + k / 4; return [a * 8.1, 5.3 + 1.7 * (1 - a * a)]; }); for (let k = 1; k < 9; k++) { const [u0, y0] = roof[k - 1], [u1, y1] = roof[k], n = Math.hypot(u1 - u0, y1 - y0), nu = -(y1 - y0) / n, nv = (u1 - u0) / n; for (const f of [1, -1]) face(m, P(u0, y0 + f * 0.05, -half - 0.8), P(u0, y0 + f * 0.05, half + 0.8), P(u1, y1 + f * 0.05, half + 0.8), P(u1, y1 + f * 0.05, -half - 0.8), [rx * nu * f, nv * f, rz * nu * f], f > 0 ? (l.id === 'mrt' ? '#5f86a3' : '#b9503f') : '#c9c6bd'); }
-  for (const k of [-1, 1]) for (let q = 1; q < 9; q++) { const [u0, y0] = roof[q - 1], [u1, y1] = roof[q]; if (end && k * (s - l.len / 2) > 0) face(m, P(u0, 0, k * half), P(u1, 0, k * half), P(u1, y1, k * half), P(u0, y0, k * half), [p.dx * k, 0, p.dz * k], '#d2cfc4'); else face(m, P(u0, 5.05, k * (half + 0.7)), P(u1, 5.05, k * (half + 0.7)), P(u1, y1, k * (half + 0.7)), P(u0, y0, k * (half + 0.7)), [p.dx * k, 0, p.dz * k], '#d2cfc4'); }
-}
-
-/** One coach, standing on the rails at y = 0 with its nose towards +z. */
-function coach(l: Line) {
-  const m = new MeshBuilder(), g = new MeshBuilder(), L = CAR - 0.7, h = L / 2, out: [number, number][] = [[-1.1, 0.45], [-1.34, 0.8], [-1.38, 2.6], [-1.22, 3.25], [-0.75, 3.55], [0.75, 3.55], [1.22, 3.25], [1.38, 2.6], [1.34, 0.8], [1.1, 0.45]]; for (let k = 1; k < out.length; k++) { const [u0, v0] = out[k - 1], [u1, v1] = out[k], n = Math.hypot(u1 - u0, v1 - v0); face(m, [u0, v0, -h], [u0, v0, h], [u1, v1, h], [u1, v1, -h], [-(v1 - v0) / n, (u1 - u0) / n, 0], k === 2 || k === 8 ? l.color : k > 3 && k < 7 ? '#c9ccca' : l.color); }
-  for (const s of [-1, 1]) { for (let k = 1; k < out.length; k++) face(m, [0, 0.45, s * h], [out[k - 1][0], out[k - 1][1], s * h], [out[k][0], out[k][1], s * h], [0, 0.45, s * h], [0, 0, s], l.color); m.box(s * 1.385, 1.05, 0, 0.03, 0.34, L, l.stripe); m.box(s * 1.36, 2.62, 0, 0.05, 0.12, L, l.stripe); for (let k = 0; k < 6; k++) g.box(s * 1.385, 1.65, -h + 1.35 + k * 2.36, 0.04, 0.88, 1.55, '#9fc0cf'); for (const z of [-4.7, 0, 4.7]) { m.box(s * 1.4, 0.62, z + 0.02, 0.035, 2, 0.06, '#54585c'); } g.box(0, 1.6, s * (h + 0.02), 2, 1.15, 0.05, '#7fa2b2'); m.box(0, 1.02, s * (h + 0.03), 2.4, 0.4, 0.04, l.stripe); for (const x of [-0.85, 0.85]) g.box(x, 0.72, s * (h + 0.03), 0.28, 0.16, 0.05, '#fff6dc'); m.box(0, 0.05, s * 4.6, 2, 0.5, 2.6, '#34373a'); }
-  m.box(0, 3.5, 0, 1.3, 0.24, 5, '#9a9d9b'); m.box(0, 0.3, 0, 2, 0.3, L - 0.6, '#3a3d40', { bottom: true }); return { m, g };
-}
-
 function church(T: Tiles) {
   const C = CHURCH, m = T.at(C.x, C.z).solid, y = CURB, wall = '#efe2bd', trim = '#cfae72', tile = '#96523c', dark = '#3b2a20', f = C.z + C.d / 2, x = C.x, top = y + C.h;
   m.box(x, y, C.z, C.w, C.h, C.d, wall); for (const s of [-1, 1]) for (const f2 of [1, -1]) face(m, [x + s * (C.w / 2 + 0.5), top - 0.1, C.z - C.d / 2 - 0.4], [x + s * (C.w / 2 + 0.5), top - 0.1, f - 0.6], [x, top + 4.2, f - 0.6], [x, top + 4.2, C.z - C.d / 2 - 0.4], [s * 0.42 * f2, 0.9 * f2, 0], f2 > 0 ? tile : dark); face(m, [x - C.w / 2, top, C.z - C.d / 2 + 0.01], [x + C.w / 2, top, C.z - C.d / 2 + 0.01], [x, top + 4.1, C.z - C.d / 2 + 0.01], [x, top + 4.1, C.z - C.d / 2 + 0.01], [0, 0, -1], wall);
@@ -134,7 +112,7 @@ export class Manila {
     const T = new Tiles(), solid = patch(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7, metalness: 0.05 }), { key: 'solid' }), lit = patch(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.25, metalness: 0.1 }), { key: 'lit', fragEmissive: 'totalEmissiveRadiance+=vColor.rgb*mix(.02,1.15,uNight);' }), mesh = (m: MeshBuilder, mat: THREE.Material, name: string, cast = true) => { const o = new THREE.Mesh(m.geometry(), mat); o.name = name; o.castShadow = cast; o.receiveShadow = true; return o; };
     for (const l of LINES) railway(T, l); church(T); monument(T); gateway(T); wheelStand(T); this.group.add(bunting(T, city), ...(this.wires = cableMeshes(city)), flagMesh()); for (const t of T.list()) { if (!t.solid.empty) this.group.add(mesh(t.solid, solid, 'manila')); if (!t.lit.empty) this.group.add(mesh(t.lit, lit, 'manila-lit', false)); }
     const panes = patch(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.3 }), { key: 'panes', fragColor: 'diffuseColor.rgb=mix(vec3(.05,.07,.09),diffuseColor.rgb*.4,uNight);', fragEmissive: 'totalEmissiveRadiance+=vColor.rgb*.9*uNight;' }), far = new Tiles(300); for (const b of slums(noise)) { const t = far.at(b.x, b.z); hut(t.solid, t.lit, b); } for (const t of far.list()) this.group.add(mesh(t.solid, solid, 'huts', false), mesh(t.lit, panes, 'huts-lit', false));
-    for (const l of LINES) { const c = coach(l), a = c.m.geometry(), b = c.g.geometry(); for (const k of [0, 1]) this.trains.push({ l, k, s: 0, v: 0, cars: [-1, 0, 1].map(() => { const g = new THREE.Group(), m = new THREE.Mesh(a, solid), w = new THREE.Mesh(b, lit); m.castShadow = m.receiveShadow = true; m.name = w.name = 'train'; g.add(m, w); this.group.add(g); return g; }) }); }
+    for (const l of LINES) { const c = coachFar(l), a = c.body.geometry(), b = c.lit.geometry(); for (const k of [0, 1]) this.trains.push({ l, k, s: 0, v: 0, cars: [-1, 0, 1].map(() => { const g = new THREE.Group(), m = new THREE.Mesh(a, solid), w = new THREE.Mesh(b, lit); m.castShadow = m.receiveShadow = true; m.name = w.name = 'train'; g.add(m, w); this.group.add(g); return g; }) }); }
     const w = wheelRim(); this.rim.add(mesh(w.m, solid, 'wheel'), mesh(w.lit, lit, 'wheel-lit', false)); this.rim.position.set(WHEEL.x, WHEEL.y, WHEEL.z); this.group.add(this.rim); const cab = new MeshBuilder(); lathe(cab, 0, -2.5, 0, [[0.5, 0], [0.95, 0.25], [1, 0.95]], '#ffffff', 10); for (let k = 0; k < 5; k++) cyl(cab, Math.sin(k * 1.257) * 0.9, -1.6, Math.cos(k * 1.257) * 0.9, 0.04, 0.04, 1, '#dddddd', 4, false); lathe(cab, 0, -0.65, 0, [[1.1, 0], [0.75, 0.35], [0.05, 0.5]], '#ffffff', 10); this.cabins = new THREE.InstancedMesh(cab.geometry(), solid, 16); this.cabins.castShadow = true; this.cabins.frustumCulled = false; const hue = new THREE.Color(); for (let k = 0; k < 16; k++) this.cabins.setColorAt(k, hue.set(['#e8453c', '#f5c33b', '#3aa0d8', '#5bbd6a'][k % 4])); this.group.add(this.cabins);
     for (const c of ['#2f7fb8', '#d9483b', '#f0efe6']) { const b = new THREE.InstancedMesh(banca(c).geometry(), solid, 3); b.frustumCulled = false; b.name = 'banca'; this.boats.push(b); this.group.add(b); }
   }

@@ -17,10 +17,26 @@ function line(id: Line['id'], pts: [number, number][], stations: Stop[], cols: [
 /** The middle of the bed after `s` metres, and which way it runs. */
 export function trackAt(l: Line, s: number) { const q = Math.max(0, Math.min(l.len, s)); let i = 1; while (i < l.at.length - 1 && l.at[i] < q) i++; const [x0, z0] = l.pts[i - 1], [x1, z1] = l.pts[i], d = l.at[i] - l.at[i - 1], k = (s - l.at[i - 1]) / d; return { x: x0 + (x1 - x0) * k, z: z0 + (z1 - z0) * k, dx: (x1 - x0) / d, dz: (z1 - z0) / d }; }
 /** Where train `k` (0 or 1) of a line is, `clock` seconds after any fixed moment. */
-export function trainAt(l: Line, k: number, clock: number) {
+export function trainAt(l: Line, k: number, clock: number) { const { s, dir, v } = tripOf(l, k, clock); return { s, dir, v }; }
+/** Everything a passenger wants to know about a train. `at` is the station it stands in, with the seconds since it came and until it leaves; `eta` is the time until it stands in the next one. */
+export interface Trip { s: number; dir: 1 | -1; v: number; at: Stop | null; since: number; left: number; next: Stop; eta: number }
+export function tripOf(l: Line, k: number, clock: number): Trip {
   const half = l.period / 2; let t = (((clock + k * half) % l.period) + l.period) % l.period; const dir = t < half ? 1 : -1; if (dir < 0) t -= half; const S = dir > 0 ? l.stations : [...l.stations].reverse();
-  for (let i = 0; i < S.length - 1; i++) { const w = i ? WAIT : TURN; if (t < w) return { s: S[i].s, dir, v: 0 }; t -= w; const d = Math.abs(S[i + 1].s - S[i].s), T = legTime(d, l.speed); if (t < T) { const [m, v] = legAt(t, d, l.speed); return { s: S[i].s + m * dir, dir, v }; } t -= T; } return { s: S[S.length - 1].s, dir, v: 0 };
+  for (let i = 0; i < S.length - 1; i++) { const w = i ? WAIT : TURN, d = Math.abs(S[i + 1].s - S[i].s), T = legTime(d, l.speed), next = S[i + 1]; if (t < w) return { s: S[i].s, dir, v: 0, at: S[i], since: t, left: w - t, next, eta: w - t + T }; t -= w; if (t < T) { const [m, v] = legAt(t, d, l.speed); return { s: S[i].s + m * dir, dir, v, at: null, since: 0, left: 0, next, eta: T - t }; } t -= T; }
+  const n = S.length - 1; return { s: S[n].s, dir, v: 0, at: S[n], since: 0, left: TURN, next: S[n - 1], eta: TURN + legTime(Math.abs(S[n].s - S[n - 1].s), l.speed) };
 }
+/** How far the doors are open, from 0 to 1. */
+export const doorsOf = (a: Trip) => (a.at ? Math.max(0, Math.min(1, (a.since - 0.7) / 0.9)) * Math.max(0, Math.min(1, (a.left - 0.6) / 0.9)) : 0);
+/** How far from the middle of the bed a train runs. Before the last station it crosses over, so it arrives on the track it will leave from. */
+export function sideAt(l: Line, s: number, dir: number) { const go = ((dir > 0 ? l.stations[l.stations.length - 1] : l.stations[0]).s - s) * dir, t = Math.max(0, Math.min(1, (PLATFORM / 2 + 6 + 34 - go) / 34)); return dir * TRACK * (1 - 2 * t * t * (3 - 2 * t)); }
+/** A place on the rails `s` metres along, for a train running in direction `dir`. */
+export function railAt(l: Line, s: number, dir: number) { const a = trackAt(l, s - 4), b = trackAt(l, s + 4), n = Math.hypot(b.x - a.x, b.z - a.z), p = trackAt(l, s), u = sideAt(l, s, dir); return { x: p.x - ((b.z - a.z) / n) * u, z: p.z + ((b.x - a.x) / n) * u }; }
+export interface CarSpot { x: number; y: number; z: number; yaw: number }
+/** Where car -1, 0 or 1 of a train is. Its nose always points along the line, whichever way it runs. */
+export function carAt(l: Line, a: { s: number; dir: number }, c: number): CarSpot { const s = a.s + c * CAR, f = railAt(l, s + 4.6, a.dir), b = railAt(l, s - 4.6, a.dir); return { x: (f.x + b.x) / 2, y: l.y + 0.1, z: (f.z + b.z) / 2, yaw: Math.atan2(f.x - b.x, f.z - b.z) }; }
+/** From a place in a car to the city, and back. */
+export const fromCar = (c: CarSpot, x: number, z: number) => ({ x: c.x + Math.cos(c.yaw) * x + Math.sin(c.yaw) * z, z: c.z - Math.sin(c.yaw) * x + Math.cos(c.yaw) * z });
+export const toCar = (c: CarSpot, x: number, z: number) => { const dx = x - c.x, dz = z - c.z; return { x: Math.cos(c.yaw) * dx - Math.sin(c.yaw) * dz, z: Math.sin(c.yaw) * dx + Math.cos(c.yaw) * dz }; };
 
 const E = 425, N = 380, R = 80, S = 292, Q = Math.PI / 2, west = S + E - 125 /* 592: from the south end to the bend */, bend = arc(0, 0, R, 0, Q).reduce((a, p, i, l) => (i ? a + Math.hypot(p[0] - l[i - 1][0], p[1] - l[i - 1][1]) : 0), 0), north = 2 * (E - R);
 export const MRT = line('mrt', [[-E, S], ...arc(-E + R, -N + R, R, Math.PI, Math.PI * 1.5), ...arc(E - R, -N + R, R, -Q, 0), [E, S]],
