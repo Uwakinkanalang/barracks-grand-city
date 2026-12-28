@@ -131,7 +131,7 @@ On your own computer, start the server with `--owner`: whoever plays on that com
 | `/car jeepney` `/fix` | A vehicle beside you; repair the one you drive |
 | `/go plaza` `/go name` `/bring name` | Go to a place or a player, or bring a player (or `all`) to you |
 | `/time 20` `/weather rain` `/gravity moon` | For the whole city. `/weather auto` and `/gravity normal` undo the last two |
-| `/monster` | A giant comes. Whoever helps to beat it gets a share of its money. Again to send it away |
+| `/monster` | A giant comes with ₱500,000 to ₱1,000,000 on it, for everyone together. Half falls into the street while it is being hurt, for whoever picks it up. The rest goes to those who beat it, by how much each of them did. Its wounds close slowly. Again to send it away |
 | `/zombies` | Everyone in the streets becomes a zombie. Again to end it |
 | `/money 5000 name` | Game money. Not in a city that pays in Bcash |
 | `/say text` | A message on everyone's screen |

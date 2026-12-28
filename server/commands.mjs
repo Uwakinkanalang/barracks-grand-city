@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import { LIFE, own, text } from './clean.mjs';
 import { createFlash } from './flash.mjs';
+import { createSuperman } from './superman.mjs';
 
 /** What admins can do to the whole city. Every command is checked and carried out here, so typing one gets nobody else anywhere. */
 const LIST = JSON.parse(fs.readFileSync(new URL('../src/game/commands.json', import.meta.url), 'utf8')), KNOWN = new Map(LIST.map((c) => [c.id, c]));
@@ -16,7 +17,7 @@ export const isHere = (req) => ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes
 /** A name as someone would type it: without signs, spaces and capitals. */
 const plain = (s) => String(s).normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
 
-export function createCommands({ online, D, send, note, all, show, pay, touch, log, real, admins, lull, giant, window }) {
+export function createCommands({ online, D, send, note, all, show, pay, touch, log, real, admins, lull, giant, window, streets, strike }) {
   const world = { weather: null, gravity: 1, zombies: false }, bans = () => (D.banned ||= {}), nameOf = (id) => D.people[id]?.name || 'Someone'; let left = 0;
   /** `host` for whoever runs the city, `admin` for those they chose, and nothing for everyone else. */
   const rank = (id) => { const p = own(D.people, id), c = online.get(id); return !p ? '' : c?.here || (p.acct && admins.includes(p.acct)) ? 'host' : p.admin === true ? 'admin' : ''; };
@@ -33,12 +34,13 @@ export function createCommands({ online, D, send, note, all, show, pay, touch, l
   const whole = (s) => (/^\d+$/.test(s) ? +s : NaN), split = (a) => { const [n = '', ...rest] = a.split(' '); return [n, rest.join(' ')]; }, mine = (what) => (c) => order(c.id, what), times = (what) => (c, a) => { const n = parseFloat(a); order(c.id, what, Number.isFinite(n) ? { n: Math.min(5, Math.max(1, n)) } : {}); };
   const pause = (on) => (c, a) => { if (!a) return note(c.id, 'Which player?', 'warn'); const l = on ? others(c, a, true) : others(c, a); for (const id of l) { online.get(id).frozen = on; order(id, 'freeze', { on, ...by(c, id) }); } if (l.length) note(c.id, `${names(l)} ${on ? 'cannot move' : 'can move again'}.`, 'good'); };
   const out = (c, a, code, why) => { if (!a || a.toLowerCase() === 'all') return note(c.id, 'Name one player.', 'warn'); const [id] = others(c, a, true); if (!id) return ''; note(c.id, `${nameOf(id)} is out of the city.`, 'good'); return { id, go: () => online.get(id)?.ws.close(code, why) }; };
-  const flash = createFlash({ online, D, send, note, rank, nameOf, touch, log, window });
+  /* one at a time: whoever switches one on, switches the other off */
+  const hero = createSuperman({ online, D, send, note, rank, nameOf, touch, log, streets, strike, began: (id, by) => flash.halt(id, by) }), flash = createFlash({ online, D, send, note, rank, nameOf, touch, log, window, swift: hero.pace, began: hero.halt });
   const does = {
-    flash(c, a) { flash.cmd(c, a, { pick: find, above }); }, speed: flash.speed,
+    flash(c, a) { flash.cmd(c, a, { pick: find, above }); }, speed: flash.speed, superman(c, a) { hero.cmd(c, a, { pick: find, above }); },
     god: mine('god'), fly: mine('fly'), fix: mine('fix'), jump: times('jump'), heal: each('heal', 'full health'), armor: each('armor', 'full armor'), guns: each('guns', 'every weapon'),
     wanted(c, a) { const [n, who] = split(a), s = whole(n); if (!(s <= 5)) return note(c.id, 'Say how many stars, from 0 to 5.', 'warn'); each('wanted', s ? `${s} ${s > 1 ? 'stars' : 'star'}` : 'the police are gone', { n: s })(c, who); },
-    ghost(c) { c.ghost = !c.ghost; c.fresh = c.due = !!c.state && !c.ghost; order(c.id, 'ghost', { on: c.ghost }); if (c.ghost) show(c.id, true); flash.show(c); },
+    ghost(c) { c.ghost = !c.ghost; c.fresh = c.due = !!c.state && !c.ghost; order(c.id, 'ghost', { on: c.ghost }); if (c.ghost) show(c.id, true); flash.show(c); hero.show(c); },
     car(c, a) { const id = plain(a); if (!id) return note(c.id, 'Which vehicle? For example /car vanta', 'warn'); order(c.id, 'car', { id }); },
     go(c, a) { const w = plain(a), l = w ? [...online.keys()].filter((id) => id !== c.id && plain(nameOf(id)).startsWith(w)) : []; if (!l.length) return order(c.id, 'go', { to: a }); const id = find(c, a, l), s = id && online.get(id).state; if (s) order(c.id, 'put', { x: s[11], z: s[12], to: nameOf(id) }); else if (id) note(c.id, `${nameOf(id)} is only just coming in.`, 'warn'); },
     bring(c, a) { if (!a) return note(c.id, 'Which player?', 'warn'); const s = c.state; if (!s) return; const l = a.toLowerCase() === 'all' ? [...online.keys()].filter((id) => id !== c.id) : others(c, a); for (const id of l) order(id, 'put', { x: s[11], z: s[12], ...by(c, id) }); if (l.length) note(c.id, `${names(l)} on the way to you.`, 'good'); },
@@ -53,14 +55,14 @@ export function createCommands({ online, D, send, note, all, show, pay, touch, l
     kick(c, a) { out(c, a, 4006, 'You were removed from the city.')?.go?.(); },
     ban(c, a) { const q = out(c, a, 4007, 'You are banned from this city.'); if (!q?.id) return; bans()[D.people[q.id].key] = { name: nameOf(q.id), by: nameOf(c.id), at: Date.now() }; touch(); q.go(); },
     unban(c, a) { const l = Object.entries(bans()); if (!l.length) return note(c.id, 'Nobody is banned.'); if (!a) return note(c.id, `Banned: ${l.slice(-12).map(([, b]) => b.name).join(', ')}.`); const w = plain(a), q = l.find(([, b]) => plain(b.name) === w) || l.find(([, b]) => w && plain(b.name).includes(w)); if (!q) return note(c.id, `Nobody called ${text(a, 24)} is banned.`, 'warn'); delete bans()[q[0]]; touch(); note(c.id, `${q[1].name} can come back.`, 'good'); },
-    admin(c, a) { const [id] = others(c, a); if (!id) return; if (rank(id)) return note(c.id, `${nameOf(id)} is an admin already.`); D.people[id].admin = true; touch(); send(id, { t: 'rank', rank: 'admin', by: nameOf(c.id) }); flash.ranked(id, c.id); note(c.id, `${nameOf(id)} is an admin now.`, 'good'); },
-    unadmin(c, a) { const [id] = others(c, a, true); if (!id) return; if (rank(id) !== 'admin') return note(c.id, `${nameOf(id)} is no admin.`, 'warn'); const q = online.get(id); delete D.people[id].admin; touch(); if (q.ghost) does.ghost(q); send(id, { t: 'rank', rank: '' }); flash.ranked(id, c.id); note(c.id, `${nameOf(id)} is no longer an admin.`, 'good'); },
+    admin(c, a) { const [id] = others(c, a); if (!id) return; if (rank(id)) return note(c.id, `${nameOf(id)} is an admin already.`); D.people[id].admin = true; touch(); send(id, { t: 'rank', rank: 'admin', by: nameOf(c.id) }); flash.ranked(id, c.id); hero.ranked(id, c.id); note(c.id, `${nameOf(id)} is an admin now.`, 'good'); },
+    unadmin(c, a) { const [id] = others(c, a, true); if (!id) return; if (rank(id) !== 'admin') return note(c.id, `${nameOf(id)} is no admin.`, 'warn'); const q = online.get(id); delete D.people[id].admin; touch(); if (q.ghost) does.ghost(q); send(id, { t: 'rank', rank: '' }); flash.ranked(id, c.id); hero.ranked(id, c.id); note(c.id, `${nameOf(id)} is no longer an admin.`, 'good'); },
     help(c) { order(c.id, 'help'); },
   };
   return {
-    rank, world, flash, /** Whether somebody may come in at all. */ barred: (id) => !!own(bans(), D.people[id].key) && !(D.people[id].acct && admins.includes(D.people[id].acct)),
+    rank, world, flash, hero, /** Whether somebody may come in at all. */ barred: (id) => !!own(bans(), D.people[id].key) && !(D.people[id].acct && admins.includes(D.people[id].acct)),
     cmd(c, m) {
-      const s = text(m.text, 160), [word, a] = split(s.replace(/^\//, '').trim()), k = KNOWN.get(word.toLowerCase()), r = rank(c.id); if (!s) return; if (!r && k?.id === 'flash' && flash.may(c.id)) return flash.cmd(c, a.trim(), {}); if (!r) return note(c.id, 'A message cannot start with a slash.', 'warn');
+      const s = text(m.text, 160), [word, a] = split(s.replace(/^\//, '').trim()), k = KNOWN.get(word.toLowerCase()), r = rank(c.id); if (!s) return; if (!r && k?.id === 'flash' && flash.may(c.id)) return flash.cmd(c, a.trim(), {}); if (!r && k?.id === 'superman' && hero.may(c.id)) return hero.cmd(c, a.trim(), {}); if (!r) return note(c.id, 'A message cannot start with a slash.', 'warn');
       if (!k) return note(c.id, `There is no command /${text(word, 16)}. Type /help to see them all.`, 'warn'); if (k.host && r !== 'host') return note(c.id, 'Only whoever runs the city can choose admins.', 'warn'); log(`[admin] ${nameOf(c.id)}: ${s}`); does[k.id](c, a.trim().replace(/^@/, ''));
     },
     /** Nothing an admin did to everyone lasts long after the last of them has left. */

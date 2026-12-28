@@ -22,7 +22,7 @@ const TABLE = new Set([...FREE, 'lounge', 'recline', 'dine']);
 const SEATED = 'lounge', KISSABLE = new Set([...FREE, SEATED]), ELBOW = 0.95;
 const LYING = new Set(['lounge', 'abed', 'asleep']);
 
-export function createTogether({ online, D, send, note, ask, blocks, show, truce = 8000 }) {
+export function createTogether({ online, D, send, note, ask, blocks, show, truce = 8000, /** How hard somebody with special powers hits, and whether nothing can hurt them. */ fists = () => null, steel = () => false }) {
   const far = (a, b) => Math.hypot(a[0] - b[0], a[2] - b[2]), name = (id) => D.people[id]?.name || 'Someone', up = (s) => typeof s[14] !== 'number' || s[14] > 0, apart = (a, b) => blocks(a, b) || blocks(b, a);
   /** Tie someone to another player, or let them go. `hand:<who leads>`, `seat:<driver>:<number>`, `kiss:<who>` and `hug:<who>` for both of them while it lasts, or `bed:<half>`, followed by whom they cuddle with, and `:kiss` for as long as they kiss. */
   const tie = (c, to) => { const was = c.tie || ''; if (was === to) return; c.tie = to; send(c.id, { t: 'tie', tie: to }); for (const [t, on] of [[was, false], [to, true]]) if (t.startsWith('hand:')) send(t.slice(5), { t: 'tie', led: on ? c.id : '' }); mark(c); };
@@ -38,15 +38,23 @@ export function createTogether({ online, D, send, note, ask, blocks, show, truce
   const part = (c, id = held(c)) => { const q = online.get(id); if (held(c)) tie(c, `bed:${half(c)}`); if (q && held(q) === c.id) tie(q, `bed:${half(q)}`); };
   const rise = (c) => { const q = online.get(held(c)); tie(c, ''); if (q && held(q) === c.id) tie(q, `bed:${half(q)}`); }, lie = (c, k) => { let_(c.id); if (k && !half(k)) tie(k, held(k) ? `bed:1:${held(k)}` : 'bed:1'); c.abed = Date.now(); tie(c, 'bed:0'); };
   const snug = (c, q) => c !== q && !!c.state && !!q.state && inBed(c) && inBed(q) && c.state[9] === q.state[9] && [c, q].every((k) => k.state[5] === 'asleep' || k.state[5] === 'abed');
+  /** Whether somebody cannot be harmed by this player: they keep out of fights, only just arrived, or nothing hurts them. */
+  const spares = (c, q) => !!(c.calm || q.calm || apart(c.id, q.id) || steel(q) || Date.now() < (q.truce || 0));
+  /** One player hurts another. All that is asked here is whether that is allowed and how much of it counts, so check first whether it can reach. */
+  const strike = (c, q, m) => {
+    const a = c.state, b = q?.state, now = Date.now(); if (!a || !b || q === c || a[9] || b[9] || !up(a) || !up(b) || b[13] || q.tie?.startsWith('seat:') || !m.d || apart(c.id, q.id)) return;
+    if (c.calm || q.calm) { if (now - (c.told || 0) > 8000) { c.told = now; note(c.id, c.calm ? 'You turned off fights with other players. You can change that in the settings.' : `${name(q.id)} keeps out of fights.`); } return; } if (steel(q) || now < (q.truce || 0)) return; c.truce = 0;
+    c.force = Math.min(BURST, (c.force ?? BURST) + ((now - (c.struck || now)) / 1000) * REFILL); c.struck = now; const n = Math.round(Math.min(m.d, c.force)); if (n < 1) return; c.force -= n; const l = Math.hypot(m.x, m.z) || 1, o = { t: 'hit', from: c.id, to: q.id, w: m.w, d: n, x: m.x / l, z: m.z / l, push: m.push, lift: m.lift, stun: m.stun }; q.by = { id: c.id, at: now };
+    for (const [id, k] of online) if (id !== c.id && k.state && !k.state[9] && far(k.state, b) < NEAR) send(id, o);
+  };
+  strike.spares = spares;
   // ---- food on its way from one to the other
   const gifts = new Map(), known = (k) => typeof k === 'string' && !!(own(FOODS, k) || own(DISHES, k)); let gift = 1;
   return {
     hit(c, m) {
-      const w = own(BLOWS, m.w), q = online.get(m.to), a = c.state, b = q?.state, now = Date.now(); if (!w || !a || !b || q === c || a[9] || b[9] || !up(a) || !up(b) || b[13] || q.tie?.startsWith('seat:') || far(a, b) > w.reach) return; const d = num(m.d, 0, w.most); if (!d || apart(c.id, q.id)) return;
-      if (c.calm || q.calm) { if (now - (c.told || 0) > 8000) { c.told = now; note(c.id, c.calm ? 'You turned off fights with other players. You can change that in the settings.' : `${name(q.id)} keeps out of fights.`); } return; } if (now < (q.truce || 0)) return; c.truce = 0;
-      c.force = Math.min(BURST, (c.force ?? BURST) + ((now - (c.struck || now)) / 1000) * REFILL); c.struck = now; const n = Math.round(Math.min(d, c.force)); if (n < 1) return; c.force -= n; const x = num(m.x, -1, 1), z = num(m.z, -1, 1), l = Math.hypot(x, z) || 1, o = { t: 'hit', from: c.id, to: q.id, w: m.w, d: n, x: x / l, z: z / l, push: num(m.push, 0, 10), lift: num(m.lift, 0, 10), stun: num(m.stun, 0, 2) }; q.by = { id: c.id, at: now };
-      for (const [id, k] of online) if (id !== c.id && k.state && !k.state[9] && far(k.state, b) < NEAR) send(id, o);
+      const w = m.w === 'super' ? fists(c) : own(BLOWS, m.w), q = online.get(m.to), a = c.state, b = q?.state; if (!w || !a || !b || far(a, b) > w.reach) return; strike(c, q, { w: m.w, d: num(m.d, 0, w.most), x: num(m.x, -1, 1), z: num(m.z, -1, 1), push: num(m.push, 0, 10), lift: num(m.lift, 0, 10), stun: num(m.stun, 0, 2) });
     },
+    strike,
     /** Keep out of fights altogether: nobody can hit them, and they can hit nobody. */
     calm(c, m) { const on = m.on === true; if (!!c.calm === on) return; c.calm = on; show(c.id); },
     greet(c, m) {

@@ -1,6 +1,6 @@
 {
   "protocol": 1,
-  "giant": { "hp": 5000, "more": 2500, "most": 20000, "pay": 2000, "drip": 80, "stay": 900, "rest": 600 },
+  "giant": { "hp": 5000, "more": 2500, "most": 20000, "purse": [500000, 1000000], "street": 0.5, "piles": 20, "lie": 90, "heal": 0.0025, "stay": 900, "rest": 600 },
   "homes": [
     { "id": "lodge", "wall": 0, "accent": 0, "name": "Tahimik Lodge, Room 12", "kind": "Room", "price": 1200, "room": "studio", "blurb": "One bed, one window, no ipis that anyone will admit to." },
     { "id": "loft", "wall": 6, "accent": 2, "name": "Kamuning Loft 3B", "kind": "Apartment", "price": 14000, "room": "loft", "blurb": "Big windows and a sofa that seats the whole barkada." },

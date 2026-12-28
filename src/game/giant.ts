@@ -1,15 +1,17 @@
 import * as THREE from 'three';
-import { rand, wrapAngle } from '../core/math';
+import { money, rand, wrapAngle } from '../core/math';
 import { ACTS, GiantRig, type Act, type Blow } from '../render/giantRig';
 import { specOf } from '../render/vehicleSpecs';
 import { groundHeight } from '../world/citymap';
 import type { Game } from './game';
-import LIFE from './life.json';
+import type { Pickups } from './pickups';
 import type { Vehicle } from './vehicle';
 
 /** Where it is, as told between games: x, z, heading, speed, what it does, how many things it has done, and how far it throws. */
 export type GiantState = [number, number, number, number, string, number, number?];
-export interface GiantNews { t?: string; id?: number; hp?: number; max?: number; host?: string; cash?: boolean; s?: GiantState; fresh?: boolean; gone?: 'fell' | 'left'; pay?: number }
+export interface GiantNews { t?: string; id?: number; hp?: number; max?: number; host?: string; cash?: boolean; s?: GiantState; fresh?: boolean; gone?: 'fell' | 'left'; pay?: number; /** All the money it carries. */ purse?: number; /** Money that fell into the street, and what has been picked up. */ piles?: Pile[]; took?: number[] }
+/** Its number, how much, where, and whether it is this player's share. */
+export type Pile = [number, number, number, number, number];
 /** A car it throws. */
 export interface Load { id: string; color: string }
 /** What it has in its hand for its `n`th deed: a car, or a rock if nothing. Worked out from the number, so that every game sees the same. */
@@ -20,13 +22,13 @@ interface Prey { x: number; y: number; z: number; d: number; me: boolean }
 /** The giant as this player sees it. */
 export interface Beast {
   id: number; hp: number; max: number; host: string; cash: boolean; x: number; y: number; z: number; h: number; speed: number; rig: GiantRig; /** Seconds since it fell, or -1. */ fallen: number; /** What it is owed to whoever helped. */ pay: number;
-  to: GiantState; age: number; n: number; aim: number; landed: boolean; steps: number; mine: number; told: number;
+  to: GiantState; age: number; n: number; aim: number; landed: boolean; steps: number;
   /** Only in the game that moves it. */ mind: { wait: number; rock: number; roar: number; path: { x: number; z: number }[]; pathT: number; from: { x: number; z: number }; stuck: number; over: number; say: number; prey: string };
 }
-const TURN = new THREE.Quaternion(), G = LIFE.giant, WALK = 4.7, HURRY = 6, SEES = 240, SHOVE = 1.7, ACT = Object.keys(ACTS) as Act[], NAME = 'Kapre';
+const TURN = new THREE.Quaternion(), /** Seconds until it lies on the ground. */ DOWN = 2.5, WALK = 4.7, HURRY = 6, SEES = 240, SHOVE = 1.7, ACT = Object.keys(ACTS) as Act[], NAME = 'Kapre';
 
 /**
- * The Kapre: a giant out of the old stories that comes down into the city. The city decides how strong it is and who gets something for it; the game of
+ * The Kapre: a giant out of the old stories that comes down into the city. The city decides how strong it is, what money falls and who gets it; the game of
  * one player moves it, and every game works out for itself what its feet and fists do to its own player, cars and people.
  */
 export class Giant {
@@ -36,15 +38,20 @@ export class Giant {
   get host() { return !!this.here && this.here.host === this.g.net.me; }
   /** Is it fighting time around here? Nobody calls the police about a shot at a giant. */
   near(x: number, z: number, r = 160) { const b = this.body; return !!b && Math.hypot(b.x - x, b.z - z) < r; }
-  reset() { this.here = this.body = null; this.rocks = []; this.hits = 0; }
+  reset() { this.here = this.body = null; this.rocks = []; this.hits = 0; for (const p of this.piles.values()) this.g.pickups.remove(p); this.piles.clear(); }
 
   // ------------------------------------------------------------ news from the city
+  /** The money in the street, by its number. */ private piles = new Map<number, ReturnType<Pickups['drop']>>();
+  /** Money falls where the city says, next to a house if that is inside one. The share of whoever beat it only shows once it lies there. */
+  private lay([id, n, x, z, own]: Pile) {
+    if (this.piles.has(id)) return; const g = this.g, b = this.body, q = { x, z }; g.nav.pushOut(q, 0.6); const p = g.pickups.drop('cash', q.x, q.z, n, undefined, undefined, () => { this.piles.delete(id); g.net.send({ t: 'giant', take: id }); }); if (own && b && b.fallen >= 0) p.cool = Math.max(0, DOWN - b.fallen); this.piles.set(id, p);
+  }
   news(m: GiantNews) {
-    if (m.gone) return this.over(m); const g = this.g; let b = this.here;
+    if (m.piles) for (const p of m.piles) this.lay(p); for (const id of m.took || []) { const p = this.piles.get(id); if (p) { this.g.pickups.remove(p); this.piles.delete(id); } } if (m.gone) return this.over(m); const g = this.g; let b = this.here;
     if (m.id !== undefined && m.s && (!b || b.id !== m.id)) {
-      b = this.here = this.body = { id: m.id, hp: m.hp ?? 1, max: m.max ?? 1, host: m.host || '', cash: !!m.cash, x: m.s[0], y: 0, z: m.s[1], h: m.s[2], speed: 0, rig: new GiantRig(), fallen: -1, pay: 0, to: m.s, age: 0, n: m.s[5], aim: 0, landed: true, steps: 0, mine: 0, told: 0, mind: this.mind() };
+      b = this.here = this.body = { id: m.id, hp: m.hp ?? 1, max: m.max ?? 1, host: m.host || '', cash: !!m.cash, x: m.s[0], y: 0, z: m.s[1], h: m.s[2], speed: 0, rig: new GiantRig(), fallen: -1, pay: 0, to: m.s, age: 0, n: m.s[5], aim: 0, landed: true, steps: 0, mind: this.mind() };
       if (m.fresh && this.host) this.arrive(b, m.s); b.y = g.surface(b.x, b.z); b.rig.root.position.set(b.x, b.y, b.z); b.rig.root.rotation.y = b.h; b.rig.update(0);
-      if (m.fresh) { this.cloud(b, 46); this.act(b, 'roar'); g.hud.shout(`A ${NAME} walks the city!${b.cash ? ' It drops money when you hurt it' : ''}`); }
+      if (m.fresh) { this.cloud(b, 46); this.act(b, 'roar'); g.hud.shout(`A ${NAME} walks the city!${m.purse ? ` It carries ${money(m.purse)}` : ''}`); }
       return;
     }
     if (!b) return; if (m.hp !== undefined) b.hp = m.hp; if (m.max) b.max = m.max; if (m.cash !== undefined) b.cash = m.cash;
@@ -138,17 +145,14 @@ export class Giant {
   ray(x: number, y: number, z: number, dx: number, dy: number, dz: number, far: number) { return this.here ? this.here.rig.ray(x, y, z, dx, dy, dz, far) : null; }
   /** Something the player does hurts it. The city counts, so this only says how much. */
   strike(n: number, x: number, y: number, z: number, head: boolean) {
-    const b = this.here, g = this.g; if (!b || !(n > 0)) return; this.hits += n; b.mine += n; g.hud.hitmark(head); g.hud.strikes.number(x + rand(-0.4, 0.4), y + 0.4, z + rand(-0.4, 0.4), Math.max(1, Math.round(n)), head); const bit = b.max / 12;
-    while (b.mine >= bit) { b.mine -= bit; if (b.cash) this.spill(b, G.drip, 1, 3.4); }
+    const b = this.here, g = this.g; if (!b || !(n > 0)) return; this.hits += n; g.hud.hitmark(head); g.hud.strikes.number(x + rand(-0.4, 0.4), y + 0.4, z + rand(-0.4, 0.4), Math.max(1, Math.round(n)), head);
   }
   /** An explosion next to it. */
   blast(x: number, y: number, z: number, r: number, most: number) { const b = this.here; if (!b) return; const d = Math.max(0, Math.hypot(b.x - x, b.z - z, Math.max(0, y - b.y - 9)) - 1.8); if (d < r) this.strike(most * (1 - d / r), x, y + 1, z, false); }
-  /** Bundles of money fall into the street around it, where people can get at them. */
-  private spill(b: Beast, each: number, n: number, r: number) { const g = this.g; for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2 + rand(0, 6.28 / n), q = { x: b.x + Math.sin(a) * r * rand(0.9, 1.3), z: b.z + Math.cos(a) * r * rand(0.9, 1.3) }; g.nav.pushOut(q, 0.6); g.pickups.drop('cash', q.x, q.z, each); } }
   private lie(b: Beast, dt: number) {
     const g = this.g, was = b.fallen; b.fallen += dt; b.rig.speed = 0; b.rig.update(dt); const past = (t: number) => was < t && b.fallen >= t; const s = Math.sin(b.h), c = Math.cos(b.h);
     if (past(2.1)) { const x = b.x - s * 6, z = b.z - c * 6; g.audio.giant('fall', x, z); this.shake(x, z, 1, 90); for (let i = 0; i < 6; i++) g.fx.dust(b.x - s * i * 2, b.y + 0.4, b.z - c * i * 2, 9, [0.6, 0.55, 0.48], 6, 1.8); this.quake(x, z, b.y, 5, 30, 1); }
-    if (past(2.5) && b.pay) { const n = 8; this.spill(b, b.pay / n, n, 4.6); g.hud.toast('Your share lies around it', 'cash'); } if (past(13)) { this.cloud(b, 40, true); this.body = null; }
+    if (past(DOWN) && b.pay) g.hud.toast(`Your share lies around it: ${money(b.pay)}`, 'cash'); if (past(13)) { this.cloud(b, 40, true); this.body = null; }
   }
   /** Leaves and smoke, as it comes and goes. */
   private cloud(b: Beast, n: number, flat = false) { const { fx } = this.g, s = Math.sin(b.h), c = Math.cos(b.h); for (let i = 0; i < n; i++) { const k = i / n, back = flat ? k * 11 : 0, x = b.x - s * back + rand(-2, 2), y = b.y + (flat ? rand(0.3, 2) : k * 12), z = b.z - c * back + rand(-2, 2); fx.smoke(x, y, z, 2.6, 0.42, 1.7, 0.5); if (i % 3 === 0) fx.dust(x, y, z, 4, i % 2 ? [0.32, 0.5, 0.18] : [0.5, 0.58, 0.24], 3, 0.32); } }

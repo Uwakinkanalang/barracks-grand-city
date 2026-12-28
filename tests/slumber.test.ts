@@ -4,6 +4,7 @@ import { newProfile, profile, settings } from '../src/core/store';
 import { ASLEEP, NESTLE, RAISED, abed, beside, lane, level, type Bed } from '../src/game/bed';
 import { Company } from '../src/game/company';
 import { Fight } from '../src/game/fight';
+import { Game } from '../src/game/game';
 import { Slumber } from '../src/game/slumber';
 import { Tasks } from '../src/game/tasks';
 import { Remote } from '../src/net/net';
@@ -27,6 +28,9 @@ function night(bed: Bed, online = true) {
 
 describe('sleeping', () => {
   it('lasts until the player wants to get up', () => { const s = night(WIDE, false); s.bedded(); s.run(ASLEEP + 60); expect(s.p.rig.stance).toBe('asleep'); expect(s.g.rest).toHaveBeenCalledTimes(1); expect(s.g.tasks.now.label).toBe('Get up'); s.press('interact'); expect(s.g.tasks.now.label).toBe('Getting up'); s.run(ASLEEP + 0.5); expect(s.g.tasks.now).toBeNull(); expect(s.p.pin).toBeNull(); expect(s.p.x).toBeCloseTo(beside(WIDE).x, 2); });
+  it('keeps the room in sight in a city with others, where no time is skipped and nothing has to be saved', () => { const s = night(WIDE); s.bedded(); s.run(ASLEEP + 10); expect(s.g.rest).toHaveBeenCalledTimes(1); expect(s.g.hud.night).not.toHaveBeenCalled(); expect(s.g.fade).not.toHaveBeenCalled(); expect(s.p.rig.stance).toBe('asleep'); });
+  it('shows the hours going by for someone who plays alone, because they really do', () => { const s = night(WIDE, false); s.bedded(); s.run(ASLEEP + 10); expect(s.g.rest).toHaveBeenCalledTimes(1); expect(s.g.hud.night).toHaveBeenCalledTimes(1); expect(s.g.fade).toHaveBeenLastCalledWith(1, 0); });
+  it('says nothing about saving', () => { const g: any = { hour: 22, time: 900, restedAt: 0, net: { on: true }, player: { heal: vi.fn() }, persist: vi.fn(), hud: { toast: vi.fn() } }; Game.prototype.rest.call(g); expect(g.player.heal).toHaveBeenCalledWith(100); expect(g.persist).not.toHaveBeenCalled(); expect(g.hud.toast).toHaveBeenCalledTimes(1); expect(g.hud.toast.mock.calls[0][0]).toBe('Well rested'); expect(g.hour).toBe(22); });
   it('also ends when they walk away', () => { const s = night(WIDE, false); s.bedded(); s.run(ASLEEP + 5); s.g.input.moveY = 1; s.run(0.5); s.g.input.moveY = 0; s.run(ASLEEP + 0.5); expect(s.p.pin).toBeNull(); });
   it('asks the city for a place first, and says when there is none', () => { const s = night(WIDE); s.Z.want(s.R); expect(s.sent).toEqual([{ t: 'bed' }]); expect(s.g.tasks.now).toBeNull(); s.g.company.tied({ tie: 'bed:0' }); expect(s.g.tasks.now.label).toBe('Get up'); s.run(1); s.g.tasks.cancel(); expect(s.sent.at(-1)).toEqual({ t: 'loose' }); });
   it('does not pull someone into bed who has walked off meanwhile', () => { const s = night(WIDE); s.Z.want(s.R); s.p.x += 4; s.g.company.tied({ tie: 'bed:0' }); expect(s.g.tasks.now).toBeNull(); expect(s.sent.at(-1)).toEqual({ t: 'loose' }); expect(s.toasts.at(-1)).toMatch(/walked away/); });

@@ -1,0 +1,38 @@
+// @ts-nocheck: the server has no types for this part.
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { createGiant } from '../server/giant.mjs';
+import LIFE from '../src/game/life.json';
+
+const G = LIFE.giant; beforeEach(() => { vi.useFakeTimers(); vi.setSystemTime(1e12); }); afterEach(() => vi.useRealTimers());
+/** The giant's part of a city, with players p1, p2 and so on standing next to it. */
+function city(n = 1, real = false) {
+  const online = new Map(), paid: [string, number][] = [], log: any[] = [], send = (id: string, m: any) => log.push({ to: id, ...m }), all = (m: any) => { for (const id of online.keys()) send(id, m); };
+  const join = (id: string, x = 40, z = 20, inst = '') => { const c = { id, state: [x, 0, z, 0, 0, 'move', 'fists', 0, 0, inst, 0, x, z, null, 100] }; online.set(id, c); return c; }; for (let i = 1; i <= n; i++) join('p' + i);
+  const T = createGiant({ online, send, all, real, pay: (id: string, k: number) => paid.push([id, k]) }), on = (id: string, m: any) => T.on(online.get(id), { t: 'giant', ...m }), run = (s: number, each?: () => void) => { for (let t = 0; t < s; t += 0.1) { vi.advanceTimersByTime(100); on('p1', { s: [40, 20, 0, 0, 'walk', 0] }); T.tick(); each?.(); } };
+  /** Every pile somebody has been told about and nobody has taken. */ const piles = (id = 'p1') => { const l = new Map(); for (const m of log) if (m.to === id) { for (const p of m.piles || []) l.set(p[0], p); for (const k of m.took || []) l.delete(k); } return [...l.values()]; };
+  const come = () => { const c = T.come(online.get('p1')); on('p1', { s: [40, 20, 0, 0, 'walk', 0] }); return c; }, hp = () => log.filter((m) => m.hp !== undefined).at(-1).hp, hit = (id: string, k: number) => on(id, { hit: k }), sum = (l: any[]) => l.reduce((a, p) => a + p[1], 0), purse = () => log.find((m) => m.purse)?.purse;
+  /** Beat it, with these players hitting this hard. */ const beat = (who: Record<string, number>) => { for (let i = 0; i < 4000 && T.here; i++) run(0.1, () => { for (const [id, k] of Object.entries(who)) hit(id, k); }); expect(T.here).toBe(false); };
+  return { T, online, join, log, paid, on, run, piles, come, hp, hit, sum, purse, beat };
+}
+
+describe('the money a giant carries', () => {
+  it('is half a million to a million altogether, another amount each time', () => { const l = Array.from({ length: 60 }, () => { const c = city(); c.come(); return c.purse(); }); for (const n of l) { expect(n).toBeGreaterThanOrEqual(500000); expect(n).toBeLessThanOrEqual(1000000); } expect(new Set(l).size).toBeGreaterThan(20); expect(Math.max(...l) - Math.min(...l)).toBeGreaterThan(200000); });
+  it('falls into the street bit by bit as it is hurt, where everyone can see it', () => { const c = city(2); c.come(); c.run(0.2); expect(c.piles()).toEqual([]); for (let i = 0; i < 20; i++) c.run(0.2, () => c.hit('p2', 80)); const l = c.piles(); expect(l.length).toBeGreaterThan(3); expect(l.length).toBeLessThan(G.piles); expect(c.piles('p2')).toEqual(l); for (const [, n, x, z] of l) { expect(n).toBeGreaterThan(5000); expect(Math.hypot(x - 40, z - 20)).toBeLessThan(8); } });
+  it('adds up to exactly that amount once it has fallen, whoever beat it', () => { for (const who of [{ p1: 150 }, { p1: 90, p2: 60, p3: 31 }, { p1: 200, p2: 1 }]) { const c = city(3); c.come(); c.beat(who); const street = c.piles().filter((p) => !p[4]), mine = ['p1', 'p2', 'p3'].flatMap((id) => c.piles(id).filter((p) => p[4])); expect(c.sum(street) + c.sum(mine)).toBe(c.purse()); expect(c.sum(street) / c.purse()).toBeGreaterThan(0.4); expect(c.sum(street) / c.purse()).toBeLessThan(0.51); } });
+  it('goes mostly to whoever did the most', () => { const c = city(3); c.come(); c.beat({ p1: 60, p2: 20 }); const [a, b, d] = ['p1', 'p2', 'p3'].map((id) => c.sum(c.piles(id).filter((p) => p[4]))); expect(a / b).toBeGreaterThan(2.6); expect(a / b).toBeLessThan(3.4); expect(d).toBe(0); const end = c.log.filter((m) => m.gone); expect(end.map((m) => m.pay)).toEqual([a, b, d]); });
+  it('is only paid to someone who stands by it, once, and the others see it go', () => {
+    const c = city(2); c.come(); for (let i = 0; i < 12; i++) c.run(0.2, () => c.hit('p2', 80)); const [k, n] = c.piles()[0]; c.online.get('p2').state[0] = 90; c.on('p2', { take: k }); expect(c.paid).toEqual([]); expect(c.piles('p2').some((p) => p[0] === k)).toBe(true); c.online.get('p2').state[0] = 42; c.online.get('p2').state[9] = 'loft'; c.on('p2', { take: k }); c.online.get('p2').state[9] = ''; c.online.get('p2').state[14] = 0; c.on('p2', { take: k }); expect(c.paid).toEqual([]); c.online.get('p2').state[14] = 100;
+    c.on('p2', { take: k }); c.on('p2', { take: k }); c.on('p1', { take: k }); for (const take of [99999, 'x', null, -1, {}]) c.on('p1', { take }); expect(c.paid).toEqual([['p2', n]]); expect(c.piles('p1').some((p) => p[0] === k)).toBe(false);
+  });
+  it('keeps a share for its owner, and brings it to them if they leave it lying', () => { const c = city(2); c.come(); c.beat({ p1: 120, p2: 40 }); const mine = c.piles('p2').filter((p) => p[4]), share = c.sum(mine); c.on('p1', { take: mine[0][0] }); expect(c.paid).toEqual([]); c.on('p2', { take: mine[0][0] }); expect(c.paid).toEqual([['p2', mine[0][1]]]); c.online.delete('p2'); c.run(G.lie + 2); expect(c.paid.filter((p) => p[0] === 'p2').reduce((a, p) => a + p[1], 0)).toBe(share); expect(c.piles('p1')).toEqual([]); });
+  it('goes to someone who helped and has left the city since', () => { const c = city(2); c.come(); for (let i = 0; i < 20; i++) c.run(0.1, () => c.hit('p2', 100)); c.online.delete('p2'); c.beat({ p1: 100 }); expect(c.paid.filter((p) => p[0] === 'p2').reduce((a, p) => a + p[1], 0)).toBeGreaterThan(10000); });
+  it('lies there for someone who comes in later', () => { const c = city(1); c.come(); for (let i = 0; i < 12; i++) c.run(0.2, () => c.hit('p1', 80)); c.join('p9'); c.T.meet('p9'); expect(c.piles().length).toBeGreaterThan(1); expect(c.piles('p9')).toEqual(c.piles('p1')); });
+  it('cannot be farmed by hurting one, sending it away and calling the next', () => { const c = city(1, true); expect(c.come()).toBe(true); c.T.leave(); expect(c.come()).toBe(true); for (let i = 0; i < 12; i++) c.run(0.2, () => c.hit('p1', 80)); expect(c.piles().length).toBeGreaterThan(0); c.T.leave(); expect(c.come()).toBe(false); c.run(0.3); const n = c.piles().length; for (let i = 0; i < 12; i++) c.run(0.2, () => c.hit('p1', 80)); expect(c.piles().length).toBe(n); });
+});
+
+describe('a giant that heals', () => {
+  it('gets its strength back slowly, and never more than it had', () => { const c = city(); c.come(); c.run(0.2); c.hit('p1', 700); c.run(0.2); const was = c.hp(); expect(was).toBeLessThan(G.hp - 650); c.run(20); const now = c.hp(); expect(now - was).toBeGreaterThan(G.hp * 0.03); expect(now - was).toBeLessThan(G.hp * 0.1); c.run(200); expect(c.hp()).toBe(G.hp); });
+  it('does not drop the same money twice for it', () => { const c = city(); c.come(); for (let r = 0; r < 5; r++) { for (let i = 0; i < 10; i++) c.run(0.1, () => c.hit('p1', 75)); c.run(70); } const seen = new Set(c.log.flatMap((m) => (m.piles || []).map((p) => p[0]))); expect(seen.size).toBeLessThan(5); });
+  it('can still be beaten by one player with a pistol', () => { const c = city(); c.come(); let s = 0; for (; s < 300 && c.T.here; s += 0.5) c.run(0.5, undefined), c.hit('p1', 25); expect(c.T.here).toBe(false); });
+  it('does not flood the city with news about it', () => { const c = city(); c.come(); c.run(0.2); c.hit('p1', 700); c.log.length = 0; c.run(10); expect(c.log.filter((m) => m.hp !== undefined).length).toBeLessThan(14); });
+});
