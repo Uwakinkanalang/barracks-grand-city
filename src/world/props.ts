@@ -6,9 +6,12 @@ import { leafTexture } from '../render/textures';
 import { Rng } from '../core/math';
 import type { Nav } from './nav';
 import type { Sight } from '../render/sight';
+import { Faraway } from '../render/faraway';
 
 type Kind = PropType | 'signal';
-const RANGE: Partial<Record<Kind, number>> = { palm: 330, tree: 300, lamp: 260, signal: 230, container: 330, tank: 400, watertower: 600, antenna: 900, hedge: 200, fence: 170, umbrella: 220, pole: 300, trafo: 170, cart: 170, watertank: 260, laundry: 120, monobloc: 70, drum: 90 };
+const RANGE: Partial<Record<Kind, number>> = { lamp: 260, signal: 230, container: 330, tank: 400, watertower: 600, antenna: 900, hedge: 200, fence: 170, umbrella: 220, pole: 300, trafo: 170, cart: 170, watertank: 260, laundry: 120, monobloc: 70, drum: 90 };
+/** Up to here a tree is a model, and from here on a flat picture. */
+const TREES = 110;
 interface Baked { n: number; i: number; w: number; idx: number; p: number; q: number }
 let baked: { head: { pals: Record<string, string[]>; items: Record<string, Baked[]> }; body: ArrayBuffer } | null = null;
 /** Fetch the sculpted street furniture. Must finish before the city is built. */
@@ -95,6 +98,7 @@ export class Props {
   readonly group = new THREE.Group();
   readonly batches = new Map<Kind, Batch>();
   readonly signals: { x: number; y: number; z: number; node: number; alongZ: boolean; dx: number; dz: number }[] = [];
+  /** The trees beyond the range of the models. */ readonly faraway: Faraway;
   private flying: Flying[] = [];
   private stale = true; private castR = 100;
   private grid = new Map<number, { b: Batch; i: number }[]>();
@@ -130,13 +134,14 @@ float sw=sin(uTimeV*1.3+instanceMatrix[3].x*.4+position.y*.6)*.02*max(0.0,positi
       this.batches.set(kind, batch);
       if (BREAKABLE.has(kind)) items.forEach((p, i) => { const k = Math.floor(p.x / 10) * 8192 + Math.floor(p.z / 10), a = this.grid.get(k); if (a) a.push({ b: batch, i }); else this.grid.set(k, [{ b: batch, i }]); });
     }
+    this.faraway = new Faraway((['tree', 'palm'] as const).map((k) => { const b = this.batches.get(k)!; return { parts: b.meshes.map((m) => { return { geometry: m.geometry, map: (m.material as THREE.MeshStandardMaterial).map }; }), r: b.r, h: b.h, items: b.items }; })); this.group.add(this.faraway.mesh);
   }
   /** `shadow` is how far shadows are drawn. */
-  setRange(s: number, shadow = 60) { this.rangeScale = s; this.castR = shadow * 1.7; this.stale = true; }
+  setRange(s: number, shadow = 60) { this.rangeScale = s; this.faraway.swap.value = TREES * s; this.faraway.end.value = 850 * Math.min(1, s); this.castR = shadow * 1.7; this.stale = true; }
   private refresh(b: Batch, cam: THREE.Vector3, sight: Sight, vx: number, vz: number) {
-    const r = (RANGE[b.kind] ?? 130) * this.rangeScale, r2 = r * r, near = NEAR[b.kind] ?? 26, n2 = b.far.length ? near * near : Infinity, c2 = this.castR * this.castR, cast = b.shade.length > 0 && this.castR > 0; let n = 0, f = 0, c = 0;
+    const r = (b.kind === 'tree' || b.kind === 'palm' ? TREES : RANGE[b.kind] ?? 130) * this.rangeScale, r2 = r * r, near = NEAR[b.kind] ?? 26, n2 = b.far.length ? near * near : Infinity, c2 = this.castR * this.castR, cast = b.shade.length > 0 && this.castR > 0; let n = 0, f = 0, c = 0;
     for (let i = 0; i < b.items.length; i++) {
-      const dx = b.mats[i * 16 + 12] - cam.x, dz = b.mats[i * 16 + 14] - cam.z, d2 = dx * dx + dz * dz; if (d2 > r2) continue;
+      const dx = b.mats[i * 16 + 12] - cam.x, dz = b.mats[i * 16 + 14] - cam.z, d2 = dx * dx + dz * dz; if (d2 >= r2) continue;
       const p = b.items[i], y = b.mats[i * 16 + 13]; if (cast && d2 < c2 && (d2 < 2000 || dx * vx + dz * vz > -12)) { for (const m of b.shade) (m.instanceMatrix.array as Float32Array).set(b.mats.subarray(i * 16, i * 16 + 16), c * 16); c++; }
       if (!sight.sees(cam.x + dx, y, cam.z + dz, Math.max(b.r * p.s, (p.len ?? 0) / 2), b.h * p.s)) continue; const close = d2 < n2, at = close ? n++ : f++;
       for (const m of close ? b.meshes : b.far) { (m.instanceMatrix.array as Float32Array).set(b.mats.subarray(i * 16, i * 16 + 16), at * 16); if (b.cols) (m.instanceColor!.array as Float32Array).set(b.cols.subarray(i * 3, i * 3 + 3), at * 3); }
@@ -145,7 +150,7 @@ float sw=sin(uTimeV*1.3+instanceMatrix[3].x*.4+position.y*.6)*.02*max(0.0,positi
     for (const m of b.shade) { m.userData.n = c; m.visible = c > 0; m.instanceMatrix.clearUpdateRanges(); m.instanceMatrix.addUpdateRange(0, c * 16); m.instanceMatrix.needsUpdate = true; } b.dirty = false;
   }
   /** Choose what to draw. `again` when the view has changed since the last time. */
-  cull(cam: THREE.PerspectiveCamera, sight: Sight, again: boolean) { const e = cam.matrixWorld.elements, h = Math.hypot(e[8], e[10]) || 1; for (const b of this.batches.values()) if (again || this.stale || b.dirty) this.refresh(b, cam.position, sight, -e[8] / h, -e[10] / h); this.stale = false; }
+  cull(cam: THREE.PerspectiveCamera, sight: Sight, again: boolean) { if (again || this.stale) this.faraway.eye.value.copy(cam.position); const e = cam.matrixWorld.elements, h = Math.hypot(e[8], e[10]) || 1; for (const b of this.batches.values()) if (again || this.stale || b.dirty) this.refresh(b, cam.position, sight, -e[8] / h, -e[10] / h); this.stale = false; }
   /** Knock over street furniture touched by a moving vehicle. */
   smash(x: number, z: number, r: number, vx: number, vz: number) {
     for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const o of this.grid.get((Math.floor(x / 10) + i) * 8192 + Math.floor(z / 10) + j) || []) {
