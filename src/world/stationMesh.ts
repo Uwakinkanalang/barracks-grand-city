@@ -4,7 +4,7 @@ import { face, type Tiles, type V } from './shapes';
 import { COVER, EDGE, FLIGHT, HALL, REST, RISE, RUN, STEPS, WALL, hallPosts, lift, spotAt, stairY, type Halt } from './stations';
 
 const CONCRETE = '#aaa69c', FLOORING = '#b9b5aa', STEEL = '#8b9094', PANE = '#8fb2c4', CREAM = '#e4e1d6';
-const roofOf = (l: Line) => (l.id === 'mrt' ? '#5f86a3' : '#b9503f');
+const ROOF = { mrt: '#5f86a3', lrt: '#b9503f', lrt2: '#77728f' }, roofOf = (l: Line) => ROOF[l.id];
 
 /** Everything you see of a station: platforms, roof, ticket halls, gates and stairs. */
 export function drawStation(T: Tiles, h: Halt) {

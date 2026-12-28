@@ -40,7 +40,7 @@ function sweep(T: Tiles, l: Line, s0: number, s1: number, line: [number, number]
 function railway(T: Tiles, l: Line) {
   sweep(T, l, 0, l.len, [[-4.2, 0.95], [-3.95, 0.95], [-3.95, 0], [3.95, 0], [3.95, 0.95], [4.2, 0.95], [4.2, -0.35], [2.7, -0.55], [2.2, -l.deep], [-2.2, -l.deep], [-2.7, -0.55], [-4.2, -0.35], [-4.2, 0.95]], l.y, [CONCRETE, '#8d8a82', '#7d7a73', '#8d8a82', CONCRETE, CONCRETE, DARK, '#8f8c84', '#77746e', '#8f8c84', DARK, CONCRETE]);
   for (const t of [-TRACK, TRACK]) for (const r of [-0.72, 0.72]) sweep(T, l, 0, l.len, [[t + r - 0.05, 0], [t + r - 0.05, 0.14], [t + r + 0.05, 0.14], [t + r + 0.05, 0]], l.y, '#5c5650', 60);
-  const mrt = l.id === 'mrt';
+  const mrt = l.id !== 'lrt';
   for (const c of l.columns) { const p = trackAt(l, c.s), rot = Math.atan2(p.dx, p.dz), m = T.at(c.x, c.z).solid, top = l.y - l.deep; if (mrt) { cyl(m, c.x, 0, c.z, 0.95, 0.95, 1.1, '#8f8b80', 12); cyl(m, c.x, 1.1, c.z, 0.7, 0.7, top - 2.1, CONCRETE, 12, false); m.box(c.x, top - 1, c.z, 3.4, 0.5, 1.5, CONCRETE, { rot, bottom: true }); m.box(c.x, top - 0.5, c.z, 5.6, 0.5, 1.7, CONCRETE, { rot, bottom: true }); } else { for (const k of [-1, 1]) { m.box(c.x, 0, c.z + k * 8.75, 0.9, top - 0.9, 0.9, CONCRETE); m.box(c.x, CURB, c.z + k * 8.75, 0.94, 1.1, 0.94, '#d9b23a', { noTop: false }); } m.box(c.x, top - 0.9, c.z, 1.1, 0.9, 18.4, '#9f9b91', { bottom: true }); } }
   for (const h of HALTS) if (h.line === l) drawStation(T, h);
 }

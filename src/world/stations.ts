@@ -14,9 +14,9 @@ export interface Halt { line: Line; stop: Stop; x: number; z: number; dx: number
 export const FLIGHT = (RUN - REST) / 2;
 const CURB = 0.15;
 /** Which way the stairs come down on the left and the right, and where they begin. Chosen so that they block no shop, side street or column. */
-const PLAN: Record<string, [1 | -1, number, 1 | -1, number]> = { MONUMENTO: [1, 7, 1, 7], KAMUNING: [1, 7, 1, 7], CUBAO: [-1, 7, -1, 7], ORTIGAS: [1, 7, 1, 7], GUADALUPE: [-1, 7, -1, 7], TAFT: [1, 7, 1, 7], CARRIEDO: [-1, 1.5, 1, 7], 'UN AVENUE': [-1, 7, 1, 7], 'PEDRO GIL': [1, 7, 1, 7], LIBERTAD: [-1, 7, 1, 7], BACLARAN: [-1, 7, -1, 7] };
+const PLAN: Record<string, [1 | -1, number, 1 | -1, number]> = { MONUMENTO: [1, 7, 1, 7], KAMUNING: [1, 7, 1, 7], CUBAO: [-1, 7, -1, 7], ORTIGAS: [1, 7, 1, 7], GUADALUPE: [-1, 7, -1, 7], TAFT: [1, 7, 1, 7], CARRIEDO: [-1, 1.5, 1, 7], 'UN AVENUE': [-1, 7, 1, 7], 'PEDRO GIL': [1, 7, 1, 7], LIBERTAD: [-1, 7, 1, 7], BACLARAN: [-1, 7, -1, 7], 'V. MAPA': [1, 7, 1, 7], 'J. RUIZ': [1, 7, 1, 7], GILMORE: [1, 7, 1, 7], ANONAS: [1, 7, 1, 7], KATIPUNAN: [1, 7, 1, 7], SANTOLAN: [1, 7, 1, 7], MARIKINA: [1, 7, 1, 7], ANTIPOLO: [-1, 7, -1, 7] };
 /** Where the stairs stand across the street, and how high the ground is there, on the left and the right. */
-const KERB: Record<string, { u: [number, number]; foot: [number, number] }> = { mrt: { u: [12.5, 14.2], foot: [CURB, 0] }, lrt: { u: [8.45, 10.15], foot: [CURB, CURB] } };
+const KERB: Record<string, { u: [number, number]; foot: [number, number] }> = { mrt: { u: [12.5, 14.2], foot: [CURB, 0] }, lrt: { u: [8.45, 10.15], foot: [CURB, CURB] }, lrt2: { u: [10.9, 12.6], foot: [CURB, CURB] } };
 
 function halt(line: Line, stop: Stop): Halt {
   const p = trackAt(line, stop.s), W = PLAN[stop.name], K = KERB[line.id], side = (i: 0 | 1): Side => { const b = W[i * 2 + 1]; return { k: i ? 1 : -1, g: W[i * 2] as 1 | -1, b, u1: K.u[0], u2: K.u[1], gate: b - 7, machine: b - 3.4, foot: K.foot[i] }; };
@@ -76,7 +76,7 @@ export const gates = () => HALTS.flatMap((h) => h.sides.map((s) => ({ ...spotAt(
 export interface Board { text: string; x: number; y: number; z: number; rot: number; w: number; h: number; color: string; small?: boolean }
 /** Names on the halls, over the foot of the stairs with where the trains go, and along the platforms. */
 export function stationBoards(): Board[] {
-  const out: Board[] = []; for (const h of HALTS) { const l = h.line, T = lift(h), S = l.stations, id = l.id.toUpperCase(), put = (text: string, u: number, y: number, v: number, nu: number, nv: number, w: number, ht: number, small = false) => out.push({ text, ...spotAt(h, u, v), y, rot: facing(h, nu, nv), w, h: ht, color: l.stripe, small });
+  const out: Board[] = []; for (const h of HALTS) { const l = h.line, T = lift(h), S = l.stations, id = l.tag, put = (text: string, u: number, y: number, v: number, nu: number, nv: number, w: number, ht: number, small = false) => out.push({ text, ...spotAt(h, u, v), y, rot: facing(h, nu, nv), w, h: ht, color: l.stripe, small });
     for (const s of h.sides) { const k = s.k, m = (w: number) => w * s.g, to = (h.end ? S.find((q) => q.end && q !== h.stop)! : k > 0 ? S[S.length - 1] : S[0]).name;
       put(h.stop.name, k * (s.u2 + 0.14), T + 0.36, m(s.b - HALL / 2), k, 0, 7.4, 1.25); put(h.stop.name, k * 7.14, l.y + 1.62, m(s.b - HALL - 6), k, 0, 9, 1.25);
       put(`${id} ${h.stop.name}`, k * ((s.u1 + s.u2) / 2), s.foot + 4.02, m(s.b + RUN - 1.36), 0, s.g, 2.3, 0.42, true); put(`TO ${to}`, k * ((s.u1 + s.u2) / 2), s.foot + 3.58, m(s.b + RUN - 1.36), 0, s.g, 2.3, 0.36, true);
@@ -84,4 +84,4 @@ export function stationBoards(): Board[] {
   } return out;
 }
 /** Where the map marks a station: at the foot of the stairs on one side. */
-export const stationSpots = () => HALTS.map((h) => { const s = h.sides[0], words = h.stop.name.split(' ').map((q) => (q.length < 3 ? q : q[0] + q.slice(1).toLowerCase())).join(' '); return { id: `${h.line.id}:${h.stop.name}`, name: `${h.line.id.toUpperCase()} ${words}`, ...spotAt(h, ((s.u1 + s.u2) / 2) * s.k, (s.b + RUN + 0.7) * s.g), rot: facing(h, 0, s.g) }; });
+export const stationSpots = () => HALTS.map((h) => { const s = h.sides[0], words = h.stop.name.split(' ').map((q) => (q.length < 3 ? q : q[0] + q.slice(1).toLowerCase())).join(' '); return { id: `${h.line.id}:${h.stop.name}`, name: `${h.line.tag} ${words}`, ...spotAt(h, ((s.u1 + s.u2) / 2) * s.k, (s.b + RUN + 0.7) * s.g), rot: facing(h, 0, s.g) }; });
