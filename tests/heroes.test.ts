@@ -19,6 +19,7 @@ describe('the library of heroes', () => {
       for (const f of h.forms) { expect(f.id).toMatch(WORD); for (const k of ['suit', 'second', 'trim', 'aura']) expect(f[k], `${h.id} ${f.id} ${k}`).toMatch(HEX); expect(f.might).toBeGreaterThanOrEqual(1); expect(f.might).toBeLessThanOrEqual(BOOK.most.might); for (const p of f.adds || []) expect(POWERS.has(p) && !h.powers.includes(p), `${h.id} ${f.id}: ${p}`).toBe(true); }
     }
   });
+  it('never puts two powers of one hero on the same key', () => { const SLOTS = ['', 'jump', 'sprint', 'fire', 'aim', 'reload', 'power', 'sight', 'grab']; for (const p of BOOK.powers) expect(SLOTS, p.id).toContain(p.key); for (const h of BOOK.heroes) for (const f of h.forms) { const l = [...h.powers, ...(f.adds || [])].map((p) => POWERS.get(p).key).filter((k) => k && k !== 'jump'); expect(new Set(l).size, `${h.id} ${f.id}: ${l}`).toBe(l.length); } });
   it('looks different from form to form and from hero to hero', () => { const all = BOOK.heroes.flatMap((h) => h.forms.map((f) => f.suit + f.second + f.trim + f.aura)); expect(new Set(all).size).toBe(all.length); });
   it('can be found by name, by what they do and by the powers they have', () => { for (const h of BOOK.heroes) { expect(h.about.length).toBeGreaterThan(10); expect(h.tags.length).toBeGreaterThan(1); } });
 });

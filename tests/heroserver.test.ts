@@ -5,6 +5,7 @@ import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import WebSocket from 'ws';
 import { startServer } from '../server/server.mjs';
+import BOOK from '../src/game/heroes.json';
 import LIFE from '../src/game/life.json';
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms)); let dir, srv;
@@ -46,4 +47,13 @@ describe('heroes belong to admins and to whoever they give one to', () => {
   it('stops for everyone at once in an emergency', async () => { const [a, b] = await crowd('Kai'); a.cmd('/hero give Kai bakal'); await b.own(); b.cmd('/hero bakal'); await b.own((m) => m.on); a.cmd('/hero all stop'); await b.own((m) => m.on === ''); b.cmd('/hero bakal'); await b.said(/right now/); a.cmd('/hero all allow'); await a.said(/again/); b.cmd('/hero bakal'); await b.own((m) => m.on === 'bakal'); });
   it('takes the place of Flash, and the other way round', async () => { const [a] = await crowd(); a.cmd('/flash on'); await a.get('flash', (m) => m.on > 0); a.cmd('/hero kidlat'); await a.own((m) => m.on); await a.get('flash', (m) => m.on === 0); a.cmd('/flash on'); await a.own((m) => m.on === ''); });
   it('shows admins the whole library, who has what, and a history', async () => { const [a, b] = await crowd('Kai'); a.cmd('/hero give Kai perlas'); await b.own(); a.log = []; a.send({ t: 'heroes' }); const p = await a.get('heroes'); expect(p.people.find((q) => q.name === 'Kai')).toMatchObject({ may: ['perlas'], admin: false }); expect(p.log.at(-1)).toMatchObject({ by: 'Boss', what: 'give perlas', who: 'Kai' }); });
+});
+
+describe('energy and rest are kept by the city', () => {
+  const hero = async (who, ...names) => { const l = await crowd(...names); l[0].cmd('/hero ' + who); await l[0].own((m) => m.on); for (const p of l) p.at(0, 0); await wait(90); for (const p of l) p.log = []; return l; }, used = (p, ok) => p.get('used', (m) => m.id === undefined && m.ok === ok);
+  it('a power costs energy, rests, and is seen by the others', async () => { const [a, b] = await hero('sinag', 'Kai'); a.send({ t: 'power', p: 'blink', x: 5, y: 1, z: 20 }); const m = await used(a, true); expect(m.p).toBe('blink'); expect(m.e).toBeLessThan(80); expect(await b.get('used', (q) => q.id === a.id)).toMatchObject({ p: 'blink', x: 5, y: 1, z: 20 }); a.send({ t: 'power', p: 'blink', x: 5, y: 1, z: 20 }); expect((await used(a, false)).why).toBe('rest'); });
+  it('stops when there is too little left, and fills up again', async () => { const [a] = await hero('sinag'); a.send({ t: 'power', p: 'orb', x: 0, y: 1, z: 30 }); const e = (await used(a, true)).e; expect(e).toBeLessThan(35); a.send({ t: 'power', p: 'ray', x: 0, y: 1, z: 30 }); expect((await used(a, false)).why).toBe('energy'); await wait(700); a.send({ t: 'power', p: 'blink', x: 0, y: 1, z: 9 }); const n = await used(a, true); expect(n.e + 22).toBeGreaterThan(e + 4); });
+  it('does nothing for anyone who is no hero, or not that one, or was refused that power', async () => { const [a, b, c] = await hero('perlas', 'Kai', 'Lee'); for (const p of ['dome', 'orb', 'magic', 7, null]) b.send({ t: 'power', p, x: 0, y: 1, z: 5 }); a.send({ t: 'power', p: 'orb', x: 0, y: 1, z: 5 }); a.cmd('/hero power perlas dome off'); await a.own((m) => !m.can.includes('dome')); a.send({ t: 'power', p: 'dome' }); await c.none('used', () => true, 200); await b.none('used', () => true, 10); await a.none('used', (m) => m.ok, 10); });
+  it('does nothing indoors, in a car or once they are down', async () => { const [a, b] = await hero('perlas', 'Kai'); a.at(0, 0, 0, { hp: 0 }); await wait(90); a.send({ t: 'power', p: 'dome' }); a.at(0, 0, 0, { car: ['marlowe', '#ff0000', 0, 0, 0, 1, 5, 0, 0, 0, 0, 1] }); await wait(90); a.send({ t: 'power', p: 'dome' }); await b.none('used', () => true, 150); a.at(0, 0); await wait(90); a.send({ t: 'power', p: 'dome' }); await used(a, true); });
+  it('takes no nonsense about where it goes', async () => { const [a, b] = await hero('sinag', 'Kai'); a.send({ t: 'power', p: 'orb', x: 'x', y: null, z: 1e99 }); a.send({ t: 'power', p: 'orb', x: 0, y: 1, z: 5000 }); const m = await b.get('used'); expect(Math.hypot(m.x, m.z)).toBeLessThanOrEqual(BOOK.powers.find((p) => p.id === 'orb').reach + 0.1); expect(b.log.filter((q) => q.t === 'used')).toEqual([]); });
 });

@@ -1,5 +1,5 @@
 import fs from 'node:fs';
-import { own } from './clean.mjs';
+import { num, own } from './clean.mjs';
 
 /** Every hero, form and power. A new one is a new entry in this file: nothing here knows any of them by name. */
 export const BOOK = JSON.parse(fs.readFileSync(new URL('../src/game/heroes.json', import.meta.url), 'utf8'));
@@ -22,7 +22,21 @@ export function createHeroes({ online, D, send, note, rank, nameOf, touch, log, 
   const why = (c, s) => { note(c.id, s, 'warn'); return false; };
   /** A hero at the end of what was typed, with a form if one is named, and the words before it. */
   const tail = (words) => { for (let i = 0; i < words.length; i++) { const s = plain(words.slice(i).join('')); for (const h of BOOK.heroes) { if (!s.startsWith(h.id)) continue; const r = s.slice(h.id.length), f = r ? h.forms.find((k) => k.id === r || plain(k.name) === r) : h.forms[0]; if (f) return { n: { id: h.id, form: f.id }, h, f, rest: words.slice(0, i).join(' ') }; } } return null; };
+  // ---- using a power
+  const real = (v) => typeof v === 'number' && Number.isFinite(v), r2 = (v) => Math.round(v * 100) / 100, /** How far away it can still be seen, and how high the hands are. */ SIGHT = 230, HANDS = 1.3;
+  /** Out in the city, on their feet or in the air. */
+  const free = (c) => { const s = c.state; return !!nowOf(c) && !!s && !s[9] && !s[13] && !s[16] && !c.tie?.startsWith('seat:') && s[14] !== 0; };
+  /** What is left of somebody's energy right now. */
+  const energy = (c, now = Date.now()) => { const e = (c.energy ||= { n: BOOK.most.energy, at: now }); e.n = Math.min(BOOK.most.energy, e.n + ((now - e.at) / 1000) * BOOK.refill); e.at = now; return e; };
+  const near = (c, m) => { const s = c.state; if (!c.ghost) for (const [id, q] of online) if (id !== c.id && q.state && !q.state[9] && Math.hypot(q.state[0] - s[0], q.state[2] - s[2]) < SIGHT) send(id, m); };
+  /** Somebody uses a power. Gives back which one and where it goes, or nothing if they may not. */
+  const use = (c, m) => {
+    const p = BOOK.powers.find((q) => q.id === m.p); if (!p || !free(c) || !can(c.id).includes(p.id)) return null; const now = Date.now(), e = energy(c, now), rest = (c.rests ||= {}), no = (why) => { send(c.id, { t: 'used', p: p.id, ok: false, why, e: r2(e.n) }); return null; };
+    let to = null; if (p.reach) { if (![m.x, m.y, m.z].every(real)) return null; const s = c.state, o = [s[0], s[1] + HANDS, s[2]], v = [m.x - o[0], m.y - o[1], m.z - o[2]], l = Math.hypot(...v), k = l > p.reach ? p.reach / l : 1; to = { x: r2(o[0] + v[0] * k), y: r2(num(o[1] + v[1] * k, -60, 500)), z: r2(o[2] + v[2] * k) }; }
+    /* a little early is fine: the way here is not always equally long */ if (now < (rest[p.id] || 0) - 120) return no('rest'); if (e.n < p.cost) return no('energy'); e.n -= p.cost; rest[p.id] = now + p.wait * 1000; send(c.id, { t: 'used', p: p.id, ok: true, e: r2(e.n), ...to }); near(c, { t: 'used', id: c.id, p: p.id, ...to }); return { p, to };
+  };
   return {
+    on: { power: (c, m) => { use(c, m); } },
     BOOK, view, show, can, /** How fast they may be, in metres per second, or nothing if they are like everyone else. */ pace(c) { const n = nowOf(c); if (!n) return null; const l = can(c.id), P = BOOK.pace, m = formOf(heroOf(n.id), n.form).might, v = l.includes('fly') ? P.fly + P.flies * m : 0, r = l.includes('run') ? P.run + P.runs * m : 0, j = ['jump', 'dash', 'line', 'climb', 'blink'].some((p) => l.includes(p)); return v || r || j ? { flat: Math.max(v, r) * 1.3 + 14 + (j ? P.flat : 0), up: Math.max(v ? v * 1.3 + 14 : 0, j ? P.up : 0, 13) } : null; }, /** Whether somebody has any hero to choose, or is one now. */ any: (id) => may(id).length > 0 || !!nowOf(online.get(id)), others: (id) => Object.fromEntries([...online].filter(([q, c]) => q !== id && seen(c)).map(([q, c]) => [q, seen(c)])),
     /** What comes after `/hero`. `pick` finds the player somebody means, and `above` says whether they may do that to them. */
     cmd(c, a, { pick, above }) {

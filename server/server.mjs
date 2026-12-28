@@ -116,7 +116,7 @@ export async function startServer({ port = 5179, host = 'localhost', dist = path
     wager(c, m) { const q = cleanBet(m.q), acct = D.people[c.id].acct; if (!acct || !q || c.ops.has(q.id)) return; c.ops.add(q.id); A.wager(acct, q).then((a) => { send(c.id, { t: 'wager', a }); cash(acct); }).catch(() => {}).finally(() => c.ops.delete(q.id)); },
     balance(c) { const p = D.people[c.id], a = p.acct && A.open(p.acct), now = Date.now(); if (!a || now - a.asked < 2500) return; a.asked = now; A.refresh(p.acct).then(() => { cash(p.acct); const n = A.open(p.acct).d.nick; if (n && n !== p.name) { p.name = n; world.touch(); show(c.id); } }).catch(() => {}); },
     state(c, m) { const s = cleanState(m.s); if (!s) return; if (!inside(c.id, s[9])) s[9] = 'hidden'; if (c.state && c.state[9] !== s[9]) strolls(c.state[9]); us.moved(c, s); orders.flash.moved(c, s); orders.hero.moved(c); c.fresh = true; },
-    flashes: orders.flash.read, supers: orders.hero.read, heroes: orders.cast.read, ...orders.hero.on,
+    flashes: orders.flash.read, supers: orders.hero.read, heroes: orders.cast.read, ...orders.hero.on, ...orders.cast.on,
     ...streets.on,
     hit: us.hit, calm: us.calm, greet: us.greet, ride: us.ride, eject: us.eject, loose: us.loose, bed: us.bed, apart: us.apart, treat: us.treat, handed: us.handed,
     room: rooms.room,
