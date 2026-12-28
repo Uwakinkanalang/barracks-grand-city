@@ -145,7 +145,7 @@ export class Net {
       case 'w': case 'taken': case 'blow': case 'din': case 'anew': case 'slot': g.streets.hear(m); break;
       case 'hoop': g.hoops.hear(m); break;
       case 'clock': g.syncClock(m.hour, !!m.set); this.tell(m.now); break;
-      case 'order': g.admin.order(m); break; case 'world': g.admin.sets(m); break; case 'shout': H.shout(m.text); g.audio.ui('star'); break;
+      case 'order': g.admin.order(m); break; case 'world': g.admin.sets(m); break; case 'giant': g.giant.news(m); break; case 'shout': H.shout(m.text); g.audio.ui('star'); break;
       case 'rank': if (g.admin.ranked(m.rank)) { H.toast(`${m.by || 'Whoever runs the city'} made you an admin. Type / in the chat, or open Admin in the menu`, 'good'); g.audio.ui('star'); } else if (!m.rank) H.toast('You are no longer an admin', 'warn'); break;
       case 'chat': this.room = [...this.room.slice(1 - KEPT), { from: m.from, name: m.name, text: m.text, at: m.at || Date.now() + cityClock.skew }]; H.social.line(m.name, m.text, m.from === this.me); g.phone.ui.draw(); break;
       case 'book': this.book = { ...blank(), ...m }; g.phone.ui.draw(); break;

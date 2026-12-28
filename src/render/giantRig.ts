@@ -68,8 +68,9 @@ export class GiantRig {
     }
   }
   private readonly e = new THREE.Euler(); private readonly q = new THREE.Quaternion(); private readonly S = new THREE.Vector3(); private readonly T = new THREE.Vector3(); private readonly pole = new THREE.Vector3();
+  /** Have the bones moved since a line was last held against them? */ private stale = true;
   private pose(o: Float32Array) {
-    const b = this.bones, { e, q } = this; b[0].position.set(o[HIP] / TALL, BONES[0][2] + o[HIP + 1] / TALL, o[HIP + 2] / TALL); b[0].rotation.set(o[HIP + 3], o[HIP + 4], o[HIP + 5]); for (const i of [1, 2]) b[i].rotation.set(o[BACK] / 2, o[BACK + 1] / 2, o[BACK + 2] / 2); b[3].rotation.set(o[HEAD], o[HEAD + 1], o[HEAD + 2]); b[16].rotation.set(o[JAW], 0, 0);
+    const b = this.bones, { e, q } = this; this.stale = true; b[0].position.set(o[HIP] / TALL, BONES[0][2] + o[HIP + 1] / TALL, o[HIP + 2] / TALL); b[0].rotation.set(o[HIP + 3], o[HIP + 4], o[HIP + 5]); for (const i of [1, 2]) b[i].rotation.set(o[BACK] / 2, o[BACK + 1] / 2, o[BACK + 2] / 2); b[3].rotation.set(o[HEAD], o[HEAD + 1], o[HEAD + 2]); b[16].rotation.set(o[JAW], 0, 0);
     this.P[0].copy(b[0].position); this.Q[0].copy(b[0].quaternion); for (const i of [1, 2]) { this.Q[i].copy(this.Q[i - 1]).multiply(b[i].quaternion); this.P[i].copy(b[i].position).applyQuaternion(this.Q[i - 1]).add(this.P[i - 1]); }
     for (let i = 0; i < 2; i++) { const s = i ? -1 : 1, h = HAND[i], f = FOOT[i]; this.limb(4 + i * 3, 2, o[h] / TALL, o[h + 1] / TALL, o[h + 2] / TALL, this.pole.set(s * 0.8, -0.5, -0.35)); b[6 + i * 3].quaternion.identity(); this.limb(10 + i * 3, 0, o[f] / TALL, o[f + 1] / TALL, o[f + 2] / TALL, this.pole.set(s * 0.12, 0.1, 1)); b[12 + i * 3].quaternion.copy(q.copy(this.Q[11 + i * 3]).invert()).multiply(q.setFromEuler(e.set(o[f + 3], s * 0.1, 0))); }
   }
@@ -81,9 +82,9 @@ export class GiantRig {
   }
   /** Where a bone is in the city. */
   where(bone: number, to: THREE.Vector3) { this.root.updateMatrixWorld(true); return to.setFromMatrixPosition(this.bones[bone].matrixWorld); }
-  /** The first thing of it on a line: how far away, and whether it is the head. The bones must be up to date (`where` or drawing does that). */
+  /** The first thing of it on a line: how far away, and whether it is the head. */
   ray(x: number, y: number, z: number, dx: number, dy: number, dz: number, max: number): { t: number; head: boolean } | null {
-    const R = this.root.position; if (Math.hypot(R.x - x, R.y + 6 - y, R.z - z) > max + 14) return null; let best: { t: number; head: boolean } | null = null;
+    const R = this.root.position; if (Math.hypot(R.x - x, R.y + 6 - y, R.z - z) > max + 14) return null; if (this.stale) { this.stale = false; this.root.updateMatrixWorld(true); } let best: { t: number; head: boolean } | null = null;
     for (const [bone, a, b, r, head] of SOLID) { const o = BONES[bone], m = this.bones[bone].matrixWorld; pa.set(a[0] - o[1], a[1] - o[2], a[2] - o[3]).applyMatrix4(m); pb.set(b[0] - o[1], b[1] - o[2], b[2] - o[3]).applyMatrix4(m); const t = post(x, y, z, dx, dy, dz, pa, pb, r * TALL); if (t !== null && t <= max && (!best || t < best.t)) best = { t, head: !!head }; } return best;
   }
 }

@@ -53,6 +53,11 @@ export class GameAudio {
   /** A hand-to-hand blow landing: a dull hit, a ring of steel for weapons, and weight underneath the big ones. */
   strike(heavy: boolean, steel: boolean, x?: number, z?: number) { const [v, p] = this.at(x, z); this.burst(0.42 * v, 0.08, 'lowpass', 1300, 200, p); this.tone(0.3 * v, 0.1, 'sine', 150, 55, p); if (steel) { this.burst(0.2 * v, 0.06, 'highpass', 3200, 5200, p); this.tone(0.07 * v, 0.2, 'triangle', 2500 + Math.random() * 500, 1900, p); } if (heavy) { this.burst(0.5 * v, 0.22, 'lowpass', 520, 60, p); this.tone(0.5 * v, 0.28, 'sine', 92, 32, p); } }
   slam(x?: number, z?: number) { const [v, p] = this.at(x, z); this.burst(0.75 * v, 0.5, 'lowpass', 440, 40, p); this.tone(0.65 * v, 0.5, 'sine', 72, 26, p); }
+  /** The giant: its voice, its feet, its fists and its fall. */
+  giant(k: 'roar' | 'step' | 'blow' | 'fall', x: number, z: number) {
+    const [v, p] = this.at(x, z, k === 'step' ? 34 : 70); if (k === 'roar') { for (const [f, d, w] of [[92, 0, 0.42], [61, 0.02, 0.5], [138, 0.05, 0.2]] as const) { this.tone(w * v, 2.1, 'sawtooth', f * (0.95 + Math.random() * 0.1), f * 0.52, p, d, undefined, undefined, 0.22); } this.burst(0.5 * v, 2, 'bandpass', 420, 150, p, 1.6); this.burst(0.28 * v, 1.7, 'bandpass', 1150, 420, p, 2.2, 0.08); return; }
+    const w = k === 'step' ? 0.55 : k === 'blow' ? 0.95 : 1.15, l = k === 'fall' ? 1.6 : k === 'blow' ? 0.9 : 0.5; this.burst(w * v, l, 'lowpass', k === 'step' ? 260 : 620, 36, p); this.tone(w * v, l * 0.9, 'sine', k === 'step' ? 58 : 74, 22, p); if (k !== 'step') this.burst(0.3 * v, 0.7, 'highpass', 1600, 700, p, 0.6, 0.06);
+  }
   whoosh() { this.burst(0.09, 0.16, 'bandpass', 500, 1500, 0, 1.4); }
   crash(dv: number, x?: number, z?: number) { if (!this.gate('crash', 90)) return; const [v, p] = this.at(x, z, 22), k = clamp01(dv / 14) * v; this.burst(0.65 * k + 0.06 * v, 0.14 + k * 0.3, 'lowpass', 2400, 160, p); this.tone(0.35 * k, 0.2, 'triangle', 120, 40, p); if (dv > 7) for (let i = 0; i < 5; i++) this.tone(0.04 * k, 0.2, 'sine', 2300 + Math.random() * 3000, 1800, p, 0.03 + Math.random() * 0.25); }
   boom(x: number, z: number) { const [v, p] = this.at(x, z, 60); this.burst(1 * v, 1.5, 'lowpass', 1100, 50, p); this.tone(0.9 * v, 0.7, 'sine', 95, 26, p); }

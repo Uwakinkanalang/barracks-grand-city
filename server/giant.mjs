@@ -24,7 +24,7 @@ export function createGiant({ online, send, all, awake = () => true, real = fals
     meet: (id) => { if (b?.seen) send(id, told()); },
     on(c, m) {
       if (!b) return; const now = Date.now();
-      if (Array.isArray(m.s) && c.id === b.host) { const s = m.s; if (![s[0], s[1], s[2]].every((v) => typeof v === 'number' && Number.isFinite(v))) return; if (b.seen && Math.hypot(s[0] - b.s[0], s[1] - b.s[1]) > 60) return; b.s = [num(s[0], -6000, 6000), num(s[1], -6000, 6000), num(s[2], -7, 7), num(s[3], 0, 20), word(s[4], 8) || 'walk', int(s[5], 0, 65535)]; b.at = now; if (!b.seen) { b.seen = true; for (const q of online.keys()) if (q !== c.id) send(q, told({ fresh: true })); } else b.fresh = true; }
+      if (Array.isArray(m.s) && c.id === b.host) { const s = m.s; if (![s[0], s[1], s[2]].every((v) => typeof v === 'number' && Number.isFinite(v))) return; if (b.seen && Math.hypot(s[0] - b.s[0], s[1] - b.s[1]) > 60) return; b.s = [num(s[0], -6000, 6000), num(s[1], -6000, 6000), num(s[2], -7, 7), num(s[3], 0, 20), word(s[4], 8) || 'walk', int(s[5], 0, 65535), ...(s[6] > 0 ? [num(s[6], 0, 90)] : [])]; b.at = now; if (!b.seen) { b.seen = true; for (const q of online.keys()) if (q !== c.id) send(q, told({ fresh: true })); } else b.fresh = true; }
       if (m.hit !== undefined && b.seen) { if (gap(c.id) > FAR) return; const f = b.fury.get(c.id) || { n: FURY, at: now }; f.n = Math.min(FURY, f.n + ((now - f.at) / 1000) * FURY); f.at = now; b.fury.set(c.id, f); const n = Math.min(num(m.hit, 0, FURY), f.n); if (n < 0.5) return; f.n -= n; b.hp -= n; b.by.set(c.id, (b.by.get(c.id) || 0) + n); b.hurt = true; if (b.hp <= 0) end('fell'); }
     },
     tick() {

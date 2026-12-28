@@ -39,9 +39,10 @@ const RAW = M({
   train: 'M7 1.500h10A3.700 3.700 0 0 1 20.700 5.200v10A3.700 3.700 0 0 1 17 18.900H7a3.700 3.700 0 0 1-3.700-3.700v-10A3.700 3.700 0 0 1 7 1.500zM6.300 5.200v5.900h11.400V5.200zM7.700 13.200a1.600 1.600 0 1 1 0 3.200 1.600 1.600 0 0 1 0-3.200zM16.300 13.200a1.600 1.600 0 1 1 0 3.200 1.600 1.600 0 0 1 0-3.200zM6.300 19.900h3.200L7.700 22.700H4.400zM17.700 19.900h-3.200l1.800 2.800h3.300z',
   bolt: 'M14.200 1.500L3.800 13.800h6.500L8.800 22.500 20.200 9.700h-6.800z',
   person: 'M12 2.300a4.500 4.500 0 1 1 0 9 4.500 4.500 0 0 1 0-9zM3.500 21c0-5 3.500-8.300 8.500-8.300s8.500 3.300 8.500 8.300z',
+  foot: 'M12 22.300c-3.700 0-5.300-2.500-5.300-5.600 0-3.300.8-7.700 5.300-7.700s5.300 4.400 5.300 7.700c0 3.100-1.600 5.600-5.300 5.600zM5.400 6.700a1.800 2.200 0 1 1 0 4.400 1.800 2.200 0 0 1 0-4.400zM9.300 2.700a1.900 2.500 0 1 1 0 5 1.900 2.500 0 0 1 0-5zM14.700 2.700a1.900 2.500 0 1 1 0 5 1.900 2.500 0 0 1 0-5zM18.600 6.700a1.800 2.200 0 1 1 0 4.400 1.800 2.200 0 0 1 0-4.400z',
   smile: 'M7.700 6.300a2.100 2.300 0 1 1 0 4.600 2.100 2.300 0 0 1 0-4.600zM16.300 6.300a2.100 2.300 0 1 1 0 4.600 2.100 2.300 0 0 1 0-4.600zM4.300 13h15.400a7.700 7.700 0 0 1-15.400 0z',
 });
-export type Mark = 'scissors' | 'bed' | 'train' | 'stripes' | 'gun' | 'shirt' | 'burger' | 'cart' | 'key' | 'wrench' | 'badge' | 'cross' | 'peso' | 'weights' | 'ball' | 'box' | 'home' | 'drink' | 'bowl' | 'stick' | 'drop' | 'taxi' | 'car' | 'alert' | 'ask' | 'race' | 'flag' | 'pin' | 'skull' | 'crown' | 'siren' | 'chopper' | 'bolt' | 'person' | 'smile';
+export type Mark = 'scissors' | 'bed' | 'train' | 'stripes' | 'gun' | 'shirt' | 'burger' | 'cart' | 'key' | 'wrench' | 'badge' | 'cross' | 'peso' | 'weights' | 'ball' | 'box' | 'home' | 'drink' | 'bowl' | 'stick' | 'drop' | 'taxi' | 'car' | 'alert' | 'ask' | 'race' | 'flag' | 'pin' | 'skull' | 'crown' | 'siren' | 'chopper' | 'bolt' | 'person' | 'smile' | 'foot';
 export const MARKS = Object.fromEntries(Object.entries(RAW).map(([k, d]) => [k, typeof d === 'string' ? { fill: d } : d])) as Record<Mark, Drawing>;
 /** What stands on a badge, and the colour of the badge. */
 export interface Sign { mark: Mark; color: string }

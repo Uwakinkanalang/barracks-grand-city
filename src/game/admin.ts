@@ -20,6 +20,8 @@ export class Admin {
   rank: 'host' | 'admin' | '' = ''; private ghost = false; private pull = 1; /** The last vehicle that came out of nowhere. */ private last: Vehicle | null = null;
   constructor(private g: Game) {}
   get on() { return !!this.rank; }
+  /** Nobody sees them, and nothing goes after them. */
+  get unseen() { return this.ghost; }
   /** The cheats that are on, in words. */
   get now(): string[] { const c = this.g.player.cheat; return [this.g.god && 'cannot be hurt', c.fly && 'flying', this.ghost && 'invisible', c.speed > 1 && `${c.speed} times as fast`, c.jump > 1 && 'jumping high'].filter((s) => !!s) as string[]; }
   /** Coming into the city, or back into it after an interruption. The city no longer knows who was invisible or frozen. */
