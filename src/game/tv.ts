@@ -7,6 +7,7 @@ import { drawMark } from '../ui/marks';
 import { HIGH, Player, WIDE } from '../ui/player';
 import type { RoomKind } from '../world/interiors';
 import { advertAt, type Advert } from './adverts';
+import { hotelOf } from './economy';
 import type { Game } from './game';
 
 /** The picture of a television: the middle of it on the floor plan, the way it faces, its size, and how high its lower edge is. */
@@ -76,7 +77,7 @@ export class Tv {
   /** The next video of a playlist, or the one before. The player's own picture moves on first, and everyone else follows it. */
   skip(by: 1 | -1) { const o = this.now; if (!o?.show.list || !this.can || !this.player) return; o.by = this.g.net.me; const { ids } = o.show, i = ids ? ids.indexOf(this.player.at?.video || o.show.v) : -1; if (i < 0) this.player.skip(by); else if (ids![i + by]) this.player.jump(ids![i + by]); }
   off() { if (!this.can) { this.hidden = true; return; } if (this.on.delete(this.key)) this.tell(this.key, null); this.tidy(); }
-  private tell(key: string, o: On | null) { this.sentT = 0; if (key.startsWith('stay:')) return; /* nobody else is in there */ const [, home, owner] = key.split(':'); this.g.net.send({ t: 'tv', ...(isPublic(key) ? { place: key } : { home, ...(owner === 'me' ? {} : { owner }) }), show: o?.show || null, pos: o ? moment(o, Date.now()) : 0, paused: !!o?.paused }); }
+  private tell(key: string, o: On | null) { this.sentT = 0; const [, home, owner] = key.split(':'); this.g.net.send({ t: 'tv', ...(isPublic(key) ? { place: key } : { home, ...(owner === 'me' ? {} : { owner }) }), show: o?.show || null, pos: o ? moment(o, Date.now()) : 0, paused: !!o?.paused }); }
   private send() { const o = this.now; if (o) this.tell(this.key, o); }
   /** Keep the last few in the remote, by name. */
   private note(o: On) { const t = this.player?.title; if (!t || !o.own || o.show.k === 'device' || !this.player!.seen) return; const s = settings.getState().tv, was = s.recent.find((r) => same(r.show, o.show)); if (was?.title === t && s.recent[0] === was) return; settings.setState({ tv: { ...s, recent: [{ show: { ...o.show, ids: undefined }, title: t }, ...s.recent.filter((r) => !same(r.show, o.show))].slice(0, 6) } }); }
@@ -84,12 +85,12 @@ export class Tv {
 
   // ------------------------------------------------------------ other people's televisions
   /** Just walked into a home or a shop. */
-  entered() { this.hidden = false; if (this.shared) { this.g.net.send({ t: 'tvs', place: this.key }); return; } const [k, home, owner] = this.g.player.inst.split(':'); if (k === 'home' && (owner !== 'me' || !this.now)) this.g.net.send({ t: 'tvs', home, owner: owner === 'me' ? this.g.net.me : owner }); }
+  entered() { this.hidden = false; if (this.shared) { this.g.net.send({ t: 'tvs', place: this.key }); return; } const [k, home, owner] = this.g.player.inst.split(':'); if ((k === 'home' || k === 'stay') && (owner !== 'me' || !this.now)) this.g.net.send({ t: 'tvs', home, owner: owner === 'me' ? this.g.net.me : owner }); }
   left() { for (const k of [...this.on.keys()]) if (!k.endsWith(':me')) this.on.delete(k); this.tidy(); }
   /** The city was gone for a moment and has forgotten what was on. */
   again() { for (const [k, o] of this.on) if (k.endsWith(':me')) this.tell(k, o); this.entered(); }
   heard(m: { place?: string; home: string; owner: string; show: Show | null; pos: number; paused: boolean; by?: string }) {
-    const k = m.place || `home:${m.home}:${m.owner === this.g.net.me ? 'me' : m.owner}`, show = m.show && cleanShow(m.show), was = this.on.get(k); if (!show) { this.on.delete(k); this.tidy(); return; } if (show.k === 'device' && m.by === this.g.net.me && !this.films.has(show.v)) { /* put on before the page was loaded again, so the film is gone */ this.on.delete(k); this.tell(k, null); return; } const o: On = { show, pos: +m.pos || 0, paused: !!m.paused, since: Date.now(), n: 0, by: m.by || '', own: !!was?.own && same(was.show, show) }, p = this.player, behind = k === this.key && show.k === 'youtube' && !!p?.at?.video && p.at.video !== show.v, jumped = behind && !!was && same(was.show, show) && this.playing === was.n && p!.jump(show.v); o.n = was && same(was.show, show) && (!behind || jumped) && (!show.ids || !!was.show.ids || !p) ? was.n : ++this.count; this.on.set(k, o);
+    const k = m.place || `${hotelOf(m.home) ? 'stay' : 'home'}:${m.home}:${m.owner === this.g.net.me ? 'me' : m.owner}`, show = m.show && cleanShow(m.show), was = this.on.get(k); if (!show) { this.on.delete(k); this.tidy(); return; } if (show.k === 'device' && m.by === this.g.net.me && !this.films.has(show.v)) { /* put on before the page was loaded again, so the film is gone */ this.on.delete(k); this.tell(k, null); return; } const o: On = { show, pos: +m.pos || 0, paused: !!m.paused, since: Date.now(), n: 0, by: m.by || '', own: !!was?.own && same(was.show, show) }, p = this.player, behind = k === this.key && show.k === 'youtube' && !!p?.at?.video && p.at.video !== show.v, jumped = behind && !!was && same(was.show, show) && this.playing === was.n && p!.jump(show.v); o.n = was && same(was.show, show) && (!behind || jumped) && (!show.ids || !!was.show.ids || !p) ? was.n : ++this.count; this.on.set(k, o);
     if (jumped) { this.woundT = 4; return; } if (k !== this.key || !p || this.playing !== o.n) return; const at = p.at; if (at && !at.live && Math.abs(at.time - o.pos) > 1.5) p.seek(o.pos); if (!at || at.paused !== o.paused) p.pause(o.paused); this.woundT = 6;
   }
   /** One player leads: winding or pausing it there does the same for everyone else. The others drift back if they fall far behind. */

@@ -21,9 +21,11 @@ import { album } from '../world/pieces';
 import { KEPT, spoken, type Said } from './chat';
 
 export interface Biz { level: number; hiring: boolean; share: number; staff: number }
-export interface Person { id: string; name: string; look: Appearance; homes: Record<string, HomeState>; biz: Record<string, Biz>; on: boolean; /** Keeps out of fights with other players. */ calm?: boolean }
+export interface Person { id: string; name: string; look: Appearance; homes: Record<string, HomeState>; biz: Record<string, Biz>; on: boolean; /** Keeps out of fights with other players. */ calm?: boolean; /** The hotel they stay in, and the number of their room. */ stay?: { id: string; no: number } }
+/** A key card for the hotel room of another player. */
+export interface RoomKey { owner: string; id: string; no: number; plus: boolean }
 export interface Contract { owner: string; biz: string; worker: string; share: number; jobs: number; earned: number; made: number; ownerName: string; workerName: string }
-export interface Ask { id: string; kind: 'visit' | 'job' | 'apply' | 'meet' | 'hug' | 'kiss' | 'hands' | 'cuddle' | 'smooch' | 'bed' | 'treat'; from: string; name: string; home?: string; biz?: string; /** The food that is offered. */ k?: string; share?: number; left: number }
+export interface Ask { id: string; kind: 'visit' | 'job' | 'apply' | 'meet' | 'hug' | 'kiss' | 'hands' | 'cuddle' | 'smooch' | 'bed' | 'treat' | 'room' | 'knock'; from: string; name: string; home?: string; biz?: string; /** The food that is offered. */ k?: string; /** The hotel room it is about. */ hotel?: string; no?: number; share?: number; left: number }
 /** One private message. */
 export interface Text { from: string; text: string; at: number }
 /** What the city remembers for this player's phone. */
@@ -83,7 +85,7 @@ export class Remote {
 }
 
 export class Net {
-  on = false; me = ''; people = new Map<string, Person>(); remotes = new Map<string, Remote>(); staff: Contract[] = []; asks: Ask[] = []; status = ''; book = blank(); threads = new Map<string, Text[]>(); /** What has been said to everyone, also before the player joined. */ room: Said[] = []; /** The same, without the people the player has blocked. */ get spoken() { return spoken(this.room, this.book.blocked); }
+  on = false; me = ''; people = new Map<string, Person>(); remotes = new Map<string, Remote>(); staff: Contract[] = []; asks: Ask[] = []; /** Hotel rooms of others the player can go into, and who can come into theirs. */ keys: RoomKey[] = []; mates: string[] = []; status = ''; book = blank(); threads = new Map<string, Text[]>(); /** What has been said to everyone, also before the player joined. */ room: Said[] = []; /** The same, without the people the player has blocked. */ get spoken() { return spoken(this.room, this.book.blocked); }
   private ws: WebSocket | null = null; private url = ''; private sendT = 0; private meT = 0; private told = ''; private tries = 0; private retry = 0; private lastSent = ''; private fresh = false; private held: object | null = null; private keptAt = 0; private capped = 0;
   constructor(private g: Game) { setInterval(() => { if (this.on && document.hidden) this.state(); }, 1500); const away = () => { if (account.keep && this.on && g.mode !== 'title' && g.mode !== 'creator') { g.persist(); saveGame(); this.flush(); } }; addEventListener('pagehide', away); document.addEventListener('visibilitychange', () => { if (document.hidden) away(); }); }
   /** The room the player is in, named the way every player's game names it. */
@@ -101,7 +103,7 @@ export class Net {
   private open(): Promise<string> {
     return new Promise((res) => {
       let ws: WebSocket; try { ws = new WebSocket(this.url); } catch { return res('That address does not look right.'); } this.ws = ws; this.status = 'Connecting'; const again = this.tries > 0, slow = setTimeout(() => ws.close(), 7000);
-      ws.onopen = () => { const s = profile.getState(); this.told = ''; ws.send(JSON.stringify({ t: 'hello', v: LIFE.protocol, name: settings.getState().name, ...(account.on ? {} : { token: playerToken() }), ...(account.on && !again && !this.fresh ? {} : { look: s.look, homes: s.homes, biz: this.biz() }) })); };
+      ws.onopen = () => { const s = profile.getState(); this.told = ''; ws.send(JSON.stringify({ t: 'hello', v: LIFE.protocol, name: settings.getState().name, ...(account.on ? {} : { token: playerToken() }), ...(account.on && !again && !this.fresh ? {} : { look: s.look, homes: s.homes, biz: this.biz(), stay: this.g.hotel?.card ?? null }) })); };
       ws.onmessage = (e) => { let m; try { m = JSON.parse(e.data); } catch { return; } if (this.ws !== ws || !m) return; if (m.t === 'welcome') { clearTimeout(slow); this.on = true; this.tries = 0; this.status = ''; if (m.acct) this.unpack(m, again); this.handle(m); res(''); } else if (this.on) this.handle(m); };
       ws.onclose = (e) => { clearTimeout(slow); if (this.ws !== ws) return res('Stopped.'); this.ws = null; const was = this.on; this.clear(); if (!was && !this.tries) { this.status = ''; return res(e.reason || 'No answer. Check the address and that the server is running.'); } res('lost'); if (e.code >= 4000 && e.code < 5000) { this.status = ''; this.tries = 0; this.g.lostCity(e.reason || 'The city closed your connection.'); return; } if (this.tries++ >= 10) { this.status = ''; this.tries = 0; this.g.lostCity('The connection to the city was lost.'); return; } if (this.tries === 1) this.g.hud.toast('Connection lost. Trying to reconnect', 'warn'); this.status = 'Reconnecting'; this.retry = Math.min(12, 1.5 * 2 ** (this.tries - 1)); };
     });
@@ -124,7 +126,7 @@ export class Net {
     if (m.kind === 'gift') { H.toast(`${m.why} sent you ${n}`, 'cash'); g.phone.received(`${n} from ${m.why}`, 'You have it now.'); } else if (m.kind === 'wage') { profile.setState((s) => ({ stats: { ...s.stats, wages: s.stats.wages + m.amount } })); H.toast(`${m.why} paid you ${n}`, 'cash'); g.jobs.paid(m.amount); } else H.toast(m.n > 1 ? `Your staff finished ${m.n} jobs at ${biz} and brought you ${n}` : `${m.why} earned you ${n} at ${biz}`, 'cash');
   }
   leave() { this.flush(); const ws = this.ws; this.ws = null; this.tries = 0; this.retry = 0; this.status = ''; ws?.close(); this.clear(); teller.close(); account.keep = null; }
-  private clear() { this.on = false; for (const r of this.remotes.values()) r.gone(); this.remotes.clear(); this.people.clear(); this.staff = []; this.asks = []; this.book = blank(); this.threads.clear(); this.lastSent = ''; this.g.company?.reset(); this.g.hosts?.reset(); this.g.streets?.reset(); }
+  private clear() { this.on = false; for (const r of this.remotes.values()) r.gone(); this.remotes.clear(); this.people.clear(); this.staff = []; this.asks = []; this.keys = []; this.mates = []; this.book = blank(); this.threads.clear(); this.lastSent = ''; this.g.company?.reset(); this.g.hosts?.reset(); this.g.streets?.reset(); }
   /** When the player last heard that pay has to wait. */
   private waits = -999;
   private bets = new Map<string, (a: Settled | null) => void>();
@@ -156,7 +158,7 @@ export class Net {
       case 'visit': { const o = this.people.get(m.owner); if (o?.homes[m.home]) g.life.enterHome(m.home, m.owner, { ...o.homes[m.home], plan: m.plan }); break; }
       case 'photo': g.decor.post.heard(m); break; case 'plan': g.life.moved(m.home, m.owner, m.plan); break;
       case 'out': if (g.life.guest) { g.leaveRoom(); H.toast(m.text, 'warn'); } break;
-      case 'tv': g.tv.heard(m); break;
+      case 'tv': g.tv.heard(m); break; case 'keys': g.hotel.heard(m); break;
       case 'wager': this.bets.get(m.a?.id)?.(m.a); break;
       case 'money': { const had = teller.held; teller.settle(m); if (teller.held > 0 && !had && clock() - this.waits > 300) { this.waits = clock(); H.toast('You earned all the Bcash an hour allows. The rest is paid later, and shops already take it.', 'warn'); } } g.menus.redraw?.(); g.phone.ui.draw(); break;
       case 'pay': if (m.kept) { this.credited(m); this.send({ t: 'got', id: m.id }); break; } if (m.kind === 'gift') { if (receive(m.id, m.amount, true, 'From ' + m.why)) { H.toast(`${m.why} sent you ${money(m.amount)}`, 'cash'); g.phone.received(`${money(m.amount)} from ${m.why}`, 'You have it now.'); g.audio.ui('buy'); saveGame(); } this.send({ t: 'got', id: m.id }); break; } else { const biz = PROPERTIES.find((p) => p.id === m.biz)?.name || 'your business'; if (receive(m.id, m.amount, m.kind === 'staff', biz)) { if (m.kind === 'wage') { profile.setState((s) => ({ stats: { ...s.stats, wages: s.stats.wages + m.amount } })); H.toast(`${m.why} paid you ${money(m.amount)}`, 'cash'); g.jobs.paid(m.amount); } else H.toast(m.n > 1 ? `Your staff finished ${m.n} jobs at ${biz}: ${money(m.amount)} banked` : `${m.why} earned you ${money(m.amount)} at ${biz}`, 'cash'); g.audio.ui('buy'); saveGame(); } this.send({ t: 'got', id: m.id }); break; }
@@ -172,7 +174,7 @@ export class Net {
   private idle = 0;
   update(dt: number) {
     if (!this.on) { if (this.retry > 0 && (this.retry -= dt) <= 0) void this.open(); return; }
-    teller.update(dt); if (this.held && clock() - this.keptAt > 2) this.flush(); if ((this.sendT -= dt) < 0) { this.sendT = 0.08; this.state(); } if ((this.meT -= dt) < 0) { this.meT = 0.5; const s = profile.getState(), m = { look: s.look, homes: s.homes, biz: this.biz() }, j = JSON.stringify(m); if (this.told && j !== this.told) this.send({ t: 'me', ...m }); this.told = j; }
+    teller.update(dt); if (this.held && clock() - this.keptAt > 2) this.flush(); if ((this.sendT -= dt) < 0) { this.sendT = 0.08; this.state(); } if ((this.meT -= dt) < 0) { this.meT = 0.5; const s = profile.getState(), m = { look: s.look, homes: s.homes, biz: this.biz(), stay: this.g.hotel?.card ?? null }, j = JSON.stringify(m); if (this.told && j !== this.told) this.send({ t: 'me', ...m }); this.told = j; }
     for (const a of [...this.asks]) if ((a.left -= dt) < 0) this.asks.splice(this.asks.indexOf(a), 1); for (const r of this.remotes.values()) r.update(dt); this.g.streets.update(dt);
   }
   /** Everyone on foot in the same place as the player. */

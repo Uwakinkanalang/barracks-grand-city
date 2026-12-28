@@ -5,7 +5,7 @@ import { groundHeight, type Poi } from '../world/citymap';
 import type { Room, RoomKind } from '../world/interiors';
 import { album } from '../world/pieces';
 import { FABRICS, WALLS } from '../world/places';
-import { DAY_PASS, HOMES, MEMBERSHIP, PROPERTIES, SHARES, STAFF_PER_LEVEL, WORK, buyHome, freshLegs, hiringOf, homeLock, homeOf, jobValue, resale, sellHome, setHiring, setHome, spend, train, wageAt, type FitKey, type WorkId } from './economy';
+import { DAY_PASS, HOMES, MEMBERSHIP, PROPERTIES, SHARES, STAFF_PER_LEVEL, WORK, buyHome, freshLegs, hiringOf, homeLock, homeOf, hotelOf, jobValue, resale, sellHome, setHiring, setHome, spend, train, wageAt, type FitKey, type WorkId } from './economy';
 import type { Game } from './game';
 import type { Panel, Row } from './interact';
 import { ROOM_OF } from './jobs';
@@ -22,7 +22,7 @@ export class Life {
   private bars = new Map<string, THREE.Group>();
   constructor(private g: Game) {}
   /** True while the player is inside someone else's home. */
-  get guest() { const i = this.g.player.inst; return i.startsWith('home:') && !i.endsWith(':me'); }
+  get guest() { const i = this.g.player.inst; return /^(home|stay):/.test(i) && !i.endsWith(':me'); }
   /** Step outside if the connection to whoever's home this is has gone. */
   private no(m: string) { this.g.audio.ui('bad'); return m; }
   private route(x: number, z: number) { const g = this.g; g.waypoint = { x, z }; g.audio.ui('ok'); return 'Route set'; }
@@ -119,8 +119,8 @@ export class Life {
   }
   person(id: string): Panel {
     const g = this.g, N = g.net, p = () => N.people.get(id); return { title: p()?.name || 'Player', sub: p()?.on ? 'In the city now' : 'Away', rows: () => { const q = p(); if (!q) return []; const r = N.remotes.get(id), rows: Row[] = []; if (g.lifts.with(N.me).some((k) => k.id === id)) rows.push({ label: `Ask ${q.name} to get out`, note: 'They are riding with you', act: () => { N.send({ t: 'eject', who: id }); g.menus.close(); } }); if (r) rows.push({ label: `Set a route to ${q.name}`, act: () => this.route(r.out.x, r.out.z) }); for (const h of HOMES) if (q.homes[h.id]) { const d = g.city.pois.find((k) => k.id === h.id)!; rows.push({ label: `Home: ${h.name}`, note: `${DOOR[q.homes[h.id].open]}. Set a route to the door`, act: () => this.route(d.x, d.z) }); }
-      for (const b of PROPERTIES) { if (q.biz[b.id]) { const d = g.city.pois.find((k) => k.id === b.id)!; rows.push({ label: `Owns ${b.name}`, note: q.biz[b.id].hiring ? 'Hiring now. Set a route' : 'Set a route', act: () => this.route(d.x, d.z) }); } if (profile.getState().properties[b.id] && !N.team(b.id).some((c) => c.worker === id)) rows.push({ label: `Offer a job at ${b.name}`, note: `${pct(hiringOf(b.id).share)} cut`, off: !q.on, act: () => { N.send({ t: 'offer', to: id, biz: b.id }); return 'Offer sent'; } }); } return rows; } };
+      rows.push(...g.hotel.friend(id)); for (const b of PROPERTIES) { if (q.biz[b.id]) { const d = g.city.pois.find((k) => k.id === b.id)!; rows.push({ label: `Owns ${b.name}`, note: q.biz[b.id].hiring ? 'Hiring now. Set a route' : 'Set a route', act: () => this.route(d.x, d.z) }); } if (profile.getState().properties[b.id] && !N.team(b.id).some((c) => c.worker === id)) rows.push({ label: `Offer a job at ${b.name}`, note: `${pct(hiringOf(b.id).share)} cut`, off: !q.on, act: () => { N.send({ t: 'offer', to: id, biz: b.id }); return 'Offer sent'; } }); } return rows; } };
   }
   /** One line describing what another player is asking for. */
-  asking(a: { kind: string; name: string; home?: string; biz?: string; share?: number; k?: string }) { if (a.kind === 'treat') return `${a.name} offers you ${dishName(a.k || '')}`; if (a.kind === 'bed') return `${a.name} wants to lie down next to you`; if (a.kind === 'smooch') return `${a.name} wants to kiss you`; if (a.kind === 'cuddle') return `${a.name} wants to cuddle with you`; if (a.kind === 'meet') return `${a.name} is calling. Head over to them?`; if (a.kind === 'hug') return `${a.name} wants to hug you`; if (a.kind === 'kiss') return `${a.name} wants to kiss you`; if (a.kind === 'hands') return `${a.name} wants to hold your hand`; const biz = PROPERTIES.find((p) => p.id === a.biz)?.name; return a.kind === 'visit' ? `${a.name} is at the door of ${homeOf(a.home!)?.name || 'your home'}` : a.kind === 'job' ? `${a.name} offers you a job at ${biz}, ${pct(a.share || 0)} cut` : `${a.name} wants to work at ${biz}`; }
+  asking(a: { kind: string; name: string; home?: string; biz?: string; share?: number; k?: string; hotel?: string; no?: number }) { if (a.kind === 'treat') return `${a.name} offers you ${dishName(a.k || '')}`; if (a.kind === 'bed') return `${a.name} wants to lie down next to you`; if (a.kind === 'smooch') return `${a.name} wants to kiss you`; if (a.kind === 'cuddle') return `${a.name} wants to cuddle with you`; if (a.kind === 'meet') return `${a.name} is calling. Head over to them?`; if (a.kind === 'room') return `${a.name} invites you to room ${a.no} at ${hotelOf(a.hotel!)?.name || 'the hotel'}`; if (a.kind === 'knock') return `${a.name} would like to come into your hotel room, number ${a.no}`; if (a.kind === 'hug') return `${a.name} wants to hug you`; if (a.kind === 'kiss') return `${a.name} wants to kiss you`; if (a.kind === 'hands') return `${a.name} wants to hold your hand`; const biz = PROPERTIES.find((p) => p.id === a.biz)?.name; return a.kind === 'visit' ? `${a.name} is at the door of ${homeOf(a.home!)?.name || 'your home'}` : a.kind === 'job' ? `${a.name} offers you a job at ${biz}, ${pct(a.share || 0)} cut` : `${a.name} wants to work at ${biz}`; }
 }

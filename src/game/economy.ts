@@ -93,6 +93,8 @@ export const hotelOf = (id: string) => HOTELS.find((h) => h.id === id);
 export const staying = (id: string, hour: number) => { const { stay, day } = profile.getState(); return stay?.id === id ? Math.max(0, stay.till - (day * 24 + hour)) : 0; };
 /** How long a room can be had for, and which part of the price of a whole day that costs. */
 export const STAYS = [{ hours: 3, part: 0.3 }, { hours: 12, part: 0.65 }, { hours: 24, part: 1 }];
+/** How many others can have a key card for one room. */
+export const ROOMMATES = LIFE.roommates;
 /** Doors on every floor. */
 export const DOORS = 8;
 /** What a room costs for a number of hours, or 0 if it cannot be had for that long. */
@@ -100,9 +102,9 @@ export const rateOf = (h: HotelDef, hours: number, plus: boolean) => { const s =
 export interface KeyCard { no: number; floor: number; plus: boolean; left: number }
 /** The key card of a guest who still has time left. A room from before there were key cards is number 201. */
 export function keyOf(id: string, hour: number): KeyCard | null { const left = staying(id, hour), s = profile.getState().stay; if (!left || !s) return null; const no = s.no || 201; return { no, floor: Math.floor(no / 100), plus: !!s.plus, left }; }
-/** Pay for a room by the hour. Says which number it has, or 0 if nothing was booked. */
-export function checkIn(id: string, hour: number, hours: number, plus: boolean): number {
-  const h = hotelOf(id), price = h ? rateOf(h, hours, plus) : 0; if (!h || !price || !spend(price, h.name)) return 0; const floor = plus ? h.floors : 2 + Math.floor(Math.random() * (h.floors - 2)), no = floor * 100 + 1 + Math.floor(Math.random() * DOORS);
+/** Pay for a room by the hour. Says which number it has, or 0 if nothing was booked. Rooms that are `taken` go to nobody else, unless the hotel is full. */
+export function checkIn(id: string, hour: number, hours: number, plus: boolean, taken: Set<number> = new Set()): number {
+  const h = hotelOf(id), price = h ? rateOf(h, hours, plus) : 0; if (!h || !price || !spend(price, h.name)) return 0; const all = Array.from({ length: (plus ? 1 : h.floors - 2) * DOORS }, (_, i) => ((plus ? h.floors : 2) + Math.floor(i / DOORS)) * 100 + 1 + (i % DOORS)), free = all.filter((n) => !taken.has(n)), l = free.length ? free : all, no = l[Math.floor(Math.random() * l.length)];
   profile.setState((s) => ({ stay: { id, till: s.day * 24 + hour + hours, no, ...(plus ? { plus } : {}) } })); return no;
 }
 /** Pay for more hours in the same room. They start when the old ones end, or now if those are over. */
