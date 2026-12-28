@@ -1,6 +1,7 @@
 import { unsqueeze } from './squeeze';
 import * as THREE from 'three';
 import { clamp01 } from '../core/math';
+import { carLevel } from './detail';
 import { patch } from './shared';
 import type { Sight } from './sight';
 import { VEHICLES, type VehicleSpec } from './vehicleSpecs';
@@ -68,8 +69,8 @@ export class VehicleRenderer {
   private each(f: (p: Pool[]) => void) { for (const p of this.pools.values()) f(p); for (const w of this.wheels) f(w); for (const m of this.moving.values()) { f(m.doors); if (m.helm) f([m.helm]); if (m.needle) f([m.needle]); } }
   /** Detail follows size on screen, so zooming in sharpens a car too. */
   begin(cam?: THREE.PerspectiveCamera, sight: Sight | null = null) { this.sight = sight; this.each((p) => { for (const l of p) l.n = l.shade = 0; }); if (cam) { this.eye.copy(cam.position); this.zoom = Math.tan((cam.fov * Math.PI) / 360) / 0.55; } }
-  /** Open doors only exist in the close-up sculpt, so a car keeps it from further away while someone gets in or out. */
-  private level(v: VehicleView) { const far = tmp.setFromMatrixPosition(v.matrix).distanceTo(this.eye) * this.zoom; return far < (v.doors[0] > 0.001 || v.doors[1] > 0.001 ? 44 : 14) ? 0 : far < 46 ? 1 : 2; }
+  /** 1 for all the detail; less on devices that would struggle. */ fine = 1;
+  private level(v: VehicleView) { return carLevel(tmp.setFromMatrixPosition(v.matrix).distanceTo(this.eye) * this.zoom, v.doors[0] > 0.001 || v.doors[1] > 0.001, this.fine); }
   /** True when a car is drawn with see-through glass, so whoever is inside should be drawn too. */
   close(v: VehicleView) { return !this.level(v); }
   private sight: Sight | null = null; /** How far shadows are drawn. */ shadowR = 60;

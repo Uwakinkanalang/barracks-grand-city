@@ -2,7 +2,7 @@ import { createStore } from 'zustand/vanilla';
 import type { Show } from '../../server/tv.mjs';
 import { type Stock, stock } from '../../server/pantry.mjs';
 
-export type Quality = 'low' | 'medium' | 'high' | 'ultra';
+export type Quality = 'lite' | 'low' | 'medium' | 'high' | 'ultra';
 export type WeaponId = 'fists' | 'bat' | 'blade' | 'pistol' | 'smg' | 'shotgun' | 'rifle';
 
 export interface Appearance {
@@ -67,6 +67,8 @@ export interface Settings {
   /** Keep out of fights with other players: they cannot hit this player, who cannot hit them. */ calm: boolean;
   /** Which camera: 0 behind, 1 further back, 2 close up, 3 through the player's own eyes. */ view: number;
   quality: Quality;
+  /** The game chooses the graphics itself. */ auto: boolean;
+  /** The graphics card they were last chosen for. */ card: string;
   autoScale: boolean;
   master: number;
   music: number;
@@ -98,12 +100,12 @@ export const newProfile = (): Profile => ({
   stats: { distance: 0, stolen: 0, knockouts: 0, evaded: 0, busted: 0, downed: 0, fares: 0, jobs: 0, wages: 0, walked: 0 },
 });
 export const defaultSettings = (): Settings => ({
-  quality: 'medium', autoScale: true, master: 0.8, music: 0.6, sfx: 0.9, sens: 1, invertY: false, touch: 'auto', fps: false, shake: true, tags: true, calm: false, view: 0, name: '', server: '',
+  quality: 'medium', auto: true, card: '', autoScale: true, master: 0.8, music: 0.6, sfx: 0.9, sens: 1, invertY: false, touch: 'auto', fps: false, shake: true, tags: true, calm: false, view: 0, name: '', server: '',
   phone: { wall: 0, photo: '', ring: 0, quiet: false, plugins: { weather: true, nearby: true, fitness: false, torch: true, alerts: true, large: false } },
   photos: true, tv: { volume: 0.7, guests: true, recent: [] },
 });
 /** Settings saved before the phone existed, or by a newer version, keep whatever they have. */
-export function mergeSettings(raw: Partial<Settings> | null): Settings { const d = defaultSettings(), p = raw?.phone; return { ...d, ...raw, tv: { ...d.tv, ...raw?.tv }, phone: { ...d.phone, ...p, plugins: { ...d.phone.plugins, ...p?.plugins } } }; }
+export function mergeSettings(raw: Partial<Settings> | null): Settings { const d = defaultSettings(), p = raw?.phone; return { ...d, ...raw, auto: raw?.auto ?? (raw?.quality ?? 'medium') === 'medium', tv: { ...d.tv, ...raw?.tv }, phone: { ...d.phone, ...p, plugins: { ...d.phone.plugins, ...p?.plugins } } }; }
 
 export const SAVE_KEY = 'barracks-grand-city/save';
 export const SETTINGS_KEY = 'barracks-grand-city/settings';

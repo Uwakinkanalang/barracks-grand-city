@@ -9,9 +9,10 @@ import { LAND, coastShift } from './land';
 import { drawLand, landTriangles, paintLand } from './landMesh';
 import { Rng } from '../core/math';
 import { dress } from './dress';
+import { Tiled } from '../render/tiled';
 
 export interface TriMesh { pos: Float32Array; idx: Uint32Array }
-export interface CityMeshes { group: THREE.Group; trimeshes: TriMesh[]; noise: THREE.Texture }
+export interface CityMeshes { group: THREE.Group; trimeshes: TriMesh[]; noise: THREE.Texture; /** What covers the whole map, drawn only where the camera looks. */ tiles: Tiled[] }
 
 const FLOOR = 3.4;
 
@@ -87,7 +88,7 @@ function markings(city: CityData): MeshBuilder {
 }
 
 export function buildCity(city: CityData, anisotropy: number): CityMeshes {
-  const group = new THREE.Group(), trimeshes: TriMesh[] = [], noise = noiseTexture();
+  const group = new THREE.Group(), trimeshes: TriMesh[] = [], noise = noiseTexture(), tiles: Tiled[] = [];
   const art = bakedWalls() || facadeArray(!matchMedia('(pointer: coarse)').matches); U.facade.value = art.color; U.relief.value = art.relief; U.lights.value = glowArray(); U.lightmap.value = lightmap(city); U.shade.value = shadeMap(city); U.bounce.value = bounceTexture(city);
   const facadeMat = patch(new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.FrontSide }), { key: 'facade', facade: true });
   group.add(...buildingChunks(city, facadeMat));
@@ -130,20 +131,20 @@ export function buildCity(city: CityData, anisotropy: number): CityMeshes {
       fragColor: `vec3 nz=vec3(texture2D(uNoise,vWPos.xz*.011).r,texture2D(uNoise,vWPos.xz*.047+.3).r,0.); diffuseColor.rgb*=.72+.36*nz.x+.2*nz.y; { float gd=length(vViewPosition),dk=smoothstep(26.,4.,gd); if(dk>0.){ float d1=dot(texture2D(map,vMapUv*${(scale[k] / 1.7).toFixed(2)}).rgb,vec3(.333)); diffuseColor.rgb*=mix(1.,clamp(d1/${lum[k]},.55,1.6),dk*${k === 'asphalt' ? '.4' : '.7'}); } } diffuseColor.rgb*=texture2D(uShade,(vWPos.xz-vec2(${LM.x}.,${LM.z}.))/vec2(${LM.w}.,${LM.h}.)+.5).r; puddle=${hard ? 'uWet*smoothstep(.5,.66,nz.y*.65+nz.x*.42)' : '0.0'}; diffuseColor.rgb*=1.0-${hard ? '.45' : '.25'}*uWet-.15*puddle;`,
       fragRough: hard ? 'roughnessFactor=mix(mix(roughnessFactor,.42,uWet),.04,puddle);' : '',
     });
-    const mesh = new THREE.Mesh(G[k].geometry(), mat); mesh.receiveShadow = true; mesh.renderOrder = 2; mesh.name = 'ground-' + k; group.add(mesh);
+    const mesh = new THREE.Mesh(G[k].geometry(), mat); mesh.receiveShadow = true; mesh.renderOrder = 2; mesh.name = 'ground-' + k; group.add(mesh); tiles.push(new Tiled(mesh));
   }
   const mk = new THREE.Mesh(markings(city).geometry(), patch(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }), { key: 'mark', fragColor: 'diffuseColor.rgb*=.8;', fragRough: 'roughnessFactor=mix(roughnessFactor,.3,uWet);' }));
-  mk.receiveShadow = true; mk.renderOrder = 1; group.add(mk);
-  const wm = new THREE.Mesh(wear(city).geometry(), patch(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, transparent: true, opacity: 0.62, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), { key: 'wear', fragRough: 'roughnessFactor=mix(roughnessFactor,.35,uWet);' })); wm.receiveShadow = true; wm.renderOrder = -1; group.add(wm);
+  mk.receiveShadow = true; mk.renderOrder = 1; group.add(mk); mk.name = 'paint'; tiles.push(new Tiled(mk));
+  const wm = new THREE.Mesh(wear(city).geometry(), patch(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, transparent: true, opacity: 0.62, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), { key: 'wear', fragRough: 'roughnessFactor=mix(roughnessFactor,.35,uWet);' })); wm.receiveShadow = true; wm.renderOrder = -1; group.add(wm); wm.name = 'paint'; tiles.push(new Tiled(wm));
 
   bridge(solid, trimeshes);
   for (const r of city.ramps) ramp(solid, r, trimeshes);
   for (const e of city.edges) if (e.kind === 'freeway' && e.len > 40) solid.box((e.x1 + e.x2) / 2, 0, (e.z1 + e.z2) / 2, 0.55, 0.85, e.len - 34, '#b9b6ae', { rot: Math.atan2(e.dx, e.dz) });
   for (const s of city.signs) if (s.style === 'road' || (s.style === 'ad' && s.y < 20)) { const c = Math.cos(s.rot), n = Math.sin(s.rot), bw = s.w * 0.42; for (const k of s.style === 'ad' ? [-1, 1] : [-1]) solid.box(s.x + c * bw * k - n * 0.25, 0, s.z - n * bw * k - c * 0.25, 0.35, s.y + s.h / 2, 0.35, '#7b8084'); solid.box(s.x - n * 0.14, s.y - s.h / 2, s.z - c * 0.14, s.w, s.h, 0.16, '#5d6266', { rot: s.rot }); }
   const sm = new THREE.Mesh(solid.geometry(), patch(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7, metalness: 0.05 }), { key: 'solid' }));
-  sm.castShadow = sm.receiveShadow = true; group.add(sm);
-  group.add(hills(noise), buildSigns(city.signs));
-  return { group, trimeshes, noise };
+  sm.castShadow = sm.receiveShadow = true; group.add(sm); tiles.push(new Tiled(sm));
+  const far = hills(noise); tiles.push(new Tiled(far, 260)); group.add(far, buildSigns(city.signs));
+  return { group, trimeshes, noise, tiles };
 }
 
 /** Contact shade: the ground darkens where walls and trees block the sky. */
