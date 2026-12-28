@@ -8,6 +8,7 @@
   { "id": "ghost", "args": "", "what": "Nobody can see you, or find you on the map" },
   { "id": "speed", "args": "[1 to 5]", "what": "Flash: run like lightning. Again ends it" },
   { "id": "flash", "args": "[on, off, give, remove, speed, status, list, max or all]", "what": "Flash for you, or for players you choose" },
+  { "id": "hero", "args": "[a hero and form, off, give, remove, make, undo, power or all off]", "what": "Become a hero, or choose who can" },
   { "id": "superman", "args": "[on, off, give, remove, fly, speed, godmode, power, status, list or all]", "what": "Superman for you, or for players you choose" },
   { "id": "jump", "args": "[1 to 5]", "what": "Jump higher, and land softly" },
   { "id": "car", "args": "<model>", "what": "A vehicle to drive right away" },

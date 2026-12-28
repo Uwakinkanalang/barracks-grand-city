@@ -1,0 +1,54 @@
+{
+  "most": { "might": 3, "energy": 100, "kept": 300 },
+  "refill": 9,
+  "powers": [
+    { "id": "fly", "name": "Flight", "what": "Fly in any direction and hover", "cost": 0, "wait": 0 },
+    { "id": "run", "name": "Lightning speed", "what": "Run faster than any car", "cost": 0, "wait": 0 },
+    { "id": "jump", "name": "Super jump", "what": "Leap over houses and land safely", "cost": 0, "wait": 0.4 },
+    { "id": "lift", "name": "Super strength", "what": "Lift and throw cars, and hit harder", "cost": 0, "wait": 0 },
+    { "id": "heat", "name": "Eye beams", "what": "Hot beams that follow the camera", "cost": 0, "wait": 0 },
+    { "id": "ice", "name": "Freezing breath", "what": "Freeze cars and people for a while", "cost": 0, "wait": 0 },
+    { "id": "xray", "name": "Far sight", "what": "See cars and people behind walls", "cost": 0, "wait": 0 },
+    { "id": "dash", "name": "Dash", "what": "A burst forward that knocks people over", "cost": 10, "wait": 1.2 },
+    { "id": "blink", "name": "Blink", "what": "Vanish and appear where the camera points", "cost": 22, "wait": 3 },
+    { "id": "bolt", "name": "Energy bolts", "what": "Quick shots from the hands", "cost": 6, "wait": 0.25, "dmg": 14, "reach": 90 },
+    { "id": "ray", "name": "Great ray", "what": "Charge up and fire one wide ray", "cost": 45, "wait": 9, "dmg": 80, "reach": 120 },
+    { "id": "orb", "name": "Falling star", "what": "Gather a huge ball of light and throw it", "cost": 70, "wait": 20, "dmg": 120, "reach": 80, "wide": 9 },
+    { "id": "disc", "name": "Spinning disc", "what": "Throw a whirling disc that bursts", "cost": 30, "wait": 6, "dmg": 60, "reach": 70, "wide": 5 },
+    { "id": "rocket", "name": "Homing rockets", "what": "Rockets that follow whoever is aimed at", "cost": 35, "wait": 8, "dmg": 45, "reach": 100, "wide": 4 },
+    { "id": "palms", "name": "Palm storm", "what": "Many quick strikes close by", "cost": 25, "wait": 5, "dmg": 60, "reach": 4 },
+    { "id": "dome", "name": "Shield dome", "what": "A ball of light that stops harm for a while", "cost": 40, "wait": 14, "lasts": 5 },
+    { "id": "twins", "name": "Shadow twins", "what": "Shadows that fight at your side", "cost": 45, "wait": 18, "lasts": 14, "count": 3 },
+    { "id": "line", "name": "Swing line", "what": "Swing from building to building", "cost": 0, "wait": 0.2, "reach": 70 },
+    { "id": "climb", "name": "Wall climbing", "what": "Climb up walls and hold on to them", "cost": 0, "wait": 0 },
+    { "id": "snare", "name": "Snare net", "what": "Tie somebody up for a few seconds", "cost": 20, "wait": 4, "lasts": 4, "reach": 40 },
+    { "id": "sense", "name": "Danger sense", "what": "Warns of attacks and dodges some of them", "cost": 15, "wait": 6 }
+  ],
+  "heroes": [
+    { "id": "bantay", "name": "Bantay", "about": "Guardian of the sky over the bay", "tags": ["sky", "strong", "guardian"], "powers": ["fly", "lift", "heat", "ice", "jump", "xray"], "forms": [
+      { "id": "watch", "name": "Sky Watch", "suit": "#0f5c5a", "second": "#e9e2cf", "trim": "#d99a2b", "aura": "#4fe0c8", "might": 1 },
+      { "id": "storm", "name": "Typhoon Watch", "suit": "#28323f", "second": "#7fb7c4", "trim": "#f2f6f7", "aura": "#a8e6ff", "might": 1.6 } ] },
+    { "id": "kidlat", "name": "Kidlat", "about": "Courier who outran a thunderstorm", "tags": ["fast", "lightning", "runner"], "powers": ["run", "dash", "jump", "bolt"], "forms": [
+      { "id": "spark", "name": "Spark", "suit": "#3a2a6b", "second": "#eceaf6", "trim": "#7de3f4", "aura": "#b59cff", "might": 1 },
+      { "id": "surge", "name": "Surge", "suit": "#eceaf6", "second": "#3a2a6b", "trim": "#ff7ad1", "aura": "#e4d8ff", "might": 1.7 } ] },
+    { "id": "lambat", "name": "Lambat", "about": "Net maker's child who swings between towers", "tags": ["swing", "climb", "net"], "powers": ["line", "climb", "snare", "sense", "jump"], "forms": [
+      { "id": "harbor", "name": "Harbor", "suit": "#2f6b4f", "second": "#c9cfc4", "trim": "#e8a33d", "aura": "#8fe3b0", "might": 1 },
+      { "id": "night", "name": "Night Tide", "suit": "#16262e", "second": "#3f7f86", "trim": "#c8f1e6", "aura": "#5fd0d8", "might": 1.3 },
+      { "id": "brass", "name": "Brass Rig", "suit": "#6a4a24", "second": "#2b3a35", "trim": "#d8b25a", "aura": "#f0cf82", "might": 1.7, "adds": ["dome"] } ] },
+    { "id": "bakal", "name": "Bakal", "about": "Mechanic in armor built from jeepney chrome", "tags": ["armor", "machine", "jeepney"], "powers": ["fly", "bolt", "ray", "rocket", "dome"], "forms": [
+      { "id": "route", "name": "First Route", "suit": "#c3c9cf", "second": "#1f8f9c", "trim": "#e0468a", "aura": "#9ff0ff", "might": 1 },
+      { "id": "express", "name": "Night Express", "suit": "#20242c", "second": "#c3c9cf", "trim": "#7bdc4a", "aura": "#b6ff8a", "might": 1.5 },
+      { "id": "hauler", "name": "Heavy Hauler", "suit": "#4d6a34", "second": "#d9dcd6", "trim": "#f0c23a", "aura": "#e6f59a", "might": 2.4, "adds": ["lift"] } ] },
+    { "id": "sinag", "name": "Sinag", "about": "Fighter who carries the light of the day", "tags": ["light", "fighter", "forms"], "powers": ["fly", "bolt", "ray", "orb", "blink", "jump"], "forms": [
+      { "id": "dawn", "name": "Dawn", "suit": "#f3ead9", "second": "#8c3b4a", "trim": "#e9a86b", "aura": "#ffd2a8", "might": 1 },
+      { "id": "noon", "name": "High Noon", "suit": "#fbf7ec", "second": "#3b6f8c", "trim": "#fff0a6", "aura": "#fff6c9", "might": 1.6 },
+      { "id": "dusk", "name": "Dusk", "suit": "#5a2f57", "second": "#e58a5b", "trim": "#f7d0b0", "aura": "#ff9f8a", "might": 2.1 },
+      { "id": "eclipse", "name": "Eclipse", "suit": "#121118", "second": "#d9d5e6", "trim": "#8f84c9", "aura": "#f1eeff", "might": 3, "adds": ["sense"] } ] },
+    { "id": "anino", "name": "Anino", "about": "Street dancer whose shadows came alive", "tags": ["shadow", "clones", "night"], "powers": ["twins", "disc", "dash", "blink", "jump"], "forms": [
+      { "id": "shade", "name": "Shade", "suit": "#24272b", "second": "#1f7a63", "trim": "#cfe8dc", "aura": "#3fc79c", "might": 1 },
+      { "id": "deep", "name": "Deep Shade", "suit": "#0d1512", "second": "#5b2436", "trim": "#e5647f", "aura": "#c23a5c", "might": 2 } ] },
+    { "id": "perlas", "name": "Perlas", "about": "Diver with the calm and force of the sea", "tags": ["pearl", "sea", "shield"], "powers": ["xray", "palms", "dome", "dash", "jump"], "forms": [
+      { "id": "reef", "name": "Reef", "suit": "#f1ece6", "second": "#e5745f", "trim": "#2c6f86", "aura": "#ffc4b8", "might": 1 },
+      { "id": "abyss", "name": "Abyss", "suit": "#10394a", "second": "#f1ece6", "trim": "#58e0cf", "aura": "#7ff0e4", "might": 1.8 } ] }
+  ]
+}
