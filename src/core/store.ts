@@ -66,6 +66,7 @@ export interface Settings {
   /** Show the player's own name and health above their head. */ tags: boolean;
   /** Blood when someone is hurt. */ blood: boolean;
   /** Keep out of fights with other players: they cannot hit this player, who cannot hit them. */ calm: boolean;
+  /** The edges of the picture blur at high speed. */ blur: boolean;
   /** The car brakes by itself for whatever is in its way. */ assist: boolean;
   /** Which camera: 0 behind, 1 further back, 2 close up, 3 through the player's own eyes. */ view: number;
   quality: Quality;
@@ -102,7 +103,7 @@ export const newProfile = (): Profile => ({
   stats: { distance: 0, stolen: 0, knockouts: 0, evaded: 0, busted: 0, downed: 0, fares: 0, jobs: 0, wages: 0, walked: 0 },
 });
 export const defaultSettings = (): Settings => ({
-  quality: 'medium', auto: true, card: '', autoScale: true, master: 0.8, music: 0.6, sfx: 0.9, sens: 1, invertY: false, touch: 'auto', fps: false, shake: true, tags: true, blood: true, calm: false, assist: true, view: 0, name: '', server: '',
+  quality: 'medium', auto: true, card: '', autoScale: true, master: 0.8, music: 0.6, sfx: 0.9, sens: 1, invertY: false, touch: 'auto', fps: false, shake: true, tags: true, blood: true, calm: false, blur: true, assist: true, view: 0, name: '', server: '',
   phone: { wall: 0, photo: '', ring: 0, quiet: false, plugins: { weather: true, nearby: true, fitness: false, torch: true, alerts: true, large: false } },
   photos: true, tv: { volume: 0.7, guests: true, recent: [] },
 });

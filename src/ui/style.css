@@ -121,3 +121,4 @@ body.phone-out #touch .b{display:none}body.touch .phone{width:306px;right:calc(8
 /* Something big in the streets, and how much is left of it. */
 .foe{position:absolute;left:50%;top:calc(18px + var(--st));transform:translateX(-50%);width:min(420px,44vw);text-align:center;pointer-events:none}.foe b{display:block;font:800 23px/1 var(--stencil);text-shadow:0 1px 4px #000;margin-bottom:5px}.foe .bar{height:12px}.foe .bar i{background:#a5e05a}body.touch .foe{width:min(230px,30vw)}body.touch .foe b{font-size:17px;margin-bottom:3px}body.touch .foe .bar{height:8px}
 @media (max-width:900px){.renew{top:calc(96px + var(--st));font-size:15px;padding:7px 14px 8px}}
+.panel .find{margin:0 18px 8px;font-size:18px}

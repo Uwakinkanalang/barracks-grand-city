@@ -5,7 +5,7 @@ import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import WebSocket from 'ws';
 import { startServer } from '../server/server.mjs';
-import FLASH from '../src/game/flash.json';
+import FLASH from '../src/game/flashlevels.json';
 import LIFE from '../src/game/life.json';
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms)); let dir, srv;

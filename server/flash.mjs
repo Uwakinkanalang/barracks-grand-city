@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import { own } from './clean.mjs';
 
 /** How fast each level is. The game and the city read the same file, so a page cannot make up its own numbers. */
-export const FLASH = JSON.parse(fs.readFileSync(new URL('../src/game/flash.json', import.meta.url), 'utf8'));
+export const FLASH = JSON.parse(fs.readFileSync(new URL('../src/game/flashlevels.json', import.meta.url), 'utf8'));
 /** The fastest anyone gets on foot without Flash, in metres per second, with room for a shove or a dodge. */
 const LEGS = 14, /** Farther than this in one go is a door, a train or a hospital, not running. */ LEAP = 45;
 

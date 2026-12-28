@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { settings } from '../core/store';
 
 const VS = 'varying vec2 v; void main(){ v=uv; gl_Position=vec4(position.xy,0.0,1.0); }';
 
@@ -33,7 +34,7 @@ c=gl_FragColor.rgb; c=mix(c,c*c*(3.0-2.0*c),.22); c*=1.0-dot(d,d)*.55; c=mix(c,v
       this.mips.forEach((m, i) => { this.down.uniforms.t.value = src.texture; this.down.uniforms.p.value.set(0.9 / src.width, 0.9 / src.height); this.down.uniforms.first.value = i ? 0 : 1; this.pass(this.down, m); src = m; });
       for (let i = this.mips.length - 1; i > 0; i--) { this.up.uniforms.t.value = this.mips[i].texture; this.up.uniforms.p.value.set(1 / this.mips[i].width, 1 / this.mips[i].height); this.pass(this.up, this.mips[i - 1]); }
     }
-    const u = this.out.uniforms; u.t.value = this.rt.texture; u.b.value = this.mips[0].texture; u.bloom.value = this.bloom ? 0.42 : 0; u.speed.value = this.speed; u.hurt.value = this.hurt; u.fade.value = this.fade; u.sat.value = this.sat; u.time.value = time; u.hole.value = this.hole;
+    const u = this.out.uniforms; u.t.value = this.rt.texture; u.b.value = this.mips[0].texture; u.bloom.value = this.bloom ? 0.42 : 0; u.speed.value = settings.getState().blur ? this.speed : 0; u.hurt.value = this.hurt; u.fade.value = this.fade; u.sat.value = this.sat; u.time.value = time; u.hole.value = this.hole;
     this.pass(this.out, null); r.autoClear = auto; r.shadowMap.autoUpdate = sh;
   }
 }

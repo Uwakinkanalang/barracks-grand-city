@@ -67,7 +67,7 @@ export class Remote {
   }
   /** Feet on the ground, wherever they ended up. */
   settle(dt: number) {
-    const g = this.g, r = this.rig, floor = this.x > 1500 ? 0 : this.rail ? this.y - (r.stance === 'lounge' ? SIT : 0) : g.surface(this.x, this.z, this.y + 0.3); r.seat = this.y - floor; if ((this.x > 1500 && this.y > 0.1) || this.rail || REPOSE.has(r.stance)) r.under = [floor - this.y, floor - this.y]; else if (this.near(30)) footing(r, this.x, this.y, this.z, this.heading, this.y > 6 ? g.footing : g.surface); r.update(dt);
+    const g = this.g, r = this.rig, floor = this.x > 1500 ? 0 : this.rail ? this.y - (r.stance === 'lounge' ? SIT : 0) : g.surface(this.x, this.z, this.y + 0.3); r.seat = this.y - floor; r.steep = 0; if ((this.x > 1500 && this.y > 0.1) || this.rail || REPOSE.has(r.stance)) r.under = [floor - this.y, floor - this.y]; else if (g.speedster?.of(this.id) && r.stance === 'move' && r.seat > 0.7 && r.speed > 8) { r.steep = 1; r.under = [0, 0]; } else if (this.near(30)) footing(r, this.x, this.y, this.z, this.heading, this.y > 6 ? g.footing : g.surface); r.update(dt);
     const m = this.move; if (m) { while (this.arc < m.blows.length && r.ct >= m.blows[this.arc].t - 0.05) { if (this.near(60)) g.slashes.swing(this.x, this.y, this.z, this.heading, m, this.arc); this.arc++; } if (r.clip !== m || this.arc >= m.blows.length) this.move = null; }
   }
   /** Take a blow, before their own game says how it went. */
@@ -126,7 +126,7 @@ export class Net {
     const g = this.g, H = g.hud, n = money(m.amount), biz = PROPERTIES.find((p) => p.id === m.biz)?.name || 'your business'; g.audio.ui('buy');
     if (m.kind === 'gift') { H.toast(`${m.why} sent you ${n}`, 'cash'); g.phone.received(`${n} from ${m.why}`, 'You have it now.'); } else if (m.kind === 'wage') { profile.setState((s) => ({ stats: { ...s.stats, wages: s.stats.wages + m.amount } })); H.toast(`${m.why} paid you ${n}`, 'cash'); g.jobs.paid(m.amount); } else H.toast(m.n > 1 ? `Your staff finished ${m.n} jobs at ${biz} and brought you ${n}` : `${m.why} earned you ${n} at ${biz}`, 'cash');
   }
-  leave() { this.g.admin?.reset(); this.flush(); const ws = this.ws; this.ws = null; this.tries = 0; this.retry = 0; this.status = ''; ws?.close(); this.clear(); teller.close(); account.keep = null; }
+  leave() { this.g.admin?.reset(); this.g.speedster?.reset(); this.flush(); const ws = this.ws; this.ws = null; this.tries = 0; this.retry = 0; this.status = ''; ws?.close(); this.clear(); teller.close(); account.keep = null; }
   private clear() { this.on = false; for (const r of this.remotes.values()) r.gone(); this.remotes.clear(); this.people.clear(); this.staff = []; this.asks = []; this.keys = []; this.mates = []; this.book = blank(); this.threads.clear(); this.lastSent = ''; this.g.company?.reset(); this.g.hosts?.reset(); this.g.streets?.reset(); }
   /** The version of the game that is out now, when this page was opened before it. */ newer = '';
   /** The city says which version it hands out. That only counts for a page that came from the same place. */
@@ -142,14 +142,14 @@ export class Net {
   private saw(id: string, s: State) { const p = this.people.get(id); if (!p || id === this.me) return; let r = this.remotes.get(id); if (!r) this.remotes.set(id, (r = new Remote(this.g, id, p.name, p.look))); r.push(s); }
   private handle(m: any) {
     const g = this.g, H = g.hud; switch (m.t) {
-      case 'welcome': album.from(this.url); this.me = m.you; this.room = m.room || []; for (const p of m.people) this.who(p); for (const [id, s] of m.states) this.saw(id, s); g.streets.slots(m.slots || []); g.tv.again(); g.syncClock(m.hour, true); this.tell(m.now); this.version(m.build); g.admin.welcome(m.rank || ''); g.admin.sets(m.world); if (settings.getState().calm) this.send({ t: 'calm', on: true }); if (!teller.live) for (const w of pendingWires(this.city)) this.send({ t: 'wire', id: w.id, to: w.to, amount: w.amount }); break;
+      case 'welcome': album.from(this.url); this.me = m.you; this.room = m.room || []; for (const p of m.people) this.who(p); for (const [id, s] of m.states) this.saw(id, s); g.streets.slots(m.slots || []); g.tv.again(); g.syncClock(m.hour, true); this.tell(m.now); this.version(m.build); g.admin.welcome(m.rank || ''); g.speedster.welcome(m.flash); g.admin.sets(m.world); if (settings.getState().calm) this.send({ t: 'calm', on: true }); if (!teller.live) for (const w of pendingWires(this.city)) this.send({ t: 'wire', id: w.id, to: w.to, amount: w.amount }); break;
       case 'person': { const old = this.people.get(m.p.id); this.who(m.p); g.life.repaint(m.p.id); if (m.p.id !== this.me && !!old?.on !== m.p.on) H.toast(m.p.on ? `${m.p.name} joined the city` : `${m.p.name} left the city`); break; }
       case 'hit': g.company.hear(m); break; case 'greet': g.company.greet(m); break; case 'tie': g.company.tied(m); break; case 'bed': g.slumber.refused(); break; case 'treat': g.treats.heard(m); break; case 'passed': g.treats.passed(m); break; case 'pantry': g.hosts.asked(m); break; case 'served': g.hosts.served(m); break;
       case 's': for (const [id, s] of m.s) this.saw(id, s); break;
       case 'w': case 'taken': case 'blow': case 'din': case 'anew': case 'slot': g.streets.hear(m); break;
       case 'hoop': g.hoops.hear(m); break;
       case 'clock': g.syncClock(m.hour, !!m.set); this.tell(m.now); this.version(m.build); break;
-      case 'order': g.admin.order(m); break; case 'world': g.admin.sets(m); break; case 'giant': g.giant.news(m); break; case 'shout': H.shout(m.text); g.audio.ui('star'); break;
+      case 'order': g.admin.order(m); break; case 'flash': g.speedster.heard(m); break; case 'flashes': g.admin.flashes(m); break; case 'world': g.admin.sets(m); break; case 'giant': g.giant.news(m); break; case 'shout': H.shout(m.text); g.audio.ui('star'); break;
       case 'rank': if (g.admin.ranked(m.rank)) { H.toast(`${m.by || 'Whoever runs the city'} made you an admin. Type / in the chat, or open Admin in the menu`, 'good'); g.audio.ui('star'); } else if (!m.rank) H.toast('You are no longer an admin', 'warn'); break;
       case 'chat': this.room = [...this.room.slice(1 - KEPT), { from: m.from, name: m.name, text: m.text, at: m.at || Date.now() + cityClock.skew }]; H.social.line(m.name, m.text, m.from === this.me); g.phone.ui.draw(); break;
       case 'book': this.book = { ...blank(), ...m }; g.phone.ui.draw(); break;
