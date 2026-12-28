@@ -102,7 +102,7 @@ export class Giant {
   // ------------------------------------------------------------ what it does to the street
   private step(b: Beast, bone: number) { const g = this.g, f = b.rig.where(bone, this.v), x = f.x, z = f.z; g.audio.giant('step', x, z); this.shake(x, z, 0.34, 60); g.fx.dust(x, b.y + 0.25, z, 7, [0.58, 0.54, 0.47], 2.6, 1); this.quake(x, z, b.y, 2.4, 16, 0.4); }
   private land(b: Beast, w: Blow) {
-    const g = this.g, s = Math.sin(b.h), c = Math.cos(b.h), x = b.x + w.x * c + w.z * s, z = b.z - w.x * s + w.z * c; if (b.rig.act === 'sweep') g.audio.whoosh(); else { g.audio.giant('blow', x, z); g.fx.dust(x, b.y + 0.3, z, 26, [0.6, 0.55, 0.48], 7, 1.7); for (let i = 0; i < 5; i++) g.fx.smoke(x + rand(-2, 2), b.y + 0.4, z + rand(-2, 2), 2.2, 0.55, 1.6, 0.4); this.shake(x, z, 0.8, 70); } this.quake(x, z, b.y, w.r, w.dmg, 1);
+    const g = this.g, s = Math.sin(b.h), c = Math.cos(b.h), x = b.x + w.x * c + w.z * s, z = b.z - w.x * s + w.z * c; if (b.rig.act === 'sweep') g.audio.whoosh(); else { g.audio.giant('blow', x, z); g.fx.dust(x, b.y + 0.3, z, 26, [0.6, 0.55, 0.48], 7, 1.7); for (let i = 0; i < 5; i++) g.fx.smoke(x + rand(-2, 2), b.y + 0.4, z + rand(-2, 2), 2.2, 0.55, 1.6, 0.4); this.shake(x, z, 0.8, 70); g.fx.ring(x, b.y, z, w.r, [0.9, 0.85, 0.75]); } this.quake(x, z, b.y, w.r, w.dmg, 1);
   }
   private shake(x: number, z: number, k: number, far: number) { const p = this.g.player, d = Math.hypot(p.x - x, p.z - z); if (d < far && !p.interior) this.g.cam.shake(k * (1 - d / far) ** 1.5); }
   /** A blow on the ground: whoever is close is hurt and thrown, each game looking after its own. */
@@ -119,7 +119,7 @@ export class Giant {
   grip(b: Beast, q: THREE.Quaternion) { return q.setFromEuler(new THREE.Euler(-0.55, b.h + 1.2, 0.35, 'YXZ')); }
   /** A car comes down: it blows up, and one game leaves the wreck in the street for everyone. */
   private wreck(r: Rock, l: Load) {
-    const g = this.g, { x, y, z } = r.to; g.fx.explode(x, y + 0.6, z); g.audio.boom(x, z); g.audio.crash(16, x, z); g.flash(x, y + 1.6, z, 90); g.props.smash(x, z, 5, Math.sin(r.h) * 5, Math.cos(r.h) * 5); this.shake(x, z, 0.9, 60); this.quake(x, z, y, 6.4, 44, 1.1); if (!this.host) return;
+    const g = this.g, { x, y, z } = r.to; g.fx.explode(x, y + 0.6, z); g.fx.ring(x, y, z, 8, [1, 0.8, 0.55]); g.audio.boom(x, z); g.audio.crash(16, x, z); g.flash(x, y + 1.6, z, 90); g.props.smash(x, z, 5, Math.sin(r.h) * 5, Math.cos(r.h) * 5); this.shake(x, z, 0.9, 60); this.quake(x, z, y, 6.4, 44, 1.1); if (!this.host) return;
     const v = g.spawnVehicle(l.id, l.color, x, z, r.h); v.hp = 0; v.dead = true; v.fire = 0; v.burnt = 0.5; const s = Math.sin(r.h), c = Math.cos(r.h), m = 5; v.body.setTranslation({ x, y: y + 1, z }, true); v.body.setRotation({ x: r.quat.x, y: r.quat.y, z: r.quat.z, w: r.quat.w }, true); v.body.setLinvel({ x: s * m, y: 3.4, z: c * m }, true); v.body.setAngvel({ x: c * 3, y: 0.6, z: -s * 3 }, true);
   }
   /** Rocks and cars in the air, and where they come down. */

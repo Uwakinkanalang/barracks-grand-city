@@ -61,6 +61,8 @@ export class Physics {
     const r = this.ray; r.origin.x = ox; r.origin.y = oy; r.origin.z = oz; r.dir.x = dx; r.dir.y = dy; r.dir.z = dz;
     const h = this.world.castRay(r, max, true, undefined, groups(0xffff, mask), undefined, exclude); return h ? h.timeOfImpact : -1;
   }
+  /** The first solid thing along a ray, and which way its surface faces. */
+  face(ox: number, oy: number, oz: number, dx: number, dy: number, dz: number, max: number) { const r = this.ray; r.origin.x = ox; r.origin.y = oy; r.origin.z = oz; r.dir.x = dx; r.dir.y = dy; r.dir.z = dz; const h = this.world.castRayAndGetNormal(r, max, true, undefined, groups(0xffff, G_STATIC)); return h ? { t: h.timeOfImpact, nx: h.normal.x, ny: h.normal.y, nz: h.normal.z } : null; }
   castCar(ox: number, oy: number, oz: number, dx: number, dy: number, dz: number, max: number, exclude?: RAPIER.RigidBody) {
     const r = this.ray; r.origin.x = ox; r.origin.y = oy; r.origin.z = oz; r.dir.x = dx; r.dir.y = dy; r.dir.z = dz;
     const h = this.world.castRay(r, max, true, undefined, groups(0xffff, G_CAR), undefined, exclude); return h ? { t: h.timeOfImpact, body: h.collider.parent()?.handle ?? -1 } : null;

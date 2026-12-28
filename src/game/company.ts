@@ -71,7 +71,7 @@ export class Company {
     const g = this.g, p = g.player, by = g.net.remotes.get(m.from), gun = WEAPONS[m.w as 'fists']?.mag > 0, big = m.lift > 0 || m.stun > 0.5; if (m.to !== g.net.me) { const r = g.net.remotes.get(m.to); if (r) { r.flinch(m.lift, m.stun); this.show(r.x, r.y, r.z, m, gun, big); } return; }
     if (!p.alive) return; this.rivals.set(m.from, GRUDGE); if (!gun && g.fight.safe) { g.fight.slipped(); g.audio.whoosh(); return; } this.show(p.x, p.y, p.z, m, gun, big); this.felled = g.net.nameOf(m.from); p.struck(m, by?.x ?? p.x - m.x, by?.z ?? p.z - m.z); this.felled = '';
   }
-  private show(x: number, y: number, z: number, m: Struck, gun: boolean, big: boolean) { const g = this.g, hx = x - m.x * 0.25, hz = z - m.z * 0.25; if (gun) return g.fx.dust(hx, y + 1.25, hz, 4, [0.42, 0.08, 0.07], 1.2, 0.28); g.fx.impact(hx, y + 1.25, hz, [1, 0.85, 0.6], big ? 1.6 : 1); g.audio.strike(big, m.w !== 'fists', x, z); }
+  private show(x: number, y: number, z: number, m: Struck, gun: boolean, big: boolean) { const g = this.g, hx = x - m.x * 0.25, hz = z - m.z * 0.25; g.gore?.wound(hx, y + 1.25, hz, m.x, m.z, gun ? 9 : m.w === 'blade' ? 10 : big ? 7 : 3, y); if (gun) return; g.fx.impact(hx, y + 1.25, hz, [1, 0.85, 0.6], big ? 1.6 : 1); g.audio.strike(big, m.w !== 'fists', x, z); }
   // ------------------------------------------------------------ hugs, kisses and holding hands
   /** Being led by the hand. */
   get hand() { return this.tie.startsWith('hand:'); }
