@@ -24,15 +24,20 @@ function through(c: Vehicle, ax: number, az: number, bx: number, bz: number, pad
 const SPAR_HP = 600;
 export class Npc implements CharView {
   id = ids++; x: number; y: number; z: number; heading = rand(-3, 3); rig = new Rig(); look: Look; hp: number; state: NpcState; t = 0; age = 0; persistent = false; gone = false; female: boolean;
-  weapon: WeaponId = 'fists'; homeX: number; homeZ: number; sight = 32; alerted = false; onDown: (() => void) | null = null; car: Vehicle | null = null; cash = Math.floor(rand(8, 60)); name = ''; blip = ''; followSpeed = 4.6;
+  weapon: WeaponId = 'fists'; homeX: number; homeZ: number; alerted = false; onDown: (() => void) | null = null; car: Vehicle | null = null; cash = Math.floor(rand(8, 60)); name = ''; blip = ''; followSpeed = 4.6;
   /** Set while another player's game decides what this person does. */ ghost: Ghost | null = null; /** The name everyone's game knows them by. */ tag = ''; /** Since when nobody here looks after them. */ parting = 0; /** Shots fired and blows dealt. */ shots = 0; private shoved = -9;
   /** Where this person is sitting or about to. */ seat: Seat | null = null; private tired = rand(2, 9);
-  private c = 0; private r = 0; private corner = 0; private turn: 1 | -1 = 1; private off = rand(1.3, 3); private tx = 0; private tz = 0; private pace = rand(1.15, 1.75); private fx = 0; private fz = 0; private cd = rand(0.4, 1.4); private burst = 0; private strafe = chance() < 0.5 ? 1 : -1; private vx = 0; private vy = 0; private vz = 0; private stuck = 0; private lx = 0; private lz = 0; private detour = 0; private seen = 0; private crossing = false; private float = 0; private next: NpcState = 'walk'; private ground = 0;
+  private c = 0; private r = 0; private corner = 0; private turn: 1 | -1 = 1; private off = rand(1.3, 3); private tx = 0; private tz = 0; private pace = rand(1.15, 1.75); private fx = 0; private fz = 0; private cd = rand(0.4, 1.4); private burst = 0; private strafe = chance() < 0.5 ? 1 : -1; private vx = 0; private vy = 0; private vz = 0; private stuck = 0; private lx = 0; private lz = 0; private detour = 0; private crossing = false; private float = 0; private next: NpcState = 'walk'; private ground = 0;
   /** Outside EDSA: the pavement they are on, which end they walk to, the points on the way there, and how far from its middle they keep. */ private path: { way: Way; end: 0 | 1 } | null = null; private trail: { x: number; z: number; over?: boolean }[] = []; private lean = rand(-0.2, 1); /** Running away along a pavement. */ private dash = false; /** Seconds without getting anywhere. */ private lost = 0; private lostX = 0; private lostZ = 0; /** The corner of a parked car they are walking around. */ private bend: { x: number; z: number; t: number } | null = null; private look_ = rand(0, 0.3);
   constructor(readonly kind: NpcKind, x: number, z: number, look?: Look, y?: number) {
     this.x = x; this.z = z; this.y = y ?? groundHeight(x, z); this.homeX = x; this.homeZ = z; this.look = look || mint(someone(kind === 'ped' ? (z > 346 && x < 1500 ? 'beach' : 'ped') : kind === 'actor' || kind === 'thief' || kind === 'spar' ? 'ped' : kind)); this.female = this.look.gender > 0.5;
     this.hp = { ped: 55, cop: 95, swat: 170, gang: 80, boss: 420, actor: 9999, thief: 60, spar: SPAR_HP }[kind]; this.state = kind === 'spar' ? 'spar' : kind === 'gang' || kind === 'boss' ? 'guard' : kind === 'cop' || kind === 'swat' ? 'fight' : kind === 'actor' ? 'idle' : kind === 'thief' ? 'flee' : 'walk'; if (this.state === 'fight') this.alerted = true; this.rig.snap = true;
   }
+  private get crook() { return this.kind === 'gang' || this.kind === 'boss'; }
+  /** One of a gang that nobody has hit yet. They mind their own business. */
+  get peaceful() { return this.crook && this.state === 'guard'; }
+  /** After the player, or about to be. */
+  get angry() { return this.hostile && !this.peaceful; }
   get hostile() { return (this.kind === 'gang' || this.kind === 'boss' || this.kind === 'cop' || this.kind === 'swat') && this.state !== 'dead'; }
   /** Knocked off their feet and not back on the ground yet. */
   get aloft() { return (this.state === 'down' || this.state === 'dead') && this.y > this.ground + 0.35; }
@@ -79,12 +84,12 @@ export class Npc implements CharView {
     if (this.age - this.shoved > 0.05) { this.shoved = this.age; this.rig.hit = 1; g.streets.wound(this.tag, n, vx, vz); if (this.police) g.crime('officer', 1.6, this.x, this.z); } return false;
   }
   /** From here on this game decides what they do. */
-  wake(g: Game) { this.ghost = null; this.homeX = this.x; this.homeZ = this.z; this.t = rand(3, 7); if (this.state === 'walk' || this.state === 'toseat' || this.state === 'rest' || this.state === 'wander') { this.tired = rand(20, 60); this.state = this.z > 346 ? 'wander' : 'walk'; if (this.state === 'walk') this.rejoin(g); } else if (this.state === 'flee' || this.state === 'cower') { this.fx = this.x - Math.sin(this.heading) * 4; this.fz = this.z - Math.cos(this.heading) * 4; } else if (this.state === 'dead') this.t = 0; }
+  wake(g: Game) { this.ghost = null; this.homeX = this.x; this.homeZ = this.z; this.t = rand(3, 7); if (this.state === 'walk' || this.state === 'toseat' || this.state === 'rest' || this.state === 'wander') { this.tired = rand(20, 60); this.state = this.z > 346 ? 'wander' : 'walk'; if (this.state === 'walk') this.rejoin(g); } else if (this.state === 'flee' || this.state === 'cower') { this.fx = this.x - Math.sin(this.heading) * 4; this.fz = this.z - Math.cos(this.heading) * 4; } else if (this.state === 'dead') this.t = 0; else if (this.state === 'fight' && this.crook) this.forget(); }
   hurt(g: Game, n: number, by: 'player' | Npc | null, dx = 0, dz = 0, melee = false) {
     if (this.state === 'dead' || this.kind === 'actor' || !this.mine(g, n, by, dx, dz)) return; this.hp -= n; this.rig.hit = 1; this.x += dx * 0.12; this.z += dz * 0.12; if (Math.random() < 0.7) g.audio.yelp(this.x, this.z, this.female);
     if (by === 'player') { if (this.police) g.crime('officer', this.hp <= 0 ? 3 : 1.6, this.x, this.z); else if (this.kind === 'ped') g.crime(this.hp <= 0 ? 'takedown' : 'assault', this.hp <= 0 ? 1.7 : 0.7, this.x, this.z); }
     if (this.hp <= 0) { if (this.kind === 'spar') this.hp = SPAR_HP; else { this.die(g, by, dx, dz); return; } }
-    if (this.kind === 'ped' || this.kind === 'thief') { if (this.state !== 'down') { if (melee && Math.random() < 0.3) { this.state = 'down'; this.t = 2.4; this.vx = dx * 2; this.vz = dz * 2; this.vy = 1; } else if (!g.undead?.on) this.scare(g.player.x, g.player.z); } } else if (!g.undead?.on) this.alert(g);
+    if (this.kind === 'ped' || this.kind === 'thief') { if (this.state !== 'down') { if (melee && Math.random() < 0.3) { this.state = 'down'; this.t = 2.4; this.vx = dx * 2; this.vz = dz * 2; this.vy = 1; } else if (!g.undead?.on) this.scare(g.player.x, g.player.z); } } else if (!g.undead?.on && (this.police || by === 'player')) this.alert(g);
   }
   private die(g: Game, by: 'player' | Npc | null, dx: number, dz: number) { this.state = 'dead'; this.t = 0; this.vx = dx * 1.6; this.vz = dz * 1.6; this.vy = 0; if (this.cash > 0 && !g.undead?.has(this)) { g.pickups.drop('cash', this.x + rand(-0.5, 0.5), this.z + rand(-0.5, 0.5), this.cash, this.y); if (this.hostile || this.weapon !== 'fists') { if (WEAPONS[this.weapon].mag) g.pickups.drop('ammo', this.x + 0.6, this.z, WEAPONS[this.weapon].mag, this.y, this.weapon); } } if (by === 'player') g.stat('knockouts'); this.onDown?.(); }
   /** Take a hand-to-hand blow: stagger back, get launched, stay up while being hit in the air, or be driven into the ground. */
@@ -98,6 +103,8 @@ export class Npc implements CharView {
   /** Thrown from a vehicle: land, lie there a moment, then get up. */
   toss(vx: number, vy: number, vz: number, t = 2.6) { this.state = 'down'; this.t = t; this.vx = vx; this.vy = vy; this.vz = vz; this.y += 0.4; this.rig.stance = 'down'; }
   scare(x: number, z: number) { if (this.ghost || this.kind !== 'ped' || this.state === 'dead' || this.state === 'down') return; this.fx = x; this.fz = z; if (this.state !== 'flee' && this.state !== 'cower') { this.dash = false; this.state = Math.random() < 0.24 ? 'cower' : 'flee'; this.t = rand(6, 11); } else this.t = Math.max(this.t, 5); }
+  /** Whoever they were after is gone. */
+  private forget() { this.alerted = false; this.state = 'guard'; this.t = rand(3, 7); this.burst = 0; }
   alert(g: Game) { if (this.ghost || !this.hostile || this.alerted) return; this.alerted = true; this.state = 'fight'; this.cd = rand(0.4, 1.1); for (const n of g.npcs) if (n !== this && (n.kind === 'gang' || n.kind === 'boss') && this.kind !== 'cop' && Math.hypot(n.x - this.x, n.z - this.z) < 26) n.alert(g); }
   /** The first car standing between here and a point: people see it coming and walk around the corner that is the shortest way, over the road if they must. */
   private around(g: Game, x: number, z: number) {
@@ -138,15 +145,14 @@ export class Npc implements CharView {
       case 'handsup': r.stance = 'handsup'; r.speed = 0; if (this.t < 0) { this.state = 'flee'; this.t = 6; this.fx = p.x; this.fz = p.z; } break;
       case 'down': case 'dead': {
         r.stance = this.state === 'dead' ? 'dead' : 'down'; r.speed = 0; this.vy -= 16 * dt; if (this.float > 0) { this.float -= dt; this.vy = Math.max(this.vy, -0.7); } this.x += this.vx * dt; this.z += this.vz * dt; this.y += this.vy * dt; const air = this.y > gy + 0.05; r.flail = air ? 1 : damp(r.flail, 0, 4, dt); if (this.y <= gy) { this.y = gy; if (this.vy < -4) this.vy *= -0.25; else this.vy = 0; const f = Math.exp(-5 * dt); this.vx *= f; this.vz *= f; } else if (this.state === 'down') this.t = Math.max(this.t, 0.6); g.nav.pushOut(this, 0.4);
-        if (this.state === 'down' && this.t < 0 && !air) { if (this.kind === 'ped') { this.state = 'flee'; this.fx = p.x; this.fz = p.z; this.t = 7; } else { this.state = this.kind === 'thief' ? 'flee' : this.kind === 'spar' ? 'spar' : 'fight'; this.t = 1; } } return void r.update(dt);
+        if (this.state === 'down' && this.t < 0 && !air) { if (this.kind === 'ped') { this.state = 'flee'; this.fx = p.x; this.fz = p.z; this.t = 7; } else { this.state = this.kind === 'thief' ? 'flee' : this.kind === 'spar' ? 'spar' : this.crook && !this.alerted ? 'guard' : 'fight'; this.t = 1; } } return void r.update(dt);
       }
       case 'guard': {
-        r.speed = damp(r.speed, 0, 8, dt); if (this.t < 0) { this.tx = this.homeX + rand(-7, 7); this.tz = this.homeZ + rand(-7, 7); this.t = rand(4, 10); } if (this.t > 3) this.go(g, this.tx, this.tz, 1.3, dt, 0.8);
-        if (p.alive && pd < this.sight * (p.crouch ? 0.55 : 1)) { const a = Math.abs(wrapAngle(Math.atan2(p.x - this.x, p.z - this.z) - this.heading)); if ((a < 1.15 || pd < 6) && g.nav.clear(this.x, this.z, p.x, p.z)) this.seen += dt * (pd < 14 ? 3 : 1.4); else this.seen = Math.max(0, this.seen - dt); if (this.seen > 1) this.alert(g); } break;
+        r.speed = damp(r.speed, 0, 8, dt); if (this.t < 0) { this.tx = this.homeX + rand(-7, 7); this.tz = this.homeZ + rand(-7, 7); this.t = rand(4, 10); } if (p.alive && pd < 4) this.toward(p.x, p.z, dt); /* they keep an eye on whoever comes close, and nothing more */ else if (this.t > 3) this.go(g, this.tx, this.tz, 1.3, dt, 0.8); break;
       }
       case 'board': if (!this.car || this.car.dead || this.go(g, this.car.x, this.car.z, 5, dt, 2.6) < 2.7) this.gone = true; break;
       case 'leave': this.go(g, this.tx, this.tz, 1.6, dt, 0.8); if (this.t < 0) { const a = rand(0, 6.28); this.tx = this.x + Math.sin(a) * 30; this.tz = this.z + Math.cos(a) * 30; this.t = 14; } if (pd > 70) this.gone = true; break;
-      case 'fight': this.fight(g, dt, pd); break;
+      case 'fight': if (this.crook && (!p.alive || pd > 60)) this.forget(); else this.fight(g, dt, pd); break;
     }
     this.y = damp(this.y, gy, 14, dt); if (pd < 30) footing(r, this.x, this.y, this.z, this.heading, g.surface); r.update(dt);
   }

@@ -16,7 +16,7 @@ function ring(...foes: Npc[]) {
   const run = (s: number, each?: (t: number) => void) => { for (let t = 0; t < s; t += DT) { each?.(t); F.update(DT, true, 0, 0); if (F.busy) { p.x += F.vx * DT; p.z += F.vz * DT; } if (F.hang > 0) p.vy = F.vy; else p.vy -= 21 * DT; p.y = Math.max(G, p.y + p.vy * DT); if (p.y <= G) p.vy = Math.max(0, p.vy); off = p.y > G + 0.05 ? off + DT : 0; p.stance = off > 0.13 ? 'air' : 'ground'; /* the real player also counts as grounded for a moment after leaving it */ for (const n of g.npcs) n.update(g, DT); } };
   return { g, p, F, run };
 }
-const foe = (d = 1.6, kind: 'gang' | 'ped' = 'gang') => { const n = new Npc(kind, X, Z + d); n.hp = 5000; n.heading = Math.PI; return n; };
+const foe = (d = 1.6, kind: 'gang' | 'ped' = 'gang') => { const n = new Npc(kind, X, Z + d); if (kind === 'gang') { n.alerted = true; n.state = 'fight'; } n.hp = 5000; n.heading = Math.PI; return n; };
 beforeEach(() => profile.setState(newProfile(), true));
 
 describe('moves', () => {
