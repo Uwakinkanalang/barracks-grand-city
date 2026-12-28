@@ -22,7 +22,7 @@ const TABLE = new Set([...FREE, 'lounge', 'recline', 'dine']);
 const SEATED = 'lounge', KISSABLE = new Set([...FREE, SEATED]), ELBOW = 0.95;
 const LYING = new Set(['lounge', 'abed', 'asleep']);
 
-export function createTogether({ online, D, send, note, ask, blocks, show, truce = 8000, /** How hard somebody with special powers hits, and whether nothing can hurt them. */ fists = () => null, steel = () => false }) {
+export function createTogether({ online, D, send, note, ask, blocks, show, truce = 8000, /** How hard somebody with special powers hits, and whether nothing can hurt them. */ fists = () => null, steel = () => false, /** Slips past a blow, if they can. */ dodge = () => false }) {
   const far = (a, b) => Math.hypot(a[0] - b[0], a[2] - b[2]), name = (id) => D.people[id]?.name || 'Someone', up = (s) => typeof s[14] !== 'number' || s[14] > 0, apart = (a, b) => blocks(a, b) || blocks(b, a);
   /** Tie someone to another player, or let them go. `hand:<who leads>`, `seat:<driver>:<number>`, `kiss:<who>` and `hug:<who>` for both of them while it lasts, or `bed:<half>`, followed by whom they cuddle with, and `:kiss` for as long as they kiss. */
   const tie = (c, to) => { const was = c.tie || ''; if (was === to) return; c.tie = to; send(c.id, { t: 'tie', tie: to }); for (const [t, on] of [[was, false], [to, true]]) if (t.startsWith('hand:')) send(t.slice(5), { t: 'tie', led: on ? c.id : '' }); mark(c); };
@@ -43,8 +43,8 @@ export function createTogether({ online, D, send, note, ask, blocks, show, truce
   /** One player hurts another. All that is asked here is whether that is allowed and how much of it counts, so check first whether it can reach. */
   const strike = (c, q, m) => {
     const a = c.state, b = q?.state, now = Date.now(); if (!a || !b || q === c || a[9] || b[9] || !up(a) || !up(b) || b[13] || q.tie?.startsWith('seat:') || !m.d || apart(c.id, q.id)) return;
-    if (c.calm || q.calm) { if (now - (c.told || 0) > 8000) { c.told = now; note(c.id, c.calm ? 'You turned off fights with other players. You can change that in the settings.' : `${name(q.id)} keeps out of fights.`); } return; } if (steel(q) || now < (q.truce || 0)) return; c.truce = 0;
-    c.force = Math.min(BURST, (c.force ?? BURST) + ((now - (c.struck || now)) / 1000) * REFILL); c.struck = now; const n = Math.round(Math.min(m.d, c.force)); if (n < 1) return; c.force -= n; const l = Math.hypot(m.x, m.z) || 1, o = { t: 'hit', from: c.id, to: q.id, w: m.w, d: n, x: m.x / l, z: m.z / l, push: m.push, lift: m.lift, stun: m.stun }; q.by = { id: c.id, at: now };
+    if (c.calm || q.calm) { if (now - (c.told || 0) > 8000) { c.told = now; note(c.id, c.calm ? 'You turned off fights with other players. You can change that in the settings.' : `${name(q.id)} keeps out of fights.`); } return; } if (steel(q) || now < (q.truce || 0)) return; c.truce = 0; if (dodge(q, c)) return;
+    c.force = Math.min(BURST, (c.force ?? BURST) + ((now - (c.struck || now)) / 1000) * REFILL); c.struck = now; /* what the city worked out by itself needs no such limit, but nobody falls from full health at once */ const n = Math.round(Math.min(m.d, m.sure ? BURST : c.force)); if (n < 1) return; if (!m.sure) c.force -= n; const l = Math.hypot(m.x, m.z) || 1, o = { t: 'hit', from: c.id, to: q.id, w: m.w, d: n, x: m.x / l, z: m.z / l, push: m.push, lift: m.lift, stun: m.stun }; q.by = { id: c.id, at: now, w: m.w };
     for (const [id, k] of online) if (id !== c.id && k.state && !k.state[9] && far(k.state, b) < NEAR) send(id, o);
   };
   strike.spares = spares;

@@ -1,22 +1,4 @@
 {
-  "levels": [
-    { "name": "Gliding", "fly": 20 },
-    { "name": "Swift", "fly": 36 },
-    { "name": "Fast", "fly": 54 },
-    { "name": "Supersonic", "fly": 76 },
-    { "name": "Faster than a bullet", "fly": 100 }
-  ],
-  "usual": 3,
-  "most": 5,
-  "kept": 300,
-  "powers": [
-    { "id": "fly", "name": "Flight" },
-    { "id": "lift", "name": "Super strength" },
-    { "id": "heat", "name": "Heat vision" },
-    { "id": "ice", "name": "Freeze breath" },
-    { "id": "jump", "name": "Super jump" },
-    { "id": "xray", "name": "X-ray vision" }
-  ],
   "strength": [
     { "lift": 1500, "toss": 14, "shove": 3 },
     { "lift": 2300, "toss": 19, "shove": 4.5 },
@@ -31,7 +13,6 @@
     { "punch": 70, "heat": 38 },
     { "punch": 95, "heat": 50 }
   ],
-  "normal": 3,
   "reach": { "heat": 90, "ice": 22, "punch": 8, "lift": 9 },
   "ice": { "cone": 0.93, "soak": 0.7, "hold": 7, "driver": 4 },
   "weights": { "marlowe": 1450, "pip": 1050, "vanta": 1350, "brawler": 1600, "ridgeback": 2150, "haulmark": 2050, "parcel": 2250, "wasp": 330, "jeepney": 2900, "tricycle": 420, "taxi": 1450, "cruiser": 1650, "bulwark": 3400, "medic": 1450 }
