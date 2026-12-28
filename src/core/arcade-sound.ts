@@ -30,6 +30,15 @@ export class ArcadeSound {
   even() { this.tone(0.11, 0, 0.12, 'triangle', hz(76)); this.tone(0.11, 0.1, 0.22, 'triangle', hz(76)); this.coins(2, 0.14, 0.14); }
   lose() { this.tone(0.1, 0, 0.2, 'triangle', hz(63), hz(62)); this.tone(0.1, 0.17, 0.2, 'triangle', hz(60), hz(59)); this.tone(0.11, 0.34, 0.5, 'triangle', hz(56), hz(53)); }
 
+  // ---------------------------------------------------------------- the games without a bet
+  start() { [60, 67, 72, 79].forEach((n, i) => this.tone(0.09, i * 0.07, i > 2 ? 0.3 : 0.1, 'square', hz(n))); }
+  /** What a game says has just happened. */
+  play(what: string) {
+    if (what === 'wing') { this.hiss(0.16, 0, 0.09, 'bandpass', 620, 1300, 0.9); this.tone(0.05, 0, 0.09, 'triangle', 330, 520); } else if (what === 'hop') this.tone(0.1, 0, 0.17, 'square', 210, 560); else if (what === 'duck') this.hiss(0.12, 0, 0.12, 'lowpass', 900, 300); else if (what === 'turn') this.tone(0.035, 0, 0.03, 'square', 520);
+    else if (what === 'point') { this.tone(0.09, 0, 0.07, 'square', hz(79)); this.tone(0.09, 0.07, 0.16, 'square', hz(84)); } else if (what === 'tag') [84, 88, 91].forEach((n, i) => this.tone(0.075, i * 0.045, 0.12, 'square', hz(n))); else if (what === 'eat') { this.hiss(0.14, 0, 0.05, 'bandpass', 900, 500, 1.5); this.tone(0.11, 0.02, 0.1, 'triangle', 300, 620); } else if (what === 'gem') [76, 83, 88].forEach((n, i) => this.tone(0.07, i * 0.09, 0.22, 'triangle', hz(n)));
+    else if (what === 'gift') [67, 72, 76, 79].forEach((n, i) => this.tone(0.075, i * 0.05, 0.11, 'square', hz(n))); else if (what === 'level') [72, 76, 79, 84, 88].forEach((n, i) => this.tone(0.085, i * 0.08, i > 3 ? 0.4 : 0.12, 'square', hz(n))); else if (what === 'set') { this.tone(0.14, 0, 0.08, 'sine', 240, 130); this.hiss(0.05, 0.04, 0.25, 'highpass', 4200); } else if (what === 'boom') { this.hiss(0.34, 0, 0.42, 'lowpass', 1500, 90); this.tone(0.3, 0, 0.32, 'sine', 120, 34); } else if (what === 'out') this.tone(0.1, 0, 0.35, 'square', 700, 110); else if (what === 'crash') { this.hiss(0.26, 0, 0.18, 'lowpass', 2200, 220); this.tone(0.14, 0, 0.4, 'sawtooth', 320, 60); }
+  }
+
   // ---------------------------------------------------------------- B-Slot
   /** The reels: a motor with a ratchet clicking past the symbols. */
   reels() {

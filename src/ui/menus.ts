@@ -3,7 +3,7 @@ import { account, profile, resetGame, saveGame, settings, type Quality } from '.
 import type { Game } from '../game/game';
 import { VIEWS } from '../game/camera';
 import type { Panel } from '../game/interact';
-import type { GameId } from '../../server/wagers.mjs';
+import { isFun, type Cab } from '../game/machines';
 import { prize, type MissionDef } from '../game/missions';
 import { cashName, wealth } from '../game/economy';
 import { teller } from '../game/teller';
@@ -13,6 +13,7 @@ import { starter } from '../render/characters';
 import { FACES, SLIDERS } from '../render/faces';
 import { creator } from './creator';
 import { machine } from './arcade';
+import { cabinet } from './cabinet';
 import { decor } from './decor';
 import { remote } from './remote';
 import { larder } from './larder';
@@ -26,14 +27,14 @@ const KEYS: [string, string][] = [['Move or drive', 'W A S D'], ['Look', 'Mouse'
 const TAPS: [string, string][] = [['Move or steer', 'Stick on the left'], ['Sprint', 'Push the stick further out'], ['Look around', 'Drag on the right'], ['Enter, buy, talk, take', 'Yellow button'], ['Hit or shoot', 'Big round button'], ['Jump', 'Arrow up'], ['Aim, dodge, change weapon', 'Shown when you need them'], ['Crouch, view, chat, players', 'Three dots'], ['Drive', 'Big arrow to go, small one to brake'], ['Get out', 'Door button'], ['Ride with another player', 'Yellow button beside their vehicle'], ['Greet a player: hug, kiss, hold hands', 'Yellow button beside them'], ['Let go of a hand', 'Yellow button'], ['Map', 'Tap the small map'], ['Phone or menu', 'Buttons at the top right']];
 
 export class Menus {
-  private root = document.getElementById('ui')!; private back: (() => void) | null = null; open = ''; /** Draws the open panel again after the money changed. */ redraw: (() => void) | null = null; private padT = 0;
+  private root = document.getElementById('ui')!; private back: (() => void) | null = null; open = ''; /** A game on the arcade machine has the gamepad. */ taken = false; /** Draws the open panel again after the money changed. */ redraw: (() => void) | null = null; private padT = 0;
   constructor(private g: Game) { addEventListener('keydown', (e) => { if (!this.open) return; if (e.code === 'Escape') { e.preventDefault(); this.back?.(); } if (this.open === 'decor' && g.decor.key(e)) { e.preventDefault(); return; } if (e.code === 'ArrowDown' || e.code === 'ArrowUp') { e.preventDefault(); this.focus(e.code === 'ArrowDown' ? 1 : -1); } }); }
   private focus(d: number) { const b = [...this.root.querySelectorAll<HTMLElement>('button:not([disabled]),input')]; if (!b.length) return; const i = b.indexOf(document.activeElement as HTMLElement), n = b[(i + d + b.length) % b.length]; n.focus(); n.scrollIntoView({ block: 'nearest' }); this.g.audio.ui('move'); }
   /** Gamepad navigation while a menu is open. */
-  pad(dt: number) { if (!this.open || (this.padT -= dt) > 0) return; const p = [...(navigator.getGamepads?.() || [])].find((q) => q?.connected); if (!p) return; const y = p.axes[1], d = p.buttons[13]?.pressed || y > 0.6 ? 1 : p.buttons[12]?.pressed || y < -0.6 ? -1 : 0; if (d) { this.focus(d); this.padT = 0.17; } else if (p.buttons[0]?.pressed) { (document.activeElement as HTMLElement)?.click?.(); this.padT = 0.3; } else if (p.buttons[1]?.pressed) { this.back?.(); this.padT = 0.3; } }
+  pad(dt: number) { if (!this.open || (this.padT -= dt) > 0) return; const p = [...(navigator.getGamepads?.() || [])].find((q) => q?.connected); if (!p) return; const y = p.axes[1], d = p.buttons[13]?.pressed || y > 0.6 ? 1 : p.buttons[12]?.pressed || y < -0.6 ? -1 : 0; if (d && !this.taken) { this.focus(d); this.padT = 0.17; } else if (p.buttons[0]?.pressed && !this.taken) { (document.activeElement as HTMLElement)?.click?.(); this.padT = 0.3; } else if (p.buttons[1]?.pressed) { this.back?.(); this.padT = 0.3; } }
   private show(name: string, e: HTMLElement, back: (() => void) | null) { this.g.phone?.close(true); this.g.fitting?.end(); if (name !== 'decor') this.g.decor?.end(); this.redraw = null; this.root.replaceChildren(e); this.open = name; this.back = back; this.g.input.unlock(); this.g.input.enabled = false; (e.querySelector('[data-focus]') as HTMLElement | null)?.focus({ preventScroll: true }); }
   /** Step up to an arcade machine. */
-  machine(id: GameId, again = false) { this.g.hold(); const m = machine(this.g, id, (q) => this.machine(q, true)); m.el.classList.toggle('again', again); this.show('machine', m.el, m.close); this.redraw = m.redraw; }
+  machine(id: Cab, again = false) { this.g.hold(); const next = (q: Cab) => this.machine(q, true), m = isFun(id) ? cabinet(this.g, id, next) : machine(this.g, id, next); m.el.classList.toggle('again', again); this.show('machine', m.el, m.close); this.redraw = m.redraw; return m; }
   /** Watch the television in this room, with the remote below the picture. */
   tv() { const g = this.g; g.hold(); const r = remote(g, () => this.close()); this.show('tv', r.el, () => this.close()); g.tv.draw = r.draw; }
   /** Look into the fridge, with a list of what is in it. */

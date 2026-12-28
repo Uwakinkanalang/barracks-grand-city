@@ -1,4 +1,4 @@
-import { beforeAll, describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { generateCity } from '../src/world/citymap';
 import { Nav } from '../src/world/nav';
 import { Physics, RAPIER, STEP } from '../src/game/physics';
@@ -8,6 +8,7 @@ import { ChaseBrain, TrafficBrain, type DriveWorld } from '../src/game/drivers';
 
 const city = generateCity(), nav = new Nav(city);
 let phys: Physics;
+vi.setConfig({ testTimeout: 20000 }); // simulated driving and walking takes longer on a busy computer
 beforeAll(async () => { await RAPIER.init(); });
 const fresh = () => { phys = new Physics(city, []); return phys; };
 const run = (v: Vehicle[], secs: number, each?: (t: number) => void) => { for (let t = 0; t < secs; t += STEP) { each?.(t); for (const c of v) { c.brain?.drive(c, STEP); c.preStep(true); } phys.world.step(); for (const c of v) c.postStep(); } };

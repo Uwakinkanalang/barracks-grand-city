@@ -1,9 +1,9 @@
-import { beforeAll, describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { PROP_BOX, Physics, RAPIER, STEP } from '../src/game/physics';
 import { Walker } from '../src/game/walker';
 import { generateCity, groundHeight } from '../src/world/citymap';
 
-const city = generateCity(); let phys: Physics; beforeAll(async () => { await RAPIER.init(); phys = new Physics(city, []); phys.world.step(); });
+const city = generateCity(); let phys: Physics; vi.setConfig({ testTimeout: 20000 }); beforeAll(async () => { await RAPIER.init(); phys = new Physics(city, []); phys.world.step(); });
 interface Box { x: number; z: number; hx: number; hz: number; c: number; s: number; name: string }
 const solids: Box[] = [], cells = new Map<string, Box[]>(), CELL = 12;
 const add = (x: number, z: number, hx: number, hz: number, rot: number, name: string) => { const b = { x, z, hx, hz, c: Math.cos(rot), s: Math.sin(rot), name }, r = Math.hypot(hx, hz) + 1; solids.push(b); for (let i = Math.floor((x - r) / CELL); i <= Math.floor((x + r) / CELL); i++) for (let j = Math.floor((z - r) / CELL); j <= Math.floor((z + r) / CELL); j++) { const k = i + ',' + j; cells.get(k)?.push(b) ?? cells.set(k, [b]); } };

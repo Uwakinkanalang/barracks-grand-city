@@ -22,4 +22,4 @@ describe('betting with an account', () => {
   it('does not ask at all about a bet that breaks the rules', async () => { teller.live = true; const ask = vi.fn(async () => null), b = new Bets({ ask }); expect((await b.place({ ...flip, bet: 5 })).ok).toBe(false); expect((await b.place({ ...flip, bet: 5100 })).ok).toBe(false); expect(ask).not.toHaveBeenCalled(); });
 });
 
-it('puts every game on two cabinets', () => { const all = [...Array(10).keys()].map((i) => gameAt('m' + i)); for (const g of ['bslot', 'broulette', 'bmine', 'btalpak', 'bcoinflip']) expect(all.filter((q) => q === g), g).toHaveLength(2); expect(gameAt('desk')).toBeNull(); expect(gameAt('atm')).toBeNull(); });
+it('puts every game on a cabinet', () => { const all = [...Array(10).keys()].map((i) => gameAt('m' + i)); for (const g of ['flyuwak', 'runsoldier', 'bbomber', 'bsnake', 'bslot', 'broulette', 'bmine', 'btalpak', 'bcoinflip']) expect(all, g).toContain(g); expect(gameAt('desk')).toBeNull(); expect(gameAt('atm')).toBeNull(); });
