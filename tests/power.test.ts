@@ -23,6 +23,10 @@ describe('choosing the graphics for a device', () => {
   it('takes the step back when it did not help, as on a screen that shows 30 pictures a second, and leaves it at that', () => {
     const p = new Pace(); let t = 0; while (!p.tick(33.3, 0.033)) if ((t += 0.033) > 60) throw new Error('never stepped'); p.moved(); let back = 0; for (t = 0; t < 40; t += 0.033) { const s = p.tick(33.3, 0.033); if (s > 0) { back++; p.moved(); } else expect(s).toBe(0); } expect(back).toBe(1);
   });
+  it('only calls a step a success once the game really runs better', () => {
+    const run = (after: number) => { const p = new Pace(), said: number[] = []; let ms = 45; for (let t = 0; t < 60; t += ms / 1000) { const w = p.tick(ms, ms / 1000); if (w < 0) { p.moved(); ms = after; } if (p.helped()) said.push(t); } return said; };
+    const good = run(20); expect(good.length).toBe(1); expect(good[0]).toBeGreaterThan(19); expect(run(45)).toEqual([]);
+  });
   it('does not mind a short stutter or a game that runs well', () => { const p = new Pace(); for (let t = 0; t < 60; t += 0.02) expect(p.tick(t % 10 < 2 ? 60 : 17, 0.02)).toBe(0); });
   it('leaves alone what a player chose', () => {
     expect(defaultSettings().auto).toBe(true); expect(mergeSettings({ quality: 'high' }).auto).toBe(false); expect(mergeSettings({ quality: 'medium' }).auto).toBe(true); expect(mergeSettings({ quality: 'low', auto: true }).auto).toBe(true); expect(mergeSettings({ quality: 'medium', auto: false }).auto).toBe(false);

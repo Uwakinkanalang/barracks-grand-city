@@ -12,13 +12,15 @@ export function guess(d: Device): Quality {
 }
 /** Watches how long pictures take. When the game keeps running slowly it asks for a step down, and for a step back if that did not help. */
 export class Pace {
-  private avg = 16; private slow = 0; private from = 0; private wait = 0; private done = false;
+  private avg = 16; private slow = 0; private from = 0; private wait = 0; private done = false; private good = false;
   /** -1: go a step lower, 1: go back up, 0: leave it. */
   tick(ms: number, dt: number): -1 | 0 | 1 {
     if (this.done || ms > 250) return 0; this.avg += (ms - this.avg) * (1 - Math.exp(-dt / 1.5));
-    if (this.from) { if ((this.wait += dt) < 10) return 0; const helped = this.avg < this.from * 0.93; this.from = 0; this.slow = 0; if (helped) return 0; this.done = true; return 1; }
+    if (this.from) { if ((this.wait += dt) < 10) return 0; const helped = this.avg < this.from * 0.93; this.from = 0; this.slow = 0; if (helped) { this.good = true; return 0; } this.done = true; return 1; }
     this.slow = this.avg > 26 ? this.slow + dt : Math.max(0, this.slow - dt * 2); if (this.slow < 10) return 0; this.slow = 0; return -1;
   }
+  /** True once after a step down that made the game run better. */
+  helped() { const g = this.good; this.good = false; return g; }
   /** The step down was taken. */
   moved() { this.from = this.avg; this.wait = 0; }
 }
