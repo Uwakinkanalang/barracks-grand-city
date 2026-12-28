@@ -63,7 +63,7 @@ export function createTogether({ online, D, send, note, ask, blocks, show, truce
     },
     /** Lie down in the bed of the room they are in. Someone who is already there is asked first, unless the bed belongs to whoever comes. */
     bed(c, m) {
-      const s = c.state, inst = s?.[9] || '', none = () => { note(c.id, 'That bed is taken.', 'warn'); send(c.id, { t: 'bed' }); }; if (!s || s[13] || !up(s) || inBed(c) || c.tie?.startsWith('seat:') || !(inst === 'hq' || inst.startsWith('home:'))) return;
+      const s = c.state, inst = s?.[9] || '', none = () => { note(c.id, 'That bed is taken.', 'warn'); send(c.id, { t: 'bed' }); }; if (!s || s[13] || !up(s) || inBed(c) || c.tie?.startsWith('seat:') || !(inst === 'hq' || /^(home|stay):/.test(inst))) return;
       const l = beside(c), k = l[0]; if (l.length > 1 || (k && apart(c.id, k.id))) return none(); if (!k || m.again === true || inst.endsWith(':' + c.id)) return lie(c, k); note(c.id, ask(k.id, c.id, 'bed') ? `You asked ${name(k.id)} to move over.` : `${name(k.id)} has not answered yet.`);
     },
     apart(c) { part(c); },

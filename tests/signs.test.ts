@@ -3,6 +3,11 @@ import { describe, expect, it } from 'vitest';
 import { generateCity, type SignDef } from '../src/world/citymap';
 import { buildingChunks } from '../src/world/cityMesh';
 import { MODULES, assemble } from '../src/world/modules';
+import { Tight } from '../src/render/tight';
+import { addresses } from '../src/world/addresses';
+import { houses } from '../src/world/barrio';
+import { detail } from '../src/world/barrioMesh';
+import { SHEET, pack, signKey } from '../src/world/signs';
 
 const city = generateCity(), shops = city.signs.filter((s) => s.style === 'neon');
 /** Every triangle of the buildings and of the parts hung on them that comes near a sign. */
@@ -18,6 +23,12 @@ const ray = new THREE.Ray(), a = new THREE.Vector3(), b = new THREE.Vector3(), c
 const covered = (s: SignDef) => { const T = near(s), nx = Math.sin(s.rot), nz = Math.cos(s.rot); let n = 0, all = 0; for (let i = -6; i <= 6; i++) for (let j = -2; j <= 2; j++) { all++; const u = (i / 6) * s.w * 0.47, v = (j / 2) * s.h * 0.42; ray.origin.set(s.x + u * nz + nx * (s.blade ? 0.05 : 0), s.y + v, s.z - u * nx); ray.direction.set(nx, 0, nz); if (T.some((t) => { a.fromArray(t); b.fromArray(t, 3); c.fromArray(t, 6); const q = ray.intersectTriangle(a, b, c, false, hit); return q && q.distanceTo(ray.origin) < (s.blade ? 2 : 4); })) n++; } return n / all; };
 
 describe('shop signs can be read', () => {
+  it('every sign has its own place on the sheet they are drawn on', () => { const { cells, height } = pack(city.signs), l = [...cells.values()]; expect(height).toBeLessThanOrEqual(SHEET.h); expect(cells.size).toBe(new Set(city.signs.map(signKey)).size); for (const [i, a] of l.entries()) { expect(a.x + a.w).toBeLessThanOrEqual(SHEET.w); for (const b of l.slice(i + 1)) expect(a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h).toBe(false); } });
+  it('nothing that hangs on a house in the wider city covers its sign', () => {
+    const m = new Tight('trim'), bad: string[] = [], { signs } = addresses(houses()); for (const h of houses()) if (h.named) { const s = signs.reduce((p, q) => (Math.hypot(q.x - h.x, q.z - h.z) < Math.hypot(p.x - h.x, p.z - h.z) ? q : p)), c = Math.cos(h.rot), n = Math.sin(h.rot); m.clear(); m.origin(h.x, h.z); detail(m, [h]); const out = (s.x - h.x) * n + (s.z - h.z) * c;
+      for (let q = 0; q < m.quads; q++) { const p = [0, 1, 2, 3].map((k) => { const [x, y, z] = m.point(q * 4 + k); return [(x - h.x) * c - (z - h.z) * n, y, (x - h.x) * n + (z - h.z) * c]; }), lo = (k: number) => Math.min(...p.map((v) => v[k])), hi = (k: number) => Math.max(...p.map((v) => v[k])); if (hi(2) > out + 0.02 && lo(0) < s.w / 2 - 0.05 && hi(0) > -s.w / 2 + 0.05 && lo(1) < s.y + s.h / 2 - 0.05 && hi(1) > s.y - s.h / 2 + 0.05) { bad.push(s.text); break; } } }
+    expect(bad).toEqual([]);
+  });
   it('no ledge, frame, awning or balcony covers any part of a sign', () => { expect(shops.length).toBeGreaterThan(60); const bad = shops.map((s) => [s, covered(s)] as const).filter(([, k]) => k > 0).map(([s, k]) => `${s.text} ${Math.round(k * 100)}%`); expect(bad).toEqual([]); }, 60000);
   it('no lamp post, palm or tree stands in front of a shop sign', () => {
     const wide = { lamp: 0.2, palm: 0.4, tree: 2, pole: 0.15, laundry: 2.4 } as Record<string, number>, bad: string[] = [];

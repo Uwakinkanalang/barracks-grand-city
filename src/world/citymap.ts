@@ -1,7 +1,8 @@
 import { COURT, FENCE, GATE } from '../../server/hoops.mjs';
 import { Rng, smooth, clamp01 } from '../core/math';
-import { EDSA, LAND, RING, STREETS as LANES, coastShift, crossing, landHeight, meeting, outside, quarterAt, riverDepth, type Quarter } from './land';
+import { EDSA, LAND, RING, STREETS as LANES, coastShift, crossing, landHeight, meeting, onPavement, outside, quarterAt, riverDepth, type Quarter } from './land';
 import { houses, type House } from './barrio';
+import { addresses } from './addresses';
 import { streetside } from './streetside';
 import type { Cable } from './wires';
 import { LINES, railPosts, trackAt, type Post } from './metro';
@@ -40,12 +41,12 @@ export interface Building {
   x: number; z: number; w: number; d: number; h: number; y: number; layer: number; ground: number; tint: string; seed: number;
   roof: 'flat' | 'gable' | 'none' | 'parapet'; solid: boolean; block: number; ac: boolean; /** The wall with the shop's name on it: 0 faces +z, 1 faces -z. */ front?: 0 | 1;
 }
-export type PropType = 'lamp' | 'palm' | 'tree' | 'bush' | 'bench' | 'bin' | 'hydrant' | 'cone' | 'dumpster' | 'container' | 'tank' | 'pump' | 'barrel' | 'crate' | 'umbrella' | 'fence' | 'hedge' | 'barrier' | 'antenna' | 'watertower' | 'newsbox' | 'planter' | 'table' | 'lounger' | 'pole' | 'trafo' | 'drum' | 'cart' | 'monobloc' | 'laundry' | 'watertank';
+export type PropType = 'lamp' | 'palm' | 'tree' | 'bush' | 'bench' | 'bin' | 'hydrant' | 'cone' | 'dumpster' | 'container' | 'tank' | 'pump' | 'barrel' | 'crate' | 'umbrella' | 'fence' | 'hedge' | 'barrier' | 'antenna' | 'watertower' | 'newsbox' | 'planter' | 'table' | 'lounger' | 'pole' | 'trafo' | 'drum' | 'cart' | 'monobloc' | 'laundry' | 'watertank' | 'atm';
 export interface Prop { type: PropType; x: number; y: number; z: number; rot: number; s: number; c?: string; len?: number; /** Stands in the wider city. */ out?: boolean }
-export type PoiType = 'hq' | 'gun' | 'clothes' | 'food' | 'store' | 'dealer' | 'garage' | 'police' | 'hospital' | 'property' | 'atm' | 'mission' | 'npc' | 'home' | 'gym' | 'work' | 'court';
+export type PoiType = 'hq' | 'gun' | 'clothes' | 'food' | 'store' | 'dealer' | 'garage' | 'police' | 'hospital' | 'property' | 'atm' | 'mission' | 'npc' | 'home' | 'hotel' | 'gym' | 'work' | 'court';
 export interface Poi { id: string; type: PoiType; name: string; x: number; z: number; rot: number }
 export interface Slot { x: number; z: number; rot: number; pool: 'street' | 'lot' | 'work' | 'lux' }
-export interface SignDef { text: string; x: number; y: number; z: number; rot: number; w: number; h: number; color: string; style: 'neon' | 'board' | 'road' | 'ad'; /** Hangs out over the pavement and is read from both sides. */ blade?: boolean }
+export interface SignDef { text: string; x: number; y: number; z: number; rot: number; w: number; h: number; color: string; style: 'neon' | 'board' | 'road' | 'ad'; /** Hangs out over the pavement and is read from both sides. */ blade?: boolean; /** Drawn with a little less detail, to leave room for the others. */ small?: boolean }
 export interface LampLight { x: number; y: number; z: number; color: string; size: number; reach: number }
 export interface GroundRect { x: number; z: number; w: number; d: number; y: number; type: 'walk' | 'grass' | 'tile' | 'yard' | 'asphalt' | 'sand' | 'wood' | 'pool' }
 export interface Ramp { x: number; z: number; rot: number; w: number; len: number; h: number }
@@ -530,7 +531,7 @@ export function generateCity(seed = 7741): CityData {
   });
   const posts = [...railPosts(), ...landmarkPosts()]; clearView(signs, props, lights, pois, slots, posts); for (const s of signs) if (s.style === 'neon' && s.y < 6 && !s.blade) { const b = buildings.find((q) => Math.abs(s.x - q.x) < q.w / 2 && Math.abs(Math.abs(s.z - q.z) - q.d / 2) < 0.7 && s.y > q.y && s.y < q.y + q.h); if (b) b.front = s.z > b.z ? 0 : 1; }
   for (const l of LINES) for (const q of l.stations) { const p = trackAt(l, q.s), rot = Math.atan2(p.dx, p.dz); for (const k of [-1, 1]) signs.push({ text: q.name, x: p.x - p.dz * k * 7.14, y: l.y + 1.62, z: p.z + p.dx * k * 7.14, rot: rot - (k * Math.PI) / 2, w: 11, h: 1.35, color: l.stripe, style: 'board' }); }
-  const city = { yards, nodes, edges, types, buildings, props, pois, slots, signs, lights, ground, ramps, tags }; props.push(...placePoles(city, posts)); props.push(...placeLife(city, posts)); const wide = streetside(); props.push(...wide.props); lights.push(...wide.lights); return { ...city, posts, houses: houses(), lines: wide.lines };
+  const city = { yards, nodes, edges, types, buildings, props, pois, slots, signs, lights, ground, ramps, tags }; props.push(...placePoles(city, posts)); props.push(...placeLife(city, posts)); const H = houses(), own = addresses(H); city.pois.push(...own.pois); city.signs.push(...own.signs); for (const q of city.pois) if (q.type === 'atm') { const x = q.x - Math.sin(q.rot) * 0.64, z = q.z - Math.cos(q.rot) * 0.64, out = outside(x, z); props.push({ type: 'atm', x, y: out && !onPavement(x, z) ? 0 : CURB, z, rot: q.rot, s: 1, out }); } const wide = streetside(own.signs); props.push(...wide.props); lights.push(...wide.lights); return { ...city, posts, houses: H, lines: wide.lines };
 }
 
 /** Quiapo church on Plaza Miranda, the monument and flag in Rizal Park, the arch into Binondo and the wheel by the bay. */

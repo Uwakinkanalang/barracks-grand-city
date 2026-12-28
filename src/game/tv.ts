@@ -29,7 +29,7 @@ export class Tv {
   constructor(private g: Game) { document.addEventListener('visibilitychange', () => { if (document.hidden && !this.watching) this.player?.volume(0); }); }
 
   // ------------------------------------------------------------ whose television, and what is on
-  private get key() { const i = this.g.player.inst; return this.g.player.interior && (i.startsWith('home:') || isPublic(i)) ? i : ''; }
+  private get key() { const i = this.g.player.inst; return this.g.player.interior && (i.startsWith('home:') || i.startsWith('stay:') || isPublic(i)) ? i : ''; }
   /** This one hangs in a shop or another place that is open to all, and everyone there may put something on. */
   get shared() { return isPublic(this.key); }
   get mine() { return this.key.endsWith(':me'); }
@@ -38,7 +38,7 @@ export class Tv {
   get now(): On | null { return this.on.get(this.key) || null; }
   get title() { return this.player?.title || ''; }
   /** Whether the player may use the remote: at home, in a shop, and as a guest unless the owner keeps it. */
-  get can() { return !!this.key && (this.shared || this.g.hosts.welcome); }
+  get can() { return !!this.key && (this.shared || this.key.startsWith('stay:') || this.g.hosts.welcome); }
   /** Everyone else follows this player's own picture. */
   private get leads() { const o = this.now, N = this.g.net; if (!o || !this.can) return false; if (!N.on) return true; const who = this.shared ? '' : this.key.split(':')[2]; return leader(o.by, who === 'me' ? N.me : who, [N.me, ...[...N.remotes.values()].filter((r) => r.inst === N.here).map((r) => r.id)]) === N.me; }
   /** Which video of a playlist is on, and how many there are. */
@@ -76,7 +76,7 @@ export class Tv {
   /** The next video of a playlist, or the one before. The player's own picture moves on first, and everyone else follows it. */
   skip(by: 1 | -1) { const o = this.now; if (!o?.show.list || !this.can || !this.player) return; o.by = this.g.net.me; const { ids } = o.show, i = ids ? ids.indexOf(this.player.at?.video || o.show.v) : -1; if (i < 0) this.player.skip(by); else if (ids![i + by]) this.player.jump(ids![i + by]); }
   off() { if (!this.can) { this.hidden = true; return; } if (this.on.delete(this.key)) this.tell(this.key, null); this.tidy(); }
-  private tell(key: string, o: On | null) { this.sentT = 0; const [, home, owner] = key.split(':'); this.g.net.send({ t: 'tv', ...(isPublic(key) ? { place: key } : { home, ...(owner === 'me' ? {} : { owner }) }), show: o?.show || null, pos: o ? moment(o, Date.now()) : 0, paused: !!o?.paused }); }
+  private tell(key: string, o: On | null) { this.sentT = 0; if (key.startsWith('stay:')) return; /* nobody else is in there */ const [, home, owner] = key.split(':'); this.g.net.send({ t: 'tv', ...(isPublic(key) ? { place: key } : { home, ...(owner === 'me' ? {} : { owner }) }), show: o?.show || null, pos: o ? moment(o, Date.now()) : 0, paused: !!o?.paused }); }
   private send() { const o = this.now; if (o) this.tell(this.key, o); }
   /** Keep the last few in the remote, by name. */
   private note(o: On) { const t = this.player?.title; if (!t || !o.own || o.show.k === 'device' || !this.player!.seen) return; const s = settings.getState().tv, was = s.recent.find((r) => same(r.show, o.show)); if (was?.title === t && s.recent[0] === was) return; settings.setState({ tv: { ...s, recent: [{ show: { ...o.show, ids: undefined }, title: t }, ...s.recent.filter((r) => !same(r.show, o.show))].slice(0, 6) } }); }

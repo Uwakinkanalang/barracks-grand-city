@@ -19,7 +19,7 @@ const SHARED: Action[] = ['fire', 'aim', 'reload', 'next', 'prev', 'chat', 'onli
 const GATE: ReadonlySet<Action> = new Set(SHARED), PAD_GATE: ReadonlySet<Action> = new Set([...SHARED, 'jump', 'crouch', 'interact', 'enter', 'job', 'lights', 'radio', 'camera'] as Action[]);
 const ALBUM = 'barracks-grand-city/photos', ALBUM_MAX = 16, MEDIC = 250, VALET = 80;
 /** The kinds of place the maps and ride apps list, in order. */
-const KINDS: [Poi['type'], string][] = [['hq', 'Your base'], ['atm', 'Cash machine'], ['food', 'Food'], ['store', 'Convenience store'], ['hospital', 'Hospital'], ['gym', 'Gym'], ['court', 'Basketball'], ['gun', 'Weapons'], ['clothes', 'Clothing'], ['garage', 'Workshop'], ['dealer', 'Vehicles'], ['work', 'Day work'], ['police', 'Police']];
+const KINDS: [Poi['type'], string][] = [['hq', 'Your base'], ['atm', 'Cash machine'], ['food', 'Food'], ['store', 'Convenience store'], ['hospital', 'Hospital'], ['hotel', 'Hotel'], ['gym', 'Gym'], ['court', 'Basketball'], ['gun', 'Weapons'], ['clothes', 'Clothing'], ['garage', 'Workshop'], ['dealer', 'Vehicles'], ['work', 'Day work'], ['police', 'Police']];
 
 export const rideFare = (metres: number) => Math.round(15 + metres * 0.07);
 /** A parking spot at the side of the road nearest to someone, on their side of it and facing the way traffic goes. */

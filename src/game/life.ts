@@ -5,7 +5,7 @@ import { groundHeight, type Poi } from '../world/citymap';
 import type { Room, RoomKind } from '../world/interiors';
 import { album } from '../world/pieces';
 import { FABRICS, WALLS } from '../world/places';
-import { DAY_PASS, HOMES, MEMBERSHIP, PROPERTIES, SHARES, STAFF_PER_LEVEL, WORK, buyHome, freshLegs, hiringOf, homeLock, homeOf, jobValue, resale, sellHome, setHiring, setHome, spend, train, wageAt, type FitKey, type WorkId } from './economy';
+import { DAY_PASS, HOMES, MEMBERSHIP, PROPERTIES, SHARES, STAFF_PER_LEVEL, WORK, bookNight, buyHome, freshLegs, hiringOf, homeLock, hotelOf, homeOf, jobValue, resale, sellHome, setHiring, setHome, spend, staying, train, wageAt, type FitKey, type WorkId } from './economy';
 import type { Game } from './game';
 import type { Panel, Row } from './interact';
 import { ROOM_OF } from './jobs';
@@ -30,11 +30,15 @@ export class Life {
   // ------------------------------------------------------------ doors
   door(q: Poi, add: Add): boolean {
     const g = this.g; if (q.type === 'home') { const h = homeOf(q.id)!, mine = !!profile.getState().homes[q.id], n = this.residents(q.id).length; add('interact', mine ? `Go into your ${h.kind.toLowerCase()}` : n ? `Visit or buy ${h.name}` : `Buy ${h.name}, ${money(h.price)}`, () => (mine && !n ? this.enterHome(q.id, 'me', profile.getState().homes[q.id]) : g.menus.panel(this.home(q.id)))); return true; }
+    if (q.type === 'hotel') { const h = hotelOf(q.id)!, left = staying(q.id, g.hour); add('interact', g.wanted.stars ? 'Closed while you are wanted' : left ? `Go to your room at ${h.name}` : `Check in at ${h.name}, ${money(h.night)} a night`, () => (g.wanted.stars ? g.audio.ui('bad') : left ? this.toRoom(q) : g.menus.panel(this.lobby(q)))); return true; }
     if (q.type === 'gym') { add('interact', g.wanted.stars ? 'Closed while you are wanted' : `Enter ${q.name}`, () => (g.wanted.stars ? g.audio.ui('bad') : g.enterRoom('gym', q, 'gym'))); return true; }
     if (q.type === 'work') { if (!g.jobs.now) add('interact', `Load freight, ${money(WORK.freight.pay)} a crate`, () => g.jobs.start('freight', '')); return true; }
     if (q.type === 'property' && !g.jobs.now) { const own = !!profile.getState().properties[q.id], boss = g.net.bosses(q.id)[0]; add('job', own ? 'Work in your business' : boss ? `Work for ${boss.ownerName}` : `Work a shift, ${money(wageAt(q.id as WorkId, 1, false))} a job`, () => g.jobs.start(q.id as WorkId, own ? 'me' : boss?.owner || '')); }
     return false;
   }
+  /** Up to the hotel room. Everyone has one of their own. */
+  private toRoom(q: Poi) { const g = this.g, h = hotelOf(q.id)!; g.enterRoom(h.room, q, `stay:${q.id}:me`, () => g.hud.banner(h.name, `Your room for ${Math.max(1, Math.round(staying(q.id, g.hour)))} more hours`)); }
+  private lobby(q: Poi): Panel { const g = this.g, h = hotelOf(q.id)!; return { title: h.name, sub: h.blurb, rows: () => [{ label: 'Book a night', note: 'The room is yours until this time tomorrow. Bed, wardrobe and TV included.', price: money(h.night), act: () => { if (!bookNight(q.id, g.hour)) return this.no('Not enough money'); g.audio.ui('buy'); saveGame(); g.menus.close(); this.toRoom(q); } }] }; }
   residents(id: string) { return this.g.net.on ? [...this.g.net.people.values()].filter((p) => p.id !== this.g.net.me && p.homes[id]) : []; }
   enterHome(id: string, owner: string, look: HomeState) { const g = this.g, q = g.city.pois.find((p) => p.id === id)!, h = homeOf(id)!; if (g.player.vehicle || g.player.interior || Math.hypot(g.player.x - q.x, g.player.z - q.z) > 14) { if (owner !== 'me') { g.net.send({ t: 'left' }); g.hud.toast('You walked away before the door opened', 'warn'); } return; } g.enterRoom(h.room, q, `home:${id}:${owner}`, () => g.hud.banner(owner === 'me' ? h.name : `${g.net.nameOf(owner)}'s ${h.kind.toLowerCase()}`, owner === 'me' ? 'Home' : h.name), look); }
   home(id: string): Panel {
@@ -58,6 +62,7 @@ export class Life {
   inside(R: Room, add: Add, near: (x: number, z: number, r: number) => boolean): boolean {
     const g = this.g, p = g.player, S = R.spots || {}, i = p.inst, seat = g.seats.near(p.x, p.z, 0, R), at = Object.entries(S).filter(([, s]) => near(s.x, s.z, Math.min(1.15, seat?.d ?? 9))).sort((a, b) => Math.hypot(a[1].x - p.x, a[1].z - p.z) - Math.hypot(b[1].x - p.x, b[1].z - p.z))[0]?.[0] || ''; if (R.kind === 'gym') { this.gymFloor(R, at, add, near); return true; }
     if (i.startsWith('biz:')) { if (!g.jobs.now && near(R.x, 1.5, 3)) { const biz = i.slice(4) as WorkId, own = !!profile.getState().properties[biz], boss = g.net.bosses(biz)[0]; add('job', own ? 'Start working' : boss ? `Work for ${boss.ownerName}` : 'Start a shift', () => g.jobs.start(biz, own ? 'me' : boss?.owner || '')); } const game = gameAt(at); if (!g.jobs.now && R.kind === 'arcade') { if (game) add('interact', `Play ${titleOf(game)} and ${CABS.length - 1} more games`, () => g.menus.machine(game)); else if (at === 'atm') add('interact', 'Use cash machine', () => g.menus.panel(g.interact.atm())); } return true; }
+    if (i.startsWith('stay:')) { if (at === 'bed') add('interact', g.slumber.prompt, () => g.slumber.want(R)); else if (at === 'closet') add('interact', 'Open wardrobe', () => g.menus.panel(g.interact.wardrobe())); else if (at === 'tv' && g.tv.offer) add('interact', g.tv.offer, () => g.tv.watch()); return true; }
     const tour = i.startsWith('tour:'), id = i.split(':')[1]; if (!tour && !i.startsWith('home:')) return false; const mine = i.endsWith(':me'), may = g.hosts.welcome, bite = g.kitchen.bite(); if (bite) add('job', bite.text, bite.act);
     if (!tour && at === 'tv') { if (g.tv.offer) add('interact', g.tv.offer, () => g.tv.watch()); } else if (tour && at) add('interact', `Buy it for ${money(homeOf(id)!.price)}`, () => { if (!buyHome(id)) { g.audio.ui('bad'); g.hud.toast(homeLock(id) || 'Not enough money', 'warn'); return; } p.inst = `home:${id}:me`; g.audio.ui('pass'); g.hud.banner(homeOf(id)!.name, 'Welcome home'); saveGame(); });
     else if (at === 'bed') add('interact', g.slumber.prompt, () => g.slumber.want(R)); else if (mine && at === 'closet') add('interact', 'Open wardrobe', () => g.menus.panel(g.interact.wardrobe())); else if (mine && at === 'desk') add('interact', 'Decorate and set visitors', () => g.menus.panel(this.decorate(id, R))); else if (may && at === 'fridge') add('interact', 'Open the fridge', () => g.kitchen.look(id, S.fridge)); else if (may && at === 'stove' && !p.rig.dish) add('interact', 'Cook', () => g.menus.panel(g.kitchen.recipes(id, S.stove))); return true;

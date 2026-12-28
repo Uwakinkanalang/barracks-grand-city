@@ -5,7 +5,7 @@ import { cleanPlan } from './plan.mjs';
 export { cleanPlan };
 
 export const LIFE = JSON.parse(fs.readFileSync(new URL('../src/game/life.json', import.meta.url), 'utf8'));
-export const HOMES = new Map(LIFE.homes.map((h) => [h.id, h])), SHOPS = new Map(LIFE.biz.map((b) => [b.id, b])), BIZ = new Set(Object.keys(LIFE.work).filter((b) => b !== 'freight'));
+export const HOTELS = new Set(LIFE.hotels.map((h) => h.id)), HOMES = new Map(LIFE.homes.map((h) => [h.id, h])), SHOPS = new Map(LIFE.biz.map((b) => [b.id, b])), BIZ = new Set(Object.keys(LIFE.work).filter((b) => b !== 'freight'));
 const HEX = /^#[0-9a-f]{6}$/i, GUNS = ['fists', 'bat', 'blade', 'pistol', 'smg', 'shotgun', 'rifle'];
 export const num = (v, a, b, d = 0) => (typeof v === 'number' && Number.isFinite(v) ? Math.min(b, Math.max(a, v)) : d), int = (v, a, b, d = 0) => Math.round(num(v, a, b, d));
 export const text = (v, max) => (typeof v === 'string' ? v.replace(/[\p{C}\p{Zl}\p{Zp}]/gu, '').replace(/\s+/g, ' ').trim().slice(0, max) : '');
@@ -40,7 +40,7 @@ export function cleanSave(s) {
   for (const [k, v] of entries(s.best, 12)) if (word(k)) best[word(k)] = num(v, 0, 1e5); for (const [k, v] of entries(s.stats, 24)) if (word(k)) stats[word(k)] = num(v, 0, 1e12);
   for (const [k, v] of entries(s.hiring)) if (BIZ.has(k)) hiring[k] = { on: v?.on === true, share: near(num(v?.share, 0, 1, 0.6)) };
   return {
-    started: true, health: num(s.health, 1, 100, 100), armor: num(s.armor, 0, 100), weapons, weapon: own(weapons, s.weapon) ? s.weapon : 'fists', look: cleanLook(s.look), outfits: words(s.outfits, 40), hiring, homes: cleanHomes(s.homes), bag: stock(s.bag),
+    started: true, health: num(s.health, 1, 100, 100), armor: num(s.armor, 0, 100), weapons, weapon: own(weapons, s.weapon) ? s.weapon : 'fists', look: cleanLook(s.look), outfits: words(s.outfits, 40), hiring, homes: cleanHomes(s.homes), stay: HOTELS.has(s.stay?.id) ? { id: s.stay.id, till: num(s.stay.till, 0, 3e7) } : null, bag: stock(s.bag),
     fit: { power: num(f.power, 0, 100), stamina: num(f.stamina, 0, 100), grit: num(f.grit, 0, 100), focus: num(f.focus, 0, 100), sits: int(f.sits, 0, 99), sitDay: int(f.sitDay, 0, 1e6), walked: num(f.walked, 0, 1e9), walkDay: int(f.walkDay, 0, 1e6), sets: int(f.sets, 0, 99), day: int(f.day, 0, 1e6), member: f.member === true, pass: int(f.pass, 0, 1e6) },
     ledger: (Array.isArray(s.ledger) ? s.ledger : []).slice(0, 40).map((l) => ({ what: text(l?.what, 40), n: int(l?.n, -1e9, 1e9), day: int(l?.day, 0, 1e6), hour: num(l?.hour, 0, 24) })),
     garage: (Array.isArray(s.garage) ? s.garage : []).slice(0, 8).map((c) => ({ model: word(c?.model) || 'marlowe', color: HEX.test(c?.color) ? c.color : '#888888', engine: int(c?.engine, 0, 3), brakes: int(c?.brakes, 0, 3), armor: int(c?.armor, 0, 3) })), garageSlots: int(s.garageSlots, 2, 8, 2),

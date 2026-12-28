@@ -40,6 +40,8 @@ export interface Profile {
   /** For each business: whether anyone may join the staff, and the cut a worker keeps. */
   hiring: Record<string, { on: boolean; share: number }>;
   homes: Record<string, HomeState>;
+  /** The hotel room that is paid for, and the hour it has to be left, counted from the first day. */
+  stay: { id: string; till: number } | null;
   /** Food carried around, in portions. */
   bag: Stock;
   fit: { power: number; stamina: number; grit: number; focus: number; /** Breathing exercises done, and the day they were. */ sits: number; sitDay: number; /** Metres on foot, and the day they were. */ walked: number; walkDay: number; sets: number; day: number; member: boolean; /** The day the last gym pass was bought for. */ pass: number };
@@ -90,7 +92,7 @@ export const newProfile = (): Profile => ({
   weapons: { fists: { mag: 0, ammo: 0 }, blade: { mag: 0, ammo: 0 } }, weapon: 'fists',
   look: { gender: 0, skin: '#a9744f', hair: 1, hairColor: '#1b1512', outfit: 'fatigue', accessory: 0 },
   outfits: ['fatigue', 'street'],
-  properties: {}, hiring: {}, homes: {}, bag: {}, fit: { power: 0, stamina: 0, grit: 0, focus: 0, sits: 0, sitDay: 0, walked: 0, walkDay: 0, sets: 0, day: 0, member: false, pass: 0 }, paid: [], ledger: [], wires: [], garage: [], garageSlots: 2,
+  properties: {}, hiring: {}, homes: {}, stay: null, bag: {}, fit: { power: 0, stamina: 0, grit: 0, focus: 0, sits: 0, sitDay: 0, walked: 0, walkDay: 0, sets: 0, day: 0, member: false, pass: 0 }, paid: [], ledger: [], wires: [], garage: [], garageSlots: 2,
   missions: [], best: {}, tags: [], hour: 9, day: 1, pos: null,
   stats: { distance: 0, stolen: 0, knockouts: 0, evaded: 0, busted: 0, downed: 0, fares: 0, jobs: 0, wages: 0, walked: 0 },
 });
@@ -121,7 +123,7 @@ export function mergeProfile(raw: Partial<Profile> | null): Profile {
   const base = newProfile();
   if (!raw || typeof raw !== 'object') return base;
   const p = { ...base, ...raw, look: { ...base.look, ...raw.look }, stats: { ...base.stats, ...raw.stats }, fit: { ...base.fit, ...raw.fit } } as Profile;
-  p.bag = stock(p.bag); for (const k of ['properties', 'hiring', 'homes'] as const) if (!p[k] || typeof p[k] !== 'object') p[k] = {} as never;
+  if (typeof p.stay?.id !== 'string' || !Number.isFinite(p.stay.till)) p.stay = null; p.bag = stock(p.bag); for (const k of ['properties', 'hiring', 'homes'] as const) if (!p[k] || typeof p[k] !== 'object') p[k] = {} as never;
   if (!Array.isArray(p.paid)) p.paid = []; if (!Array.isArray(p.ledger)) p.ledger = []; p.wires = Array.isArray(p.wires) ? p.wires.filter((w) => w && typeof w.id === 'string' && typeof w.to === 'string' && w.amount > 0) : [];
   for (const k of ['power', 'stamina', 'grit', 'focus'] as const) p.fit[k] = Number.isFinite(p.fit[k]) ? Math.min(100, Math.max(0, p.fit[k])) : 0;
   if (!Number.isFinite(p.cash) || p.cash < 0) p.cash = 0;

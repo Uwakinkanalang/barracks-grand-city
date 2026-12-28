@@ -5,19 +5,27 @@ import { makeCanvas } from '../render/textures';
 
 const FONTS = ['"Big Shoulders Stencil Display"', '"Barlow Condensed"', 'Georgia', '"Trebuchet MS"'];
 
+/** The sheet all signs are drawn on. */
+export const SHEET = { w: 2048, h: 4096 };
+export const signKey = (s: SignDef) => s.text + s.color + s.style;
+/** Give every different sign a place on the sheet: tall ones first, and each on the first shelf that has room. `k` is how large it is drawn. */
+export function pack(defs: readonly SignDef[]) {
+  const cells = new Map<string, { x: number; y: number; w: number; h: number; k: number }>(), shelves: { y: number; h: number; x: number }[] = [], own = new Map<string, { h: number; w: number; k: number }>(); let height = 0;
+  for (const s of defs) { const key = signKey(s); if (own.has(key)) continue; const k = s.small ? 0.79 : 1, ph = s.style === 'ad' ? 220 : s.style === 'road' ? 110 : 76; own.set(key, { h: Math.ceil(ph * k), w: Math.ceil(Math.min(512, (ph * s.w) / s.h) * k), k }); }
+  for (const [key, o] of [...own].sort(([, a], [, b]) => b.h - a.h || b.w - a.w)) { let r = shelves.find((q) => q.h === o.h && q.x + o.w + 4 <= SHEET.w); if (!r) { r = { y: height, h: o.h, x: 0 }; shelves.push(r); height += o.h + 4; } cells.set(key, { x: r.x, y: r.y, ...o }); r.x += o.w + 4; }
+  return { cells, height };
+}
+
 /** Draws every sign into one atlas so the whole city's signage is a single draw call. */
 export function buildSigns(defs: SignDef[]): THREE.Mesh {
-  const W = 2048, H = 3072, [c, g] = makeCanvas(W, H), [lc, L] = makeCanvas(W / 2, H / 2), cells = new Map<string, [number, number, number, number]>();
-  let x = 0, y = 0, row = 0; L.fillStyle = '#000'; L.fillRect(0, 0, W / 2, H / 2); L.scale(0.5, 0.5); // the emissive map: only what gives light, at half the size
+  const W = SHEET.w, H = SHEET.h, [c, g] = makeCanvas(W, H), [lc, L] = makeCanvas(W / 2, H / 2), { cells } = pack(defs), drawn = new Set<string>();
+  L.fillStyle = '#000'; L.fillRect(0, 0, W / 2, H / 2); L.scale(0.5, 0.5); // the emissive map: only what gives light, at half the size
   const pos: number[] = [], uv: number[] = [], glow: number[] = [], idx: number[] = [];
   for (const s of defs.flatMap((d) => (d.blade ? [{ ...d, x: d.x + Math.sin(d.rot) * 0.05, z: d.z + Math.cos(d.rot) * 0.05 }, { ...d, x: d.x - Math.sin(d.rot) * 0.05, z: d.z - Math.cos(d.rot) * 0.05, rot: d.rot + Math.PI }] : [d])).sort((a, b) => a.style.localeCompare(b.style))) {
-    const key = s.text + s.color + s.style, ph = s.style === 'ad' ? 220 : s.style === 'road' ? 110 : 76, pw = Math.min(512, Math.round((ph * s.w) / s.h));
-    let cell = cells.get(key);
-    if (!cell) {
-      if (x + pw + 4 > W) { x = 0; y += row + 4; row = 0; }
-      cell = [x, y, pw, ph]; cells.set(key, cell); row = Math.max(row, ph);
+    const key = signKey(s), { x, y, w: cw, h: ch, k: big } = cells.get(key)!, pw = cw / big, ph = ch / big;
+    if (!drawn.has(key)) { drawn.add(key);
       const lines = s.text.split('|'), font = FONTS[s.text.length % FONTS.length];
-      for (const q of [g, L]) { q.save(); q.translate(x, y); q.beginPath(); q.rect(0, 0, pw, ph); q.clip(); q.textAlign = 'center'; q.textBaseline = 'middle'; }
+      for (const q of [g, L]) { q.save(); q.translate(x, y); q.scale(big, big); q.beginPath(); q.rect(0, 0, pw, ph); q.clip(); q.textAlign = 'center'; q.textBaseline = 'middle'; }
       const fit = (t: string, size: number, f: string, w = 800) => { do g.font = `${w} ${size}px ${f}, sans-serif`; while (g.measureText(t).width > pw * 0.9 && --size > 8); };
       if (s.style === 'neon') {
         g.fillStyle = 'rgba(14,13,16,.86)'; g.beginPath(); g.roundRect(1, 1, pw - 2, ph - 2, 10); g.fill();
@@ -33,9 +41,9 @@ export function buildSigns(defs: SignDef[]): THREE.Mesh {
         g.globalAlpha = 0.22; g.fillStyle = '#fff'; for (let k = 0; k < 7; k++) { g.beginPath(); g.moveTo(pw * 0.1 + k * 62, ph); g.lineTo(pw * 0.1 + k * 62 + 90, 0); g.lineTo(pw * 0.1 + k * 62 + 108, 0); g.lineTo(pw * 0.1 + k * 62 + 18, ph); g.fill(); } g.globalAlpha = 1;
         g.fillStyle = '#fff'; fit(lines[0], 92, FONTS[0]); g.fillText(lines[0], pw / 2, ph * 0.42); fit(lines[1] || '', 34, '"Barlow Condensed"', 600); g.fillStyle = '#ffe9b0'; g.fillText(lines[1] || '', pw / 2, ph * 0.76); L.drawImage(c, x, y, pw, ph, 0, 0, pw, ph); L.fillStyle = 'rgba(0,0,0,.5)'; for (let k = 0; k < Math.max(pw, ph); k += 5) { L.fillRect(k, 0, 1.4, ph); L.fillRect(0, k, pw, 1.4); } // a screen made of small lamps
       }
-      g.restore(); L.restore(); x += pw + 4;
+      g.restore(); L.restore();
     }
-    const [cx, cy, cw, ch] = cell, cos = Math.cos(s.rot), sin = Math.sin(s.rot), i = pos.length / 3, e = s.style === 'neon' ? 1 : s.style === 'ad' ? 0.62 : 0.3, odd = Math.abs(Math.sin(s.x * 12.9898 + s.z * 78.233 + s.y) * 43758.5) % 1;
+    const cx = x, cy = y, cos = Math.cos(s.rot), sin = Math.sin(s.rot), i = pos.length / 3, e = s.style === 'neon' ? 1 : s.style === 'ad' ? 0.62 : 0.3, odd = Math.abs(Math.sin(s.x * 12.9898 + s.z * 78.233 + s.y) * 43758.5) % 1;
     for (const [u, v] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
       pos.push(s.x + (u * s.w * cos) / 2, s.y + (v * s.h) / 2, s.z - (u * s.w * sin) / 2);
       uv.push((cx + 1 + ((u + 1) / 2) * (cw - 2)) / W, 1 - (cy + 1 + ((1 - v) / 2) * (ch - 2)) / H); glow.push(e, odd);

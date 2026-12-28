@@ -8,7 +8,7 @@ export { RAPIER };
 export const G_STATIC = 1, G_CAR = 2, G_PLAYER = 4, /** Wire mesh: solid to walk or drive into, but cameras and shots go through. */ G_FENCE = 8;
 export const groups = (member: number, filter: number) => ((member << 16) | filter) >>> 0;
 export const STEP = 1 / 60;
-export const PROP_BOX: Record<string, [number, number, number]> = { lamp: [0.14, 3, 0.14], palm: [0.24, 3, 0.24], tree: [0.24, 2, 0.24], container: [1.22, 1.3, 3.05], tank: [2.6, 3.5, 2.6], dumpster: [1.1, 0.7, 0.65], pump: [0.45, 0.9, 0.3], watertower: [2.2, 6, 2.2], pole: [0.17, 4.5, 0.17], cart: [0.85, 0.7, 0.5], watertank: [0.6, 0.9, 0.6] };
+export const PROP_BOX: Record<string, [number, number, number]> = { lamp: [0.14, 3, 0.14], palm: [0.24, 3, 0.24], tree: [0.24, 2, 0.24], container: [1.22, 1.3, 3.05], tank: [2.6, 3.5, 2.6], dumpster: [1.1, 0.7, 0.65], pump: [0.45, 0.9, 0.3], watertower: [2.2, 6, 2.2], pole: [0.17, 4.5, 0.17], cart: [0.85, 0.7, 0.5], watertank: [0.6, 0.9, 0.6], atm: [0.45, 1, 0.24] };
 
 export class Physics {
   readonly world: RAPIER.World;

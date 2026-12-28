@@ -84,6 +84,15 @@ export function buyHome(id: string): boolean { const h = homeOf(id); if (!h || h
 export function sellHome(id: string): number { const h = homeOf(id), s = profile.getState(); if (!h || !s.homes[id]) return 0; const { [id]: _, ...rest } = s.homes, n = resale(h); profile.setState({ homes: rest, ...(teller.live ? {} : { cash: s.cash + n }), ledger: entry('Sold ' + h.name, n) }); teller.post('sell', n, 'Sold ' + h.name, id); return n; }
 export function setHome(id: string, k: Partial<HomeState>) { const h = profile.getState().homes[id]; if (h) profile.setState((s) => ({ homes: { ...s.homes, [id]: { ...h, ...k } } })); }
 
+// ---------------------------------------------------------------- hotels
+export interface HotelDef { id: string; name: string; /** What one night costs. */ night: number; room: RoomStyle; blurb: string }
+export const HOTELS = LIFE.hotels as HotelDef[];
+export const hotelOf = (id: string) => HOTELS.find((h) => h.id === id);
+/** How many more hours the player has a room in this hotel. */
+export const staying = (id: string, hour: number) => { const { stay, day } = profile.getState(); return stay?.id === id ? Math.max(0, stay.till - (day * 24 + hour)) : 0; };
+/** Pay for one night: the room is theirs until the same time tomorrow. */
+export function bookNight(id: string, hour: number): boolean { const h = hotelOf(id); if (!h || !spend(h.night, h.name)) return false; profile.setState((s) => ({ stay: { id, till: s.day * 24 + hour + 24 } })); return true; }
+
 // ---------------------------------------------------------------- work
 export type WorkId = keyof typeof LIFE.work;
 export const WORK = LIFE.work as Record<WorkId, { title: string; pay: number; min: number }>;
