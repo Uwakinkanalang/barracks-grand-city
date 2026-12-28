@@ -107,7 +107,7 @@ Every machine has all five games. Players who are not in the Barracks server bet
 
 ## Admins
 
-An admin can use commands in the chat (press **T** and type `/`), or the **Admin** page in the menu. Other players do not see the commands, and are never told who used one.
+An admin can use commands in the chat (press **Enter** and type `/`), or the **Admin** page in the menu. Other players do not see the commands, and are never told who used one.
 
 ### Making someone an admin
 

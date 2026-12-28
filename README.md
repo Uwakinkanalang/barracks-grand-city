@@ -73,6 +73,12 @@ A city can log players in with Discord, so their profile follows them to any dev
 - **Basketball.** Barangay Court is always open, with two balls. Press E to pick one up or to steal it, hold left click to jump and let go at the top to shoot, run at the hoop and click to dunk, and right click to pass. Shots count 2 or 3, first to 21. The server keeps the balls and the score (`server/hoops.mjs`), so everyone on the court sees the same game.
 - **Hiring.** Open a business you own to hire players, set their cut from 50 to 80 percent, and see what each has earned you. Your share is kept for you while you are away. Each level adds room for two people.
 
+## Events and admins
+
+- **Event Plaza.** In Bay City, by the bay, with a microphone on every map: a stage people can walk onto and a hundred numbered tiles in front of it.
+- **Admins** can call a giant that throws rocks and cars and carries money, turn everyone in the streets into zombies, change the time and weather, and more. See [docs/ACCOUNTS.md](docs/ACCOUNTS.md#admins).
+- **Blood** can be switched off in the settings.
+
 ## Phone
 
 Press B to take out your phone. You can keep walking while you read it; click the street or press B again to put it away.
