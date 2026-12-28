@@ -5,12 +5,12 @@ import { AXIS, FINE, H, W, Y0, Y1 } from './facemap';
 import { patch } from './shared';
 
 /** Everything a person can be made of. Order matters: it is how looks refer to pieces. */
-export const PARTS = ['head', 'eyes', 'hands', 'grip', 'arms', 'forearms', 'yoke', 'torso', 'chest', 'legs', 'tee', 'longtop', 'tank', 'bib', 'jacket', 'pants', 'shorts', 'sneakers', 'boots', 'hair1', 'hair2', 'hair3', 'hair4', 'hair5', 'hair6', 'cap', 'officer', 'shades', 'bandana', 'vest', 'pack', 'headf', 'brows', 'browsf', 'thighs', 'ziptop', 'cargo', 'minis', 'specs', 'watch', 'helmet', 'plates', 'pads', 'blazer', 'pleats', 'tights', 'loafers', 'sandals', 'hakama', 'haori', 'coat', 'cloak', 'sash', 'swords', 'katana'] as const;
+export const PARTS = ['head', 'eyes', 'hands', 'grip', 'arms', 'forearms', 'yoke', 'torso', 'chest', 'legs', 'tee', 'longtop', 'tank', 'bib', 'jacket', 'pants', 'shorts', 'sneakers', 'boots', 'hair1', 'hair2', 'hair3', 'hair4', 'hair5', 'hair6', 'cap', 'officer', 'shades', 'bandana', 'vest', 'pack', 'headf', 'brows', 'browsf', 'thighs', 'ziptop', 'cargo', 'minis', 'specs', 'watch', 'helmet', 'plates', 'pads', 'blazer', 'pleats', 'tights', 'loafers', 'sandals', 'hakama', 'haori', 'coat', 'cloak', 'sash', 'swords', 'katana', 'hair7', 'hair8', 'hair9', 'hair10', 'hair11'] as const;
 /** Long garments. They are a single sheet of cloth, seen from both sides. */
 const ROBES = new Set(['pleats', 'haori', 'coat', 'cloak', 'sash']);
 export type PartName = (typeof PARTS)[number];
-/** Sculpts that only a costume needs. They come in a file of their own, so that nobody waits for them before playing. */
-export const COSTUME_PARTS: ReadonlySet<PartName> = new Set<PartName>(['blazer', 'pleats', 'tights', 'loafers', 'sandals', 'hakama', 'haori', 'coat', 'cloak', 'sash', 'swords', 'katana']);
+/** Sculpts that only a costume or a later haircut needs. They come in a file of their own, so that nobody waits for them before playing. */
+export const COSTUME_PARTS: ReadonlySet<PartName> = new Set<PartName>(['blazer', 'pleats', 'tights', 'loafers', 'sandals', 'hakama', 'haori', 'coat', 'cloak', 'sash', 'swords', 'katana', 'hair7', 'hair8', 'hair9', 'hair10', 'hair11']);
 interface Lod { n: number; i: number; w: number; idx: number; p: number; q: number; m: number; s: number; /** Hair only: which way it runs, and how far across the lock. */ t?: number }
 /** Levels of detail: faces up close, people nearby, people down the street, and a crowd. */
 export const LEVELS = 4;

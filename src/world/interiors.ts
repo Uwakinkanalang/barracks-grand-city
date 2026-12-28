@@ -10,7 +10,7 @@ import type { Pieces } from './pieces';
 import type { Appliance } from './ware';
 
 type ShopKind = 'store' | 'gun' | 'clothes' | 'food' | 'hq';
-export type RoomKind = ShopKind | 'studio' | 'loft' | 'house' | 'pent' | 'gym' | 'kitchen' | 'arcade' | 'club';
+export type RoomKind = ShopKind | 'studio' | 'loft' | 'house' | 'pent' | 'gym' | 'kitchen' | 'arcade' | 'club' | 'salon';
 interface Stand { x: number; z: number; h: number }
 export interface Solid { x: number; z: number; w: number; d: number; h: number; rot: number }
 export interface Room { kind: RoomKind; x: number; z: number; door: { x: number; z: number }; counter: { x: number; z: number }; clerk?: Stand; /** Named places to stand: beds, benches, workstations. */ spots?: Record<string, Stand>; /** Everything that can be sat on. */ seats?: Seat[]; /** The footprint of everything that stands in the way. */ solids: Solid[]; /** Whether a point lies between the walls. */ fits: (x: number, z: number) => boolean; /** Seated guests and dancers. */ folk?: Stand[]; dance?: Stand[]; power?: number; height?: number; /** Colours the light picks up indoors. */ wall?: string; floor?: string; /** Repaint the walls and change the fabric. */ dress?: (wall?: string, fabric?: string) => void; /** Furniture the owner can move. */ pieces?: Pieces; /** Show or hide the ceiling. */ lid?: (on: boolean) => void; tick?: () => void; bed?: Bed; /** Where the television shows its picture. */ tv?: Screen; fridge?: Appliance; stove?: Appliance; closet?: { x: number; z: number }; desk?: { x: number; z: number }; light: string }

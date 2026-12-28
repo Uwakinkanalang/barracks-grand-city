@@ -93,7 +93,7 @@ describe('online play', () => {
   });
   it('ignores nonsense and never crashes', async () => {
     const a = new Player('Asha'), b = new Player('Bruno'); await a.join(); await b.join({ look: { skin: 'javascript:1', hair: 1e9 }, homes: { palace: {}, loft: 'x' }, biz: { noodle: { level: 99, share: 5 }, freight: {} } });
-    expect(await a.get('person', (m) => m.p.id === b.id)).toMatchObject({ p: { look: { skin: '#a9744f', hair: 6 }, homes: { loft: { open: 'ask' } }, biz: { noodle: { level: 3, share: 0.8 } } } });
+    expect(await a.get('person', (m) => m.p.id === b.id)).toMatchObject({ p: { look: { skin: '#a9744f', hair: 11 }, homes: { loft: { open: 'ask' } }, biz: { noodle: { level: 3, share: 0.8 } } } });
     for (const m of ['x', '[]', 'null', '{"t":"__proto__"}', '{"t":"constructor"}', '{"t":"state","s":[1]}', '{"t":"answer","id":"a1"}', '{"t":"visit"}', '{"t":"offer"}', '{"t":"job"}', '{"t":"hoop"}', '{"t":"hoop","k":"throw","i":0,"p":[1],"v":null}', '{"t":"hoop","k":"toString","i":1}', '{"t":"me","homes":5,"biz":[1]}', `{"t":"chat","text":${JSON.stringify('<b>' + 'y'.repeat(400))}}`]) b.ws.send(m); b.send({ t: 'state', s: [NaN, null, 'x', 1e99, -5, '<i>', {}, 2, 9, 'a b', 999, 0, 0, ['<x>', 'red', 9, 9, 9, 9, 9, 9, 9, 9, 9, 9]] });
     const s = (await a.get('s')).s[0][1]; expect(s.slice(0, 5)).toEqual([0, 0, 0, 7, 0]); expect(s[13].slice(0, 3)).toEqual(['marlowe', '#888888', 1]); expect((await a.get('chat')).text.length).toBe(120); const bad = new Player('X'); await expect(bad.join()).rejects.toThrow(/at least 2 letters/); await a.leave(); await b.leave();
   });

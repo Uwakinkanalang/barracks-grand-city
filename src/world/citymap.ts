@@ -45,7 +45,7 @@ export interface Building {
 }
 export type PropType = 'lamp' | 'palm' | 'tree' | 'bush' | 'bench' | 'bin' | 'hydrant' | 'cone' | 'dumpster' | 'container' | 'tank' | 'pump' | 'barrel' | 'crate' | 'umbrella' | 'fence' | 'hedge' | 'barrier' | 'antenna' | 'watertower' | 'newsbox' | 'planter' | 'table' | 'lounger' | 'pole' | 'trafo' | 'drum' | 'cart' | 'monobloc' | 'laundry' | 'watertank' | 'atm';
 export interface Prop { type: PropType; x: number; y: number; z: number; rot: number; s: number; c?: string; len?: number; /** Stands in the wider city. */ out?: boolean }
-export type PoiType = 'hq' | 'gun' | 'clothes' | 'food' | 'store' | 'dealer' | 'garage' | 'police' | 'hospital' | 'property' | 'atm' | 'mission' | 'npc' | 'home' | 'hotel' | 'gym' | 'work' | 'court' | 'station';
+export type PoiType = 'hq' | 'gun' | 'clothes' | 'food' | 'store' | 'dealer' | 'garage' | 'police' | 'hospital' | 'property' | 'atm' | 'mission' | 'npc' | 'home' | 'hotel' | 'gym' | 'work' | 'court' | 'station' | 'salon';
 export interface Poi { id: string; type: PoiType; name: string; x: number; z: number; rot: number }
 export interface Slot { x: number; z: number; rot: number; pool: 'street' | 'lot' | 'work' | 'lux' | 'side' | 'toda' | 'motor' }
 export interface SignDef { text: string; x: number; y: number; z: number; rot: number; w: number; h: number; color: string; style: 'neon' | 'board' | 'road' | 'ad'; /** Hangs out over the pavement and is read from both sides. */ blade?: boolean; /** Drawn with a little less detail, to leave room for the others. */ small?: boolean }
@@ -167,6 +167,7 @@ const PASTEL = ['#f2c9b8', '#bfe0dc', '#f4e2b8', '#e8b7c4', '#c7d7ee', '#f3efe4'
 const FADED = ['#dccb9c', '#a9c4a4', '#dda489', '#9dbccb', '#d3cbb9', '#cfb06c'];
 const NEON = ['#ff3d81', '#25e0ff', '#ffb020', '#9b5cff', '#3dffa2', '#ff5a36'];
 const SHOP_NAMES = ['SARI-SARI NI INDAY', 'LUGAWAN SA KANTO', 'TAPSILOGAN 24 ORAS', 'PISO NET', 'BARBERYA NI MANOY', 'PANADERIA SAN ROQUE', 'UKAY-UKAY', 'VULCANIZING SHOP', 'BIGASAN NI KA TONYO', 'PARES AT MAMI', 'LOMI HOUSE', 'BULALUHAN', 'KTV BIRITAN', 'LABADA PER KILO', 'BOTIKA KALUSUGAN', 'SANGLAAN GINTO', 'ISAWAN SA KANTO', 'CARINDERIA NI MILA', 'TINDAHAN NI BEBANG', 'LOAD AT XEROX', 'KA BERTO HARDWARE', 'HOPIA HOUSE', 'TAHIAN NI ALING ROSA', 'GUPITAN BARKADA', 'SILOGAN NI KUYA', 'NGITI DENTAL CLINIC', 'MILK TEA TAMBAYAN', 'HALO-HALO CORNER', 'TARPAULIN PRINTING', 'CELLPHONE REPAIR', 'LECHON NI LOLO', 'GULAYAN SA BAYAN', 'AIRCON REPAIR'];
+const CUTS: Record<string, string> = { 'BARBERYA NI MANOY': 'Barberya ni Manoy', 'GUPITAN BARKADA': 'Gupitan Barkada' };
 const HOTELS = ['HOTEL SAMPAGUITA', 'BAYBAYIN SUITES', 'CASA MURALLA', 'THE MAYA HOTEL', 'HOTEL TAKIPSILIM', 'PERLAS INN'];
 
 /** How far a sign hangs in front of its wall: just clear of the ledge and the trim above every shop. */
@@ -468,6 +469,8 @@ export function generateCity(seed = 7741): CityData {
   shopfront('clothes1', 'clothes', 'Habi', 'HABI', 1, 5, -1, 8, '#9b5cff');
   shopfront('clothes2', 'clothes', 'Habi Baywalk', 'HABI', 6, 6, 1, -8, '#9b5cff');
   shopfront('burger', 'food', 'Burger Barkada', 'BURGER BARKADA', 5, 5, 1, 4, '#ff5a36');
+  shopfront('salon0', 'salon', 'Salon Marikit', 'SALON MARIKIT', 2, 5, 1, 26, '#ff7ab8');
+  for (const [k, s] of signs.filter((q) => CUTS[q.text]).entries()) poi('salon' + (k + 1), 'salon', CUTS[s.text], s.x, s.z + Math.cos(s.rot) * (1.4 - PROUD), s.rot); // every front that says barber is one
   shopfront('club', 'property', 'Club Magdamag', 'CLUB MAGDAMAG', 0, 3, 1, 6, '#ff3d81');
   shopfront('noodle', 'property', 'Pancit Republic', 'PANCIT REPUBLIC', 6, 4, 1, 8, '#ff5a36');
   shopfront('arcade', 'property', 'Pixel Tambayan Arcade', 'PIXEL TAMBAYAN ARCADE', 1, 4, 1, -6, '#25e0ff');

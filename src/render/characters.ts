@@ -59,7 +59,9 @@ export const accessorize = (mask: number, i: number) => { const b = 1 << i; retu
 export function dress(look: Appearance, id: string) { const was = OUTFITS.find((o) => o.id === look.outfit)?.with || 0, now = OUTFITS.find((o) => o.id === id)?.with || 0, rest = look.accessory & ~was; return { outfit: id, accessory: room(rest, now) | now }; }
 /** What somebody new has on: any of the free outfits, so that not everyone starts out looking the same. */
 export function starter(look: Appearance, roll = Math.random) { const free = OUTFITS.filter((o) => !o.price && !o.costume); return dress({ ...look, accessory: 0 }, free[Math.floor(roll() * free.length)].id); }
-export const HAIR_NAMES = ['Shaved', 'Short Crop', 'Buzz Cut', 'Long', 'Top Knot', 'Afro', 'Mohawk'];
+export const HAIR_NAMES = ['Shaved', 'Short Crop', 'Buzz Cut', 'Long', 'Top Knot', 'Afro', 'Mohawk', 'Side Part', 'Two Block', 'Slick Back', 'Ponytail', 'Bob'];
+/** What someone has on their head while the model of their haircut is still on its way, and which cuts lie flat under a cap. */
+const MEANWHILE: Record<number, number> = { 7: 1, 8: 1, 9: 1, 10: 4, 11: 3 }, FLATTEN = new Set([4, 5, 6, 7, 8, 9]);
 /** Everything the renderer needs to dress one person. */
 export interface Look { /** The word this look was made from, see `mint`. */ code?: string; pal: Float32Array; parts: number[]; gender: number; scale: number; bulk: number; shape: number; hair: number; print: number; weave: number; /** Second colour of a costume's pattern. */ trim: number[]; /** What to draw instead while the costumes are still on their way. */ spare?: Look; /** Muscle, shoulders, waist and hips, from -1 to 1. */ build: number[]; /** A face of their own, see faces.ts. */ face?: number[]; faceKey?: string }
 const HEX = /^#[0-9a-f]{6}$/i, col = new THREE.Color(), bit = (n: PartName) => PARTS.indexOf(n), EYES = ['#4a3020', '#5c3d22', '#3b2a1c', '#6a7a4a', '#5a7f9c', '#7a6a4c'];
@@ -75,9 +77,9 @@ function makeLook(gender: number, skin: string, hair: number, hairColor: string,
 const COSTUME_BITS = new Set(PARTS.flatMap((n, i) => (COSTUME_PARTS.has(n) ? [i] : [])));
 export function lookFrom(a: Appearance): Look {
   const o = OUTFITS.find((q) => q.id === a.outfit) || OUTFITS[0], p = ACC_PARTS.filter((_, i) => a.accessory & (1 << i));
-  const look = makeLook(a.gender, a.skin, a.accessory & HEADGEAR && (a.hair === 5 || a.hair === 6 || a.hair === 4) ? 2 : a.hair, a.hairColor, o, p, o.acc || '#3b4a3a', 1, HEX.test(a.eyes || '') ? { eyes: a.eyes } : {}), [tall, wide, ...build] = buildOf(a.body);
+  const look = makeLook(a.gender, a.skin, a.accessory & HEADGEAR && FLATTEN.has(a.hair) ? 2 : a.hair, a.hairColor, o, p, o.acc || '#3b4a3a', 1, HEX.test(a.eyes || '') ? { eyes: a.eyes } : {}), [tall, wide, ...build] = buildOf(a.body);
   look.scale *= 1 + tall * 0.0007; look.bulk = wide * (wide > 0 ? 0.0115 : 0.009); look.build = build.map((v) => v / 100); look.face = faceOf(a.face); if (look.face) look.faceKey = `${a.gender}:${look.face.join()}`;
-  if (look.parts.some((q) => COSTUME_BITS.has(q))) look.spare = lookFrom({ ...a, outfit: o.costume ? OUTFITS[0].id : a.outfit, accessory: a.accessory & 127 }); return look;
+  if (look.parts.some((q) => COSTUME_BITS.has(q))) look.spare = lookFrom({ ...a, hair: MEANWHILE[a.hair] ?? a.hair, outfit: o.costume ? OUTFITS[0].id : a.outfit, accessory: a.accessory & 127 }); return look;
 }
 const TOPS = ['#c9544a', '#3d6fa3', '#e6dfd0', '#4b8a64', '#2d3038', '#d8a23c', '#7d5a9a', '#c77f9b', '#8c9aa6', '#6f4b3a', '#e2e6ea', '#1f4a56'], PANTS = ['#2f3b52', '#3b3a38', '#6b6250', '#1f2127', '#8a7a5e', '#4c5a6a', '#5b3f35'];
 /** Picks one of `l`, each as often as its weight says. */

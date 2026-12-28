@@ -5,7 +5,7 @@ import { quarterAt, riverDepth, roadGap, type Quarter } from './land';
 
 type Address = [id: string, type: PoiType, name: string, quarter: Quarter, kinds: HouseKind[], color: string];
 const TALL: HouseKind[] = ['podium'], FLATS: HouseKind[] = ['flats'], HOUSE: HouseKind[] = ['house'], SHOP: HouseKind[] = ['shop'];
-const HOME = '#3dffa2', EAT = '#ff5a36', SARI = '#ffd23d', WEAR = '#9b5cff', ARMS = '#ffb020', BED = '#6fd0f0', GYM = '#c8f04a';
+const HOME = '#3dffa2', EAT = '#ff5a36', SARI = '#ffd23d', WEAR = '#9b5cff', ARMS = '#ffb020', BED = '#6fd0f0', GYM = '#c8f04a', HAIR = '#ff5a6a';
 /** Places with a door of their own in the wider city. The ids of homes and hotels are those of game/life.json. */
 const LIST: Address[] = [
   ['tondo1', 'home', "Aling Cora's Bedspace", 'Tondo', HOUSE, HOME], ['malabon1', 'home', 'Malabon Riverside Room', 'Malabon', HOUSE, HOME], ['diliman1', 'home', 'Maginhawa Dorm', 'Diliman', HOUSE, HOME], ['navotas1', 'home', 'Navotas Fishport Flats', 'Navotas', HOUSE, HOME], ['pasig1', 'home', 'Pasig Walk-up', 'Pasig', FLATS, HOME], ['cubao1', 'home', 'Cubao Walk-up', 'Cubao', FLATS, HOME],
@@ -18,6 +18,7 @@ const LIST: Address[] = [
   ['wear1', 'clothes', 'Habi Cubao', 'Cubao', SHOP, WEAR], ['wear2', 'clothes', 'Habi Bonifacio', 'Bonifacio', SHOP, WEAR], ['wear3', 'clothes', 'Habi Alabang', 'Alabang', SHOP, WEAR], ['wear4', 'clothes', 'Habi Marikina', 'Marikina', SHOP, WEAR], ['wear5', 'clothes', 'Habi Novaliches', 'Novaliches', SHOP, WEAR],
   ['arms1', 'gun', 'Sandata Outfitters Caloocan', 'Caloocan', SHOP, ARMS], ['arms2', 'gun', 'Sandata Outfitters Pasig', 'Pasig', SHOP, ARMS], ['arms3', 'gun', 'Sandata Outfitters Parañaque', 'Parañaque', SHOP, ARMS], ['gym1', 'gym', 'Bakal Gym Diliman', 'Diliman', SHOP, GYM], ['gym2', 'gym', 'Bakal Gym Ortigas', 'Ortigas', SHOP, GYM],
   ...(['Tondo', 'Cubao', 'Diliman', 'Novaliches', 'Marikina', 'Pasig', 'Ortigas', 'Bonifacio', 'Alabang', 'Las Piñas', 'Malabon', 'Bay City'] as const).map((q, k): Address => ['bank' + k, 'atm', 'Bangko Perlas ATM', q, SHOP, '#9ad08a']),
+  ['hair1', 'salon', 'Gupitan Barkada Cubao', 'Cubao', SHOP, HAIR], ['hair2', 'salon', 'Salon Marikit Tondo', 'Tondo', SHOP, HAIR], ['hair3', 'salon', 'Gupitan Barkada Diliman', 'Diliman', SHOP, HAIR], ['hair4', 'salon', 'Salon Marikit Bonifacio', 'Bonifacio', SHOP, HAIR], ['hair5', 'salon', 'Gupitan Barkada Pasig', 'Pasig', SHOP, HAIR], ['hair6', 'salon', 'Salon Marikit Cainta', 'Cainta', SHOP, HAIR], ['hair7', 'salon', 'Gupitan Barkada Alabang', 'Alabang', SHOP, HAIR], ['hair8', 'salon', 'Gupitan Barkada Caloocan', 'Caloocan', SHOP, HAIR], ['hair9', 'salon', 'Salon Marikit Las Piñas', 'Las Piñas', SHOP, HAIR], ['hair10', 'salon', 'Gupitan Barkada Valenzuela', 'Valenzuela', SHOP, HAIR],
 ];
 /** Find a building for every address: one of the right kind, in the right quarter, whose front can be reached from the street. The same in every game. */
 export function addresses(all: readonly House[]): { pois: Poi[]; signs: SignDef[] } {
@@ -27,7 +28,7 @@ export function addresses(all: readonly House[]): { pois: Poi[]; signs: SignDef[
     const pool = (by.get(quarter) || []).filter((h) => kinds.includes(h.kind) && !taken.has(h) && h.w > 4.4), wide = pool.length > 60 ? 45 : 12; let best: { h: House; x: number; z: number; rot: number } | null = null;
     for (let k = Math.floor(rng.next() * pool.length), n = 0; n < pool.length && !best; n++, k = (k + 1) % pool.length) { const h = pool[k], p = door(h), gap = roadGap(p.x, p.z, false); if (gap > 1 && gap < 6 && riverDepth(p.x, p.z) < -1.5 && !pois.some((q) => Math.hypot(q.x - p.x, q.z - p.z) < wide) && !blocked(p.x, p.z)) best = { h, ...p }; }
     if (!best) throw new Error('No building for ' + name); const { h } = best; taken.add(h); h.named = true; pois.push({ id, type, name, x: best.x, z: best.z, rot: best.rot });
-    const big = h.kind === 'podium', w = type === 'atm' ? 2.6 : type === 'home' && !big ? Math.min(3.6, h.w * 0.8) : Math.min(big ? 13 : 8.5, h.w * 0.92), t = type === 'home' && !big ? 0.5 : type === 'atm' ? 0.55 : w / 6.8, y = big ? 5.6 : 2.78 + t / 2, [x, z] = spot(h, 0, h.d / 2 + (big ? 0.95 : 0.2)); signs.push({ text: type === 'atm' ? 'BANGKO PERLAS' : name.toUpperCase(), x, y, z, rot: h.rot, w, h: t, color, style: type === 'atm' || (type === 'home' && !big) ? 'board' : 'neon', small: true });
+    const big = h.kind === 'podium', w = type === 'atm' ? 2.6 : type === 'home' && !big ? Math.min(3.6, h.w * 0.8) : Math.min(big ? 13 : 8.5, h.w * 0.92), t = type === 'home' && !big ? 0.5 : type === 'atm' ? 0.55 : w / 6.8, y = big ? 5.6 : 2.78 + t / 2, [x, z] = spot(h, 0, h.d / 2 + (big ? 0.95 : 0.2)); signs.push({ text: type === 'atm' ? 'BANGKO PERLAS' : (type === 'home' || type === 'hotel' ? name : name.replace(' ' + quarter, '')).toUpperCase(), x, y, z, rot: h.rot, w, h: t, color, style: type === 'atm' || (type === 'home' && !big) ? 'board' : 'neon', small: true });
   }
   return { pois, signs };
 }

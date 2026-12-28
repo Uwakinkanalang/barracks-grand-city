@@ -51,11 +51,11 @@ export class Life {
   // ------------------------------------------------------------ sitting
   /** Offer the closest free seat, on E, or on T where E already does something else. */
   seatPrompt(add: Add, taken: (k: 'interact' | 'job') => boolean) {
-    const g = this.g, p = g.player; if (p.vehicle || p.carry || p.crouch || g.jobs.now || p.stance !== 'ground' || p.speed > 5) return; const s = g.seats.near(p.x, p.z, p.y, p.interior ? g.rooms[p.interior as RoomKind] : undefined)?.seat; if (!s) return; const k = !taken('interact') ? 'interact' : !taken('job') ? 'job' : null; if (k) add(k, s.lie ? 'Lie down' : 'Sit down', () => this.sit(s));
+    const g = this.g, p = g.player; if (p.vehicle || p.carry || p.crouch || g.jobs.now || p.stance !== 'ground' || p.speed > 5) return; const s = g.seats.near(p.x, p.z, p.y, p.interior ? g.rooms[p.interior as RoomKind] : undefined)?.seat; if (!s) return; const k = !taken('interact') ? 'interact' : !taken('job') ? 'job' : null; if (k) add(k, s.lie ? 'Lie down' : s.cut ? 'Get a haircut' : 'Sit down', () => { this.sit(s); if (s.cut && g.tasks.now) g.salon.open(); });
   }
   sit(s: Seat) {
     const g = this.g, p = g.player, up = () => { const q = g.seats.exit(s) || { x: s.x + Math.sin(s.h) * 0.75, z: s.z + Math.cos(s.h) * 0.75 }; const P = p.interior ? g.rooms[p.interior as RoomKind].pieces : null, f = P ? P.floor(q.x, q.z) : q; p.getUp(f.x, f.z); };
-    g.tasks.start({ label: 'Get up', view: g.tv.faces(s) ? 0.28 : 2.6, pin: { x: s.x, z: s.z, h: s.h, y: s.base + s.top + CUSHION - 0.02 - (s.x > 1500 ? 0 : groundHeight(s.x, s.z)), stance: s.lie ? 'recline' : 'lounge' }, done: up, quit: up, also: () => [g.kitchen.bite() || (g.tv.offer ? { text: g.tv.offer, act: () => g.tv.watch() } : null), g.company.cosy].flat().filter((q) => !!q).slice(0, 2) });
+    g.tasks.start({ label: 'Get up', view: g.tv.faces(s) ? 0.28 : 2.6, pin: { x: s.x, z: s.z, h: s.h, y: s.base + s.top + CUSHION - 0.02 - (s.x > 1500 ? 0 : groundHeight(s.x, s.z)), stance: s.lie ? 'recline' : 'lounge' }, done: up, quit: up, also: () => [s.cut ? { text: 'Choose a haircut', act: () => g.salon.open() } : g.kitchen.bite() || (g.tv.offer ? { text: g.tv.offer, act: () => g.tv.watch() } : null), g.company.cosy].flat().filter((q) => !!q).slice(0, 2) });
   }
 
   // ------------------------------------------------------------ indoors

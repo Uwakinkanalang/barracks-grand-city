@@ -4,7 +4,7 @@ import type { Room } from '../world/interiors';
 import { G_CAR, G_FENCE, G_STATIC, type Physics } from './physics';
 
 /** One place to sit: where the hips go, which way it faces, and how high its surface is above `base`. */
-export interface Seat { x: number; z: number; h: number; base: number; top: number; /** Lie back with the legs up, as on a beach lounger. */ lie?: boolean; /** The piece of street furniture it belongs to. */ prop?: { kind: Prop['type']; i: number } }
+export interface Seat { x: number; z: number; h: number; base: number; top: number; /** Lie back with the legs up, as on a beach lounger. */ lie?: boolean; /** A barber's chair. */ cut?: boolean; /** The piece of street furniture it belongs to. */ prop?: { kind: Prop['type']; i: number } }
 /** Hips sit this far above the surface. */
 export const CUSHION = 0.1;
 

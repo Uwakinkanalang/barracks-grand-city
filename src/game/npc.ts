@@ -13,7 +13,7 @@ import { CUSHION, type Seat } from './seats';
 import type { Vehicle } from './vehicle';
 
 export type NpcKind = 'ped' | 'cop' | 'swat' | 'gang' | 'boss' | 'actor' | 'thief' | 'spar';
-export type NpcState = 'walk' | 'wander' | 'idle' | 'phone' | 'talk' | 'flee' | 'cower' | 'down' | 'dead' | 'guard' | 'fight' | 'board' | 'leave' | 'handsup' | 'follow' | 'sit' | 'dance' | 'reel' | 'spar' | 'toseat' | 'rest' | 'hauled';
+export type NpcState = 'walk' | 'wander' | 'idle' | 'phone' | 'talk' | 'flee' | 'cower' | 'down' | 'dead' | 'guard' | 'fight' | 'board' | 'leave' | 'handsup' | 'follow' | 'sit' | 'dance' | 'reel' | 'spar' | 'toseat' | 'rest' | 'hauled' | 'barber';
 let ids = 1;
 
 /** Sparring partners shrug it off: they catch their breath instead of staying down. */
@@ -110,6 +110,7 @@ export class Npc implements CharView {
       case 'walk': this.lost = this.path && r.speed < 0.25 ? this.lost + dt : 0; if (this.lost > 9 && pd > 30 && !this.persistent) { this.gone = true; break; } /* caught somewhere between the houses */ if (this.go(g, this.tx, this.tz, this.crossing ? this.pace * 1.35 : this.pace, dt, 0.8) < 0.8) this.nextCorner(g); break;
       case 'wander': if (this.t < 0 || this.go(g, this.tx, this.tz, this.pace * 0.85, dt, 0.8) < 0.8) { if (Math.random() < 0.5) { this.state = pick(['idle', 'phone', 'talk'] as const); this.t = rand(4, 12); } else { this.tx = this.homeX + rand(-16, 16); this.tz = this.homeZ + rand(-9, 9); this.t = 20; } } break;
       case 'idle': case 'phone': case 'talk': r.speed = damp(r.speed, 0, 8, dt); r.stance = this.state === 'idle' ? 'move' : this.state; if (this.kind === 'actor') { if (pd < 7) { this.face(p.x, p.z, dt, 5); } } else if (this.t < 0) { this.state = this.homeZ > 346 || g.inPark(this.homeX, this.homeZ) ? 'wander' : 'walk'; this.t = 20; if (this.state === 'walk' && !(this.path && Math.hypot(this.tx - this.x, this.tz - this.z) > 0.9)) this.nextCorner(g); } break;
+      case 'barber': return void r.update(dt); // see Salon
       case 'sit': r.stance = 'lounge'; r.speed = 0; this.y = 0.56; return void r.update(dt); case 'dance': r.stance = 'dance'; r.speed = 0; break;
       case 'follow': { const v = p.vehicle ? 0 : this.followSpeed; if (pd > 2.6) this.go(g, p.x, p.z, v, dt, 2.2); else this.face(p.x, p.z, dt); break; }
       case 'flee': { let ax = this.x - this.fx, az = this.z - this.fz; if (this.kind === 'thief') { ax = this.x - p.x; az = this.z - p.z; } const l = Math.hypot(ax, az) || 1, sp = this.kind === 'thief' ? 5.7 : 5.1; const far = outside(this.x, this.z); if (far && this.kind === 'ped' && (this.dash ||= this.escape(g))) { if (this.go(g, this.tx, this.tz, sp, dt, 0.8) < 0.8) this.nextWay(g); if (this.t < 0) { this.state = 'walk'; this.dash = false; } break; } const X = far ? LAND.x - 8 : CITY_X + 30, N = far ? LAND.north + 8 : -360; this.go(g, clamp(this.x + (ax / l) * 12, -X, X), clamp(this.z + (az / l) * 12, N, 366), sp, dt, 0.4); if (this.kind === 'ped' && this.t < 0) { this.state = 'walk'; this.rejoin(g); } break; }

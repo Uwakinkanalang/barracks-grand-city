@@ -67,6 +67,8 @@ export class GameAudio {
   step(hard: boolean, run: boolean) { this.burst(run ? 0.055 : 0.03, 0.055, hard ? 'bandpass' : 'lowpass', hard ? 1500 : 600, hard ? 700 : 250); }
   splash() { this.burst(0.3, 0.6, 'bandpass', 1300, 400); }
   reload() { this.burst(0.12, 0.05, 'highpass', 2600, 2200); this.burst(0.15, 0.06, 'highpass', 2000, 1700, 0, 1, 0.42); }
+  /** One close of a pair of scissors. */
+  snip() { this.burst(0.05, 0.03, 'highpass', 5200, 3600, 0.1); this.burst(0.07, 0.025, 'bandpass', 3900, 5200, 0.1, 3, 0.05); }
   dry() { this.burst(0.09, 0.03, 'highpass', 3200, 3000); }
   honk(x: number, z: number, voice: Voice = 'car') { if (!this.gate('honk', 700)) return; const [v, p] = this.at(x, z, 18); if (voice === 'diesel' || voice === 'putt') { let s = 0; for (const [n, d] of HORNS[voice]) { if (n) for (const k of [1, 1.26]) this.tone(0.075 * v, d + 0.03, 'sawtooth', hz(n) * k, undefined, p, s); s += d; } return; } const f = 340 + Math.random() * 120; this.tone(0.1 * v, 0.34, 'sawtooth', f, f, p); this.tone(0.1 * v, 0.34, 'sawtooth', f * 1.26, f * 1.26, p); }
   yelp(x: number, z: number, high: boolean) { if (!this.gate('yelp', 160)) return; const [v, p] = this.at(x, z, 12), f = (high ? 560 : 300) * (0.9 + Math.random() * 0.25); this.tone(0.09 * v, 0.26, 'triangle', f, f * 1.5, p); this.tone(0.05 * v, 0.24, 'sawtooth', f * 1.02, f * 1.4, p); }

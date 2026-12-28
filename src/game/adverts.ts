@@ -5,6 +5,7 @@ import type { Mark } from '../ui/marks';
 import type { RoomKind } from '../world/interiors';
 import { WEAPONS } from './combat';
 import { DAY_PASS, MEMBERSHIP } from './economy';
+import { CUT, DYE } from './salon';
 
 /** What the television in a shop shows while nobody has put anything on. */
 export interface Advert { big: string; small: string; mark: Mark; color: string }
@@ -14,6 +15,7 @@ export const ADS: Partial<Record<RoomKind, Advert[]>> = {
   gun: [{ big: WEAPONS.bat.name, small: `Never needs reloading. ${money(WEAPONS.bat.price)}`, mark: 'gun', color: '#d9a25a' }, { big: WEAPONS.pistol.name, small: `Small. Loud. Yours for ${money(WEAPONS.pistol.price)}`, mark: 'gun', color: '#c9cfae' }, { big: 'Wear the vest', small: 'Our armor customers keep coming back. That is the point.', mark: 'badge', color: '#e8745a' }, yours('#e8d27a')],
   clothes: [outfit('track', 'Fast even when you are not.', '#c79bff'), outfit('suit', 'For the meeting after the meeting.', '#e8d27a'), outfit('tank', 'It is thirty-six degrees out.', '#ff9a7a'), yours('#8fd8c8')],
   food: [{ big: 'House special', small: 'Nobody has ever finished one quietly.', mark: 'burger', color: '#ffb04a' }, { big: 'Smash burger', small: 'Smashed with feeling, twice.', mark: 'burger', color: '#ff7a55' }, { big: 'Bottomless coffee', small: 'We looked. There is no bottom.', mark: 'drink', color: '#d8b98a' }, yours('#7fe0a0')],
+  salon: [{ big: 'Two Block', small: `Everyone's cousin has one. ${money(CUT)}`, mark: 'scissors', color: '#ff9ab0' }, { big: 'New color', small: `Your lola will have opinions. ${money(DYE)}`, mark: 'drop', color: '#8fd8ff' }, { big: 'No appointment', small: 'Sit down. We will talk about basketball.', mark: 'ball', color: '#ffc06a' }, yours('#8fd8c8')],
   gym: [{ big: 'Bakal Gym', small: `Day pass ${money(DAY_PASS)}. The mirrors are free.`, mark: 'weights', color: '#e2b714' }, { big: 'Members for life', small: `${money(MEMBERSHIP)} once, and no more excuses.`, mark: 'person', color: '#ff7a55' }, { big: 'Six good sets', small: 'After that, go home and eat.', mark: 'bolt', color: '#6fd0f0' }, yours('#d8d2c2')],
   kitchen: [{ big: 'Pancit Republic', small: 'Open late. Very, very late.', mark: 'bowl', color: '#ffb04a' }, { big: 'Long noodles', small: 'For a long life. No refunds on the second part.', mark: 'bowl', color: '#ff6a4a' }, { big: 'The wok never rests', small: 'Neither does the cook.', mark: 'drop', color: '#ffd98a' }, yours('#7fe0a0')],
   club: [{ big: 'Club Magdamag', small: 'Until morning means until morning.', mark: 'drink', color: '#ff5aa8' }, { big: 'Last call', small: 'There is no last call.', mark: 'bolt', color: '#5ae0ff' }, { big: 'On the floor', small: 'Dance now. Explain later.', mark: 'person', color: '#b98aff' }, yours('#ffe14a')],
