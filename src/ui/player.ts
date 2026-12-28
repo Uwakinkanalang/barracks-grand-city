@@ -14,9 +14,21 @@ const HOME: Partial<Record<Show['k'], string>> = { youtube: 'https://www.youtube
 const WORDS: Partial<Record<Show['k'], Record<'play' | 'pause' | 'seek' | 'volume', string>>> = { youtube: { play: 'playVideo', pause: 'pauseVideo', seek: 'seekTo', volume: 'setVolume' }, vimeo: { play: 'play', pause: 'pause', seek: 'setCurrentTime', volume: 'setVolume' }, streamable: { play: 'play', pause: 'pause', seek: 'setCurrentTime', volume: 'setVolume' }, tiktok: { play: 'play', pause: 'pause', seek: 'seekTo', volume: 'changeVolume' } };
 const now = () => performance.now() / 1000;
 
+/** What a video does right now: whether it answered, whether it should be playing, and whether it is. */
+export interface Pulse { ready: boolean; want: boolean; going: boolean }
+/** Helps a video that should be playing and stands still. Players sometimes get stuck while loading and never recover by themselves. */
+export class Nudge {
+  private t = 0; private told = false; private tries = 0; /** Nothing helped. */ stuck = false;
+  /** 'play': ask it to play, 'again': load it again, 'stuck': give up. Every round waits longer, for slow connections. */
+  tick(dt: number, s: Pulse): '' | 'play' | 'again' | 'stuck' {
+    if (s.going) { this.t = this.tries = 0; this.told = this.stuck = false; return ''; } if (!s.want || !s.ready) { this.t = 0; this.told = false; return ''; } if (this.stuck) return ''; this.t += dt;
+    if (!this.told && this.t > 4.5) { this.told = true; return 'play'; } if (this.t < 10 + this.tries * 9) return ''; this.t = 0; this.told = false; if (this.tries++ < 2) return 'again'; this.stuck = true; return 'stuck';
+  }
+}
+
 /** One video in the page: the site's own player in a frame, or a plain video element for a file. */
 export class Player {
-  readonly el = document.createElement('div'); /** Why it does not play. */ error = ''; /** It answered, or it is a kind that never does. */ ready = false; private frame: HTMLIFrameElement | null = null; private film: HTMLVideoElement | null = null; private h: Heard = { time: 0, paused: false, busy: true, ended: false, live: false, title: '', video: '', n: 0, of: 0 }; private stamp = now(); private born = now(); private calls = 0; private loud = -1; private hush = false; private knows = false; private loaded = false; private skipped = 0; private stuck = 0; /** Every video of the playlist, in order. */ ids: string[] = [];
+  readonly el = document.createElement('div'); /** Why it does not play. */ error = ''; /** It answered, or it is a kind that never does. */ ready = false; private frame: HTMLIFrameElement | null = null; private film: HTMLVideoElement | null = null; private h: Heard = { time: 0, paused: false, busy: true, ended: false, live: false, title: '', video: '', n: 0, of: 0 }; private stamp = now(); private born = now(); private calls = 0; private loud = -1; private hush = false; private knows = false; private loaded = false; private skipped = 0; private stuck = 0; private nudge = new Nudge(); private seenAt = 0; private movedAt = -9; /** Every video of the playlist, in order. */ ids: string[] = [];
   constructor(readonly show: Show, private start: number, paused: boolean, volume: number, own?: { url: string; name: string }) {
     const at = start;
     this.el.className = 'picture'; this.el.style.width = WIDE + 'px'; this.el.style.height = HIGH + 'px'; this.hush = paused; this.loud = volume; if (show.k === 'file' || show.k === 'device') {
@@ -56,6 +68,17 @@ export class Player {
   get seen() { return !this.error && (this.ready || (this.loaded && this.waiting > 6)); }
   /** How long it has been trying without a sign of life. */
   get waiting() { return this.ready || this.error ? 0 : now() - this.born; }
+  /** Where it got to. */
+  get stood() { return Math.max(this.start, this.h.time); }
+  /** Nothing came, whatever was tried. */
+  get dead() { return this.nudge.stuck; }
+  /** Once a frame: help it along when it should be playing and is not. */
+  tend(dt: number) {
+    if (this.film || !WORDS[this.show.k]) return; const h = this.h, t = now(); if (Math.abs(h.time - this.seenAt) > 0.01) { this.seenAt = h.time; this.movedAt = t; }
+    const act = this.nudge.tick(dt, { ready: this.ready, want: !this.hush && !this.error && !h.ended && !(h.paused && this.knows), going: t - this.movedAt < 3 }); if (act === 'play') this.order('play'); else if (act === 'again') this.reload();
+  }
+  /** Fetch the site's player again, at the moment and the video where it got stuck. */
+  private reload() { if (!this.frame) return; const s = this.show, h = this.h, v = s.k === 'youtube' && s.list && h.video ? { ...s, v: h.video } : s; this.ready = this.loaded = this.knows = false; this.calls = 0; this.born = now(); h.busy = true; this.frame.src = frameOf(v, { at: this.stood, host: location.hostname, origin: location.origin }); }
   pause(on: boolean) { this.hush = on; if (this.film) { if (on) this.film.pause(); else this.film.play().catch(() => {}); } else this.order(on ? 'pause' : 'play'); }
   /** On to the next video of a playlist, or back to the one before. */
   skip(by: 1 | -1) { this.hush = false; this.tell(by > 0 ? 'nextVideo' : 'previousVideo'); }

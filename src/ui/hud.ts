@@ -35,6 +35,8 @@ export class Hud {
   /** A message to everyone. It comes from the city, not from anybody in it. */
   shout(text: string) { this.loud?.remove(); const e = (this.loud = el('shout cut', '<b>Grand City</b><p></p>', this.root)); e.children[1].textContent = text; setTimeout(() => e.remove(), 6000 + text.length * 60); }
   private loud: HTMLElement | null = null;
+  /** This page is older than the game that is out now. It stays on screen, because what was fixed since is not in here. */
+  renew() { const e = el('renew cut', '', this.root); e.innerHTML = this.g.input.touch.on ? '<b>New version of the game</b><button class="btn cut">Update now</button>' : '<b>New version of the game</b><span>Press Esc and choose Update the game</span>'; const b = e.querySelector('button'); if (b) onTap(b, () => this.g.menus.renew()); }
   /** The strength of something big, for as long as it is around. */ private foe: HTMLElement | null = null;
   private giant() { const g = this.g, b = g.giant.body, on = !!b && !g.player.interior && g.giant.near(g.player.x, g.player.z, 260); if (!on) { this.foe?.remove(); this.foe = null; return; } if (!this.foe) this.foe = el('foe', '<b>Kapre</b><div class="bar" role="meter" aria-label="Strength of the Kapre"><i></i></div>', this.root); (this.foe.querySelector('i') as HTMLElement).style.transform = `scaleX(${clamp01(b!.hp / b!.max)})`; }
   banner(a: string, b = '') { this.ban.innerHTML = '<b></b><span></span>'; this.ban.children[0].textContent = a; this.ban.children[1].textContent = b; this.banT = 3.4; }

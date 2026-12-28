@@ -47,6 +47,10 @@ export class Tv {
   /** A mix comes out differently for every viewer, until whoever put it on has shared the order. */
   private get shuffled() { const s = this.now?.show; return !!s?.list?.startsWith('RD') && !s.ids; }
   get error() { return this.player?.error || ''; }
+  /** The site answered but sends no picture. */
+  get stuck() { return !!this.player?.dead; }
+  /** Start the same video anew, where it stopped. */
+  retry() { if (this.player) this.change({ pos: this.player.stood, paused: false }); this.shut(); }
   /** A file can come from anywhere, so whoever did not pick it says yes to that site first. */
   get asks() { const o = this.now; return o && o.show.k === 'file' && !this.allowed.has(siteOf(o.show)) ? siteOf(o.show) : ''; }
   allow() { this.allowed.add(this.asks); }
@@ -133,7 +137,7 @@ export class Tv {
   update(dt: number) {
     const g = this.g, t = this.set, o = t && !this.hidden && (this.mine || settings.getState().tv.guests) ? this.now : null, ad = t && !o && !this.watching && this.shared ? advertAt(g.player.interior as RoomKind, Date.now()) : null, ok = !!o && !this.asks && !this.away; if (this.watching && (!t || g.menus.open !== 'tv')) this.leave(); if (!ok || (this.player && this.playing !== o!.n)) this.shut();
     if (ok && !this.player && !(this.shuffled && !this.leads && Date.now() - o!.since < 6000)) { const p = (this.player = new Player(o!.show, moment(o!, Date.now()), o!.paused, this.level(t!), this.films.get(o!.show.v))); this.playing = o!.n; this.checkT = 1; this.odd = 0; this.layer.append(p.el); }
-    this.draw?.(); const p = this.player, m = t && p?.seen ? this.place(t) : null; if (p) { p.el.style.visibility = m ? '' : 'hidden'; if (m) p.el.style.transform = `matrix3d(${m.map((n) => +n.toPrecision(9)).join()})`; p.volume(this.level(t!)); this.follow(o!, dt); }
+    this.draw?.(); const p = this.player, m = t && p?.seen ? this.place(t) : null; if (p) { p.el.style.visibility = m ? '' : 'hidden'; if (m) p.el.style.transform = `matrix3d(${m.map((n) => +n.toPrecision(9)).join()})`; p.volume(this.level(t!)); p.tend(dt); this.follow(o!, dt); }
     this.layer.classList.toggle('up', this.watching && !!m && this.glide >= 1); g.post.hole = m ? 1 : 0; const lit = !!t && (!!o || !!ad || this.watching); if (lit) { if (!this.mesh) { this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), this.hole); this.mesh.frustumCulled = false; g.scene.add(this.mesh); } const f = face(t!); this.mesh.position.set(t!.x + f.x * 0.006, t!.y + t!.h / 2, t!.z + f.z * 0.006); this.mesh.rotation.y = t!.rot; this.mesh.scale.set(t!.w, t!.h, 1);
       if (p?.seen) this.mesh.material = this.hole; else { if (ad) this.poster(ad); else if (!o) this.words('Nothing on yet', this.can ? 'Paste a link below to watch something.' : 'The owner picks what is on.'); else if (this.away) this.words('A private showing', `${this.away} is watching a film from their own device. Only they can see it.`); else if (this.asks) this.words('Ready to play', `This video comes from ${this.asks}. Choose Watch TV to see it.`); else if (p?.error) this.words('No picture', p.error); else this.words('Loading', p && p.waiting > 12 ? `${siteOf(o.show)} is not answering. Check the connection, or try another link.` : siteOf(o.show)); this.mesh.material = this.board!; } } if (this.mesh) this.mesh.visible = lit;
     this.flick += dt; const w = p?.seen ? 0.72 + 0.16 * Math.sin(this.flick * 1.7) + 0.12 * Math.sin(this.flick * 5.3 + Math.sin(this.flick * 0.9) * 3) : 0.35; this.glow = damp(this.glow, lit && !ad ? (o?.paused ? 0.6 : w) : 0, 8, dt);

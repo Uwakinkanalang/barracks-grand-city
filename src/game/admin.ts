@@ -2,7 +2,7 @@ import { order, weatherNow, type Weather } from '../core/forecast';
 import { VEHICLES } from '../render/vehicleSpecs';
 import { groundHeight } from '../world/citymap';
 import { WEAPON_ORDER } from './combat';
-import { CHOICES, findPlace, plain, suggest, uncheated, type Hint } from './commands';
+import { CHOICES, findPlace, plain, press, suggest, uncheated, type Hint, type Known } from './commands';
 import type { Game } from './game';
 import type { Panel, Row } from './interact';
 import { curb } from './phone';
@@ -85,7 +85,10 @@ export class Admin {
   run(text: string) { this.g.net.send({ t: 'cmd', text: '/' + text }); }
   /** How to name a player in a command. Two with the same name, or one without letters, go by their number. */
   private ref(p: { id: string; name: string }) { const w = plain(p.name); return !w || w === 'all' || this.g.net.others.some((q) => q.id !== p.id && plain(q.name) === w) ? p.id : p.name; }
-  hints(text: string): Hint[] { if (!this.on) return []; const g = this.g, p = g.player.interior ? g.returnTo : g.player; return suggest(text, { host: this.rank === 'host', players: g.net.others.map((q) => this.ref(q)), cars: VEHICLES.map((v) => ({ id: v.id, name: v.name })), places: [...new Set([...g.city.pois].sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z)).map((q) => q.name))] }); }
+  hints(text: string): Hint[] { return this.on ? suggest(text, this.known) : []; }
+  /** What Enter in the chat box does with what was typed and the line that is lit up. */
+  enter(text: string, chosen: number, picked: boolean) { return this.on ? press(text, this.known, chosen, picked) : { run: text.trim() }; }
+  private get known(): Known { const g = this.g, p = g.player.interior ? g.returnTo : g.player; return { host: this.rank === 'host', players: g.net.others.map((q) => this.ref(q)), cars: VEHICLES.map((v) => ({ id: v.id, name: v.name })), places: [...new Set([...g.city.pois].sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z)).map((q) => q.name))] }; }
   private do(label: string, note: string, cmd: string, on = false): Row { return { label, note, on, act: () => this.run(cmd) }; }
   private list(title: string, sub: string, rows: () => Row[]) { const g = this.g, back: Row = { label: 'Back', note: 'To all commands', act: () => this.show() }; g.menus.panel({ title, sub, rows: () => [...rows(), back] }); }
   show() { this.g.menus.panel(this.panel()); }

@@ -1,0 +1,14 @@
+import { describe, expect, it } from 'vitest';
+import { press, suggest, type Known } from '../src/game/commands';
+
+const k: Known = { host: false, players: ['Ann', 'Anna', 'Kai'], cars: [{ id: 'vanta', name: 'Aurelio Vanta' }, { id: 'pip', name: 'Mira Pip' }], places: ['Libra Hotel', 'Taft Station'] };
+const at = (text: string, fill: string) => suggest(text, k).findIndex((h) => h.fill.trim() === fill);
+describe('pressing Enter in the list of commands', () => {
+  it('runs the one that is lit up, without typing it out', () => { expect(press('/', k, 0, false)).toEqual({ run: '/god' }); expect(press('/', k, at('/', '/fly'), true)).toEqual({ run: '/fly' }); expect(press('/gh', k, 0, false)).toEqual({ run: '/ghost' }); });
+  it('runs those that can do without more', () => { expect(press('/', k, at('/', '/speed'), true)).toEqual({ run: '/speed' }); expect(press('/heal', k, 0, false)).toEqual({ run: '/heal' }); expect(press('/speed ', k, 0, false)).toEqual({ run: '/speed' }); expect(press('/go', k, 0, false)).toEqual({ run: '/go' }); });
+  it('fills in the ones that need more, and waits', () => { expect(press('/', k, at('/', '/car'), true)).toEqual({ fill: '/car ' }); expect(press('/wan', k, 0, false)).toEqual({ fill: '/wanted ' }); expect(press('/say', k, 0, false)).toEqual({ fill: '/say ' }); expect(press('/say ', k, 0, false)).toEqual({ fill: '/say ' }); });
+  it('then takes what is lit up in the second list', () => { expect(press('/wanted ', k, 0, false)).toEqual({ run: '/wanted 0' }); expect(press('/car van', k, 0, false)).toEqual({ run: '/car vanta' }); expect(press('/speed ', k, 2, true)).toEqual({ run: '/speed 3' }); expect(press('/go lib', k, 0, false)).toEqual({ run: '/go Libra Hotel' }); });
+  it('never throws out the first player on the list because Enter was pressed twice', () => { for (const c of ['kick', 'ban', 'freeze']) { expect(press(`/${c}`, k, 0, false)).toEqual({ fill: `/${c} ` }); expect(press(`/${c} `, k, 0, false)).toEqual({ fill: `/${c} ` }); expect(press(`/${c} `, k, 2, true)).toEqual({ run: `/${c} Kai` }); expect(press(`/${c} ka`, k, 0, false)).toEqual({ run: `/${c} Kai` }); } });
+  it('means what was typed when that is complete, even if another name starts the same way', () => { expect(press('/kick Ann', k, 0, false)).toEqual({ run: '/kick Ann' }); expect(press('/free', k, 0, false)).toEqual({ fill: '/free ' }); expect(press('/wanted 3', k, 0, false)).toEqual({ run: '/wanted 3' }); expect(press('/wanted 3 ', k, 0, false)).toEqual({ run: '/wanted 3' }); expect(press('/say hello all', k, 0, false)).toEqual({ run: '/say hello all' }); });
+  it('sends ordinary messages and unknown commands as they are', () => { expect(press('hello', k, 0, false)).toEqual({ run: 'hello' }); expect(press('/nonsense', k, 0, false)).toEqual({ run: '/nonsense' }); expect(press('  ', k, 0, false)).toEqual({ run: '' }); });
+});

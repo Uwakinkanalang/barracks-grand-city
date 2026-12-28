@@ -19,14 +19,25 @@ export const CHOICES = { time: words(TIMES), weather: words(SKIES), gravity: wor
 const TIMESFIVE = [1, 2, 3, 4, 5].map((n): [string, string] => [String(n), n > 1 ? `${n} times as much` : 'As always']), STARS = [0, 1, 2, 3, 4, 5].map((n): [string, string] => [String(n), n ? `${n} ${n > 1 ? 'stars' : 'star'}` : 'The police give up']);
 const ONE = new Set(['kick', 'ban', 'admin', 'unadmin']), MANY = new Set(['heal', 'armor', 'guns', 'bring', 'freeze', 'free']);
 
+/** Never done to whoever happens to be first on the list: these need a name that was typed or picked. */
+const RISKY = new Set(['kick', 'ban', 'freeze', 'admin', 'unadmin']);
+/** What Enter does with what was typed and the line that is lit up: run something, or fill it in because it needs more. `moved` is true once the player picked a line. */
+export function press(text: string, k: Known, chosen: number, moved: boolean): { run: string } | { fill: string } {
+  const typed = text.trim(), m = /^\/(\S*)(\s*)(.*)$/.exec(text), hint = suggest(text, k)[chosen]; if (!m) return { run: typed }; const of = (id: string) => COMMANDS.find((c) => c.id === id && (k.host || !c.host)), needs = (c?: Command) => c?.args[0] === '<';
+  if (!m[2]) { const own = of(m[1].toLowerCase()), c = !moved && own ? own : hint ? of(hint.fill.slice(1).trim()) : own; return !c ? { run: typed } : needs(c) ? { fill: `/${c.id} ` } : { run: '/' + c.id }; }
+  const own = of(m[1].toLowerCase()); if (moved && hint) return { run: hint.fill.trim() }; if (!m[3]) return !needs(own) ? { run: typed } : hint && !RISKY.has(own!.id) ? { run: hint.fill.trim() } : { fill: `/${own!.id} ` };
+  return hint && !/\s$/.test(text) && !options(text, k).some((h) => h.fill === text) ? { run: hint.fill.trim() } : { run: typed };
+}
+
 /** How a command that is being typed could go on. */
-export function suggest(text: string, k: Known): Hint[] {
+export const suggest = (text: string, k: Known): Hint[] => options(text, k).filter((h) => h.fill !== text);
+function options(text: string, k: Known): Hint[] {
   if (text[0] !== '/') return []; const m = /^\/(\S*)(\s+)?(.*)$/.exec(text); if (!m) return []; const word = m[1].toLowerCase();
-  if (m[2] === undefined) return COMMANDS.filter((c) => c.id.startsWith(word) && (k.host || !c.host)).map((c) => ({ fill: `/${c.id}${c.args ? ' ' : ''}`, note: c.what })).filter((h) => h.fill !== text);
+  if (m[2] === undefined) return COMMANDS.filter((c) => c.id.startsWith(word) && (k.host || !c.host)).map((c) => ({ fill: `/${c.id}${c.args ? ' ' : ''}`, note: c.what }));
   let front = `/${word} `, rest = m[3], list: [string, string][] = []; const people = (all: boolean): [string, string][] => [...k.players.map((n): [string, string] => [n, 'In the city now']), ...(all ? [['all', 'Everyone in the city'] as [string, string]] : [])];
   const number = /^(\d+)\s+(.*)$/.exec(rest); if ((word === 'wanted' || word === 'money') && number) { front += number[1] + ' '; rest = number[2]; list = people(true); }
   else if (word in CHOICES) list = CHOICES[word as keyof typeof CHOICES]; else if (word === 'speed' || word === 'jump') list = TIMESFIVE; else if (word === 'wanted') list = STARS; else if (word === 'car') list = k.cars.map((c) => [c.id, c.name]); else if (word === 'go') list = [...people(false), ...k.places.map((n): [string, string] => [n, 'A place'])]; else if (ONE.has(word) || MANY.has(word)) list = people(MANY.has(word));
-  const w = plain(rest), starts = list.filter(([n]) => plain(n).startsWith(w)), more = word in CHOICES ? [] : list.filter((q) => !starts.includes(q) && (plain(q[0]).includes(w) || (word === 'car' && plain(q[1]).includes(w)))); return [...starts, ...more].map(([n, note]) => ({ fill: front + n, note })).filter((h) => h.fill !== text);
+  const w = plain(rest), starts = list.filter(([n]) => plain(n).startsWith(w)), more = word in CHOICES ? [] : list.filter((q) => !starts.includes(q) && (plain(q[0]).includes(w) || (word === 'car' && plain(q[1]).includes(w)))); return [...starts, ...more].map(([n, note]) => ({ fill: front + n, note }));
 }
 
 /** What people call the places that have a name of their own. */
