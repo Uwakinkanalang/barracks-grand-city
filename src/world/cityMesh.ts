@@ -10,21 +10,22 @@ import { drawLand, landTriangles, paintLand } from './landMesh';
 import { Rng } from '../core/math';
 import { dress } from './dress';
 import { Tiled } from '../render/tiled';
+import { Mould } from './mould';
 
 export interface TriMesh { pos: Float32Array; idx: Uint32Array }
-export interface CityMeshes { group: THREE.Group; trimeshes: TriMesh[]; noise: THREE.Texture; /** What covers the whole map, drawn only where the camera looks. */ tiles: Tiled[] }
+export interface CityMeshes { /** What is solid of the buildings besides their walls. */ mould: Mould; group: THREE.Group; trimeshes: TriMesh[]; noise: THREE.Texture; /** What covers the whole map, drawn only where the camera looks. */ tiles: Tiled[] }
 
 const FLOOR = 3.4;
 
-export function buildingChunks(city: CityData, mat: THREE.Material): THREE.Mesh[] {
+export function buildingChunks(city: CityData, mat: THREE.Material, mould?: Mould): THREE.Mesh[] {
   const chunks = new Map<number, MeshBuilder>(), parts = new Map<number, Building[]>(), rng = new Rng(99);
   for (const b of city.buildings) {
-    const key = b.block < 0 ? 2000 : b.block; let m = chunks.get(key); if (!m) { chunks.set(key, (m = new MeshBuilder(true))); parts.set(key, []); } parts.get(key)!.push(b);
+    const key = b.block < 0 ? 2000 : b.block; let m = chunks.get(key); if (!m) { chunks.set(key, (m = new MeshBuilder(true))); m.mould = mould; parts.set(key, []); } parts.get(key)!.push(b);
     const bays = (w: number) => Math.max(1, Math.round(w / FLOOR)), split = b.ground !== b.layer && b.h > 5.4 && b.y < 2;
     const gh = split ? 4.2 : 0, flat = b.roof !== 'gable', shopOnly = !split && (b.ground === F.shop || b.ground === F.garage) && b.ground !== b.layer;
     if (split) {
       m.box(b.x, b.y, b.z, b.w, gh, b.d, b.tint, { layer: b.ground, seed: b.seed, noTop: true, tex: (w) => [bays(w), 1] });
-      m.box(b.x, b.y + gh - 0.12, b.z, b.w + 0.5, 0.3, b.d + 0.5, b.tint, { layer: F.plain, bottom: true });
+      m.box(b.x, b.y + gh - 0.12, b.z, b.w + 0.5, 0.3, b.d + 0.5, b.tint, { layer: F.plain, bottom: true, hold: 'ledge' });
     }
     const up = b.h - gh, floors = Math.max(1, Math.round(up / FLOOR));
     m.box(b.x, b.y + gh, b.z, b.w, up, b.d, b.tint, { layer: shopOnly ? b.ground : b.layer, seed: b.seed, noTop: true, tex: (w) => [bays(w), shopOnly ? 1 : floors] });
@@ -32,15 +33,16 @@ export function buildingChunks(city: CityData, mat: THREE.Material): THREE.Mesh[
     if (flat) {
       m.quad([b.x - b.w / 2, top, b.z + b.d / 2], [b.x + b.w / 2, top, b.z + b.d / 2], [b.x + b.w / 2, top, b.z - b.d / 2], [b.x - b.w / 2, top, b.z - b.d / 2], [0, 1, 0], [0, 0, b.w / 5, 0, b.w / 5, b.d / 5, 0, b.d / 5], '#a9a7a2', F.roof);
       if (!b.solid) m.quad([b.x - b.w / 2, b.y, b.z - b.d / 2], [b.x + b.w / 2, b.y, b.z - b.d / 2], [b.x + b.w / 2, b.y, b.z + b.d / 2], [b.x - b.w / 2, b.y, b.z + b.d / 2], [0, -1, 0], [0, 0, 1, 0, 1, 1, 0, 1], '#fff', F.plain);
-      if (b.roof === 'parapet') for (const [ox, oz, w, d] of [[0, b.d / 2 - 0.1, b.w + 0.4, 0.4], [0, -b.d / 2 + 0.1, b.w + 0.4, 0.4], [b.w / 2 - 0.1, 0, 0.4, b.d], [-b.w / 2 + 0.1, 0, 0.4, b.d]]) m.box(b.x + ox, top - 0.25, b.z + oz, w, 1.05, d, b.tint, { layer: F.plain });
-      if (b.ac && b.w > 12) for (let k = 0; k < Math.min(5, b.w / 7); k++) { const s = rng.range(1.4, 3.4); m.box(b.x + rng.range(-0.36, 0.36) * b.w, top, b.z + rng.range(-0.36, 0.36) * b.d, s, rng.range(1, 2.3), s * rng.range(0.7, 1.4), '#b9bdbf', { layer: F.metal, tex: (w, h) => [w / 6, h / 6 + 0.01] }); }
+      if (b.roof === 'parapet') for (const [ox, oz, w, d] of [[0, b.d / 2 - 0.1, b.w + 0.4, 0.4], [0, -b.d / 2 + 0.1, b.w + 0.4, 0.4], [b.w / 2 - 0.1, 0, 0.4, b.d], [-b.w / 2 + 0.1, 0, 0.4, b.d]]) m.box(b.x + ox, top - 0.25, b.z + oz, w, 1.05, d, b.tint, { layer: F.plain, hold: 'firm' });
+      if (b.ac && b.w > 12) for (let k = 0; k < Math.min(5, b.w / 7); k++) { const s = rng.range(1.4, 3.4); m.box(b.x + rng.range(-0.36, 0.36) * b.w, top, b.z + rng.range(-0.36, 0.36) * b.d, s, rng.range(1, 2.3), s * rng.range(0.7, 1.4), '#b9bdbf', { layer: F.metal, hold: 'firm', tex: (w, h) => [w / 6, h / 6 + 0.01] }); }
     } else {
       const rh = Math.min(b.w, b.d) * 0.27, ov = 0.5, alongX = b.w >= b.d, L = (alongX ? b.w : b.d) / 2 + ov, H = (alongX ? b.d : b.w) / 2 + ov, col = b.layer === F.metal ? '#a3aaad' : ['#b0402f', '#3f7a56', '#3d6f9c', '#b98a5a', '#a8adaf'][Math.floor(b.seed * 5)];
       const P = (u: number, y: number, v: number) => (alongX ? [b.x + u, y, b.z + v] : [b.x + v, y, b.z - u]), nl = Math.hypot(H, rh), dir = (s: number) => (alongX ? [0, H / nl, (s * rh) / nl] : [(s * rh) / nl, H / nl, 0]);
       const yb = top - 0.15;
       m.quad(P(-L, yb, H), P(L, yb, H), P(L, top + rh, 0), P(-L, top + rh, 0), dir(1), [0, 0, L / 2, 0, L / 2, H / 3, 0, H / 3], col, F.yero);
       m.quad(P(L, yb, -H), P(-L, yb, -H), P(-L, top + rh, 0), P(L, top + rh, 0), dir(-1), [0, 0, L / 2, 0, L / 2, H / 3, 0, H / 3], col, F.yero);
-      for (const s of [-1, 1]) { const l = s * (L - ov + 0.015); m.quad(P(l, top - 0.1, s * H * 0.94), P(l, top - 0.1, -s * H * 0.94), P(l, top + rh * 0.95, 0), P(l, top + rh * 0.95, 0), alongX ? [s, 0, 0] : [0, 0, -s], [0, 0, 1, 0, 1, 1, 0, 1], b.tint, F.plain); }
+      for (const s of [-1, 1]) { /* out to the edge of the board along the eaves */ const e = 0.13, y = yb - (e * (rh + 0.15)) / H; mould?.skin(P(-L * s, y, (H + e) * s), P(L * s, y, (H + e) * s), P(L * s, top + rh, 0), P(-L * s, top + rh, 0)); }
+      for (const s of [-1, 1]) { const l = s * (L - ov + 0.015); mould?.skin(P(l, top - 0.1, H * 0.94), P(l, top - 0.1, -H * 0.94), P(l, top + rh * 0.95, 0), P(l, top + rh * 0.95, 0)); m.quad(P(l, top - 0.1, s * H * 0.94), P(l, top - 0.1, -s * H * 0.94), P(l, top + rh * 0.95, 0), P(l, top + rh * 0.95, 0), alongX ? [s, 0, 0] : [0, 0, -s], [0, 0, 1, 0, 1, 1, 0, 1], b.tint, F.plain); }
     }
     dress(m, b, rng, gh, floors);
     // Shallow geometry that catches light: awnings over shops, slabs and rails on balconies.
@@ -50,17 +52,17 @@ export function buildingChunks(city: CityData, mat: THREE.Material): THREE.Mesh[
         if (rng.chance(0.4)) continue;
         const w = b.w / n - 1, x = b.x - b.w / 2 + (b.w / n) * (k + 0.5), z = b.z + (s * b.d) / 2, y = b.y + 3.35, c = rng.pick(cols), D = s * 1.7;
         const a = [x - (s * w) / 2, y - 0.75, z + D], e = [x + (s * w) / 2, y - 0.75, z + D], f = [x + (s * w) / 2, y, z + s * 0.05], g = [x - (s * w) / 2, y, z + s * 0.05];
-        m.quad(a, e, f, g, [0, 0.9, s * 0.42], [0, 0, 1, 0, 1, 1, 0, 1], c, F.plain); m.quad(g, f, e, a, [0, -0.9, -s * 0.42], [0, 0, 1, 0, 1, 1, 0, 1], c, F.plain);
+        mould?.skin(a, e, f, g, 'ledge'); m.quad(a, e, f, g, [0, 0.9, s * 0.42], [0, 0, 1, 0, 1, 1, 0, 1], c, F.plain); m.quad(g, f, e, a, [0, -0.9, -s * 0.42], [0, 0, 1, 0, 1, 1, 0, 1], c, F.plain);
         m.quad([a[0], y - 1, a[2]], [e[0], y - 1, e[2]], e, a, [0, 0, s], [0, 0, 1, 0, 1, 1, 0, 1], '#f1ead9', F.plain);
       }
     }
     if (b.layer === F.balcony) for (const s of [-1, 1]) for (let f = split ? 1 : 0; f < floors; f++) {
       const y = b.y + gh + f * (up / floors) + 0.02, z = b.z + s * (b.d / 2 + 0.6); if (y < 3) continue;
-      const n = Math.floor(b.w / 7); for (let k = 0; k < n; k++) { const x = b.x - b.w / 2 + (b.w / n) * (k + 0.5), w = b.w / n - 1.6; m.box(x, y, z, w, 0.14, 1.2, '#f3efe6', { layer: F.plain, bottom: true }); m.box(x, y + 0.14, z + s * 0.56, w, 0.95, 0.06, '#cfd8da', { layer: F.plain }); }
+      const n = Math.floor(b.w / 7); for (let k = 0; k < n; k++) { const x = b.x - b.w / 2 + (b.w / n) * (k + 0.5), w = b.w / n - 1.6; m.box(x, y, z, w, 0.14, 1.2, '#f3efe6', { layer: F.plain, bottom: true, hold: 'ledge' }); m.box(x, y + 0.14, z + s * 0.56, w, 0.95, 0.06, '#cfd8da', { layer: F.plain, hold: 'ledge' }); }
     }
   }
   // The dark case behind a shop's name, from the wall out to just behind the letters.
-  for (const s of city.signs) if (s.style === 'neon') { if (s.blade) { const o = city.buildings.reduce((p, q) => (Math.hypot(q.x - s.x, q.z - s.z) < Math.hypot(p.x - s.x, p.z - s.z) ? q : p)); chunks.get(o.block < 0 ? 2000 : o.block)!.box(s.x, s.y - s.h / 2 - 0.03, s.z, 0.07, s.h + 0.06, s.w + 0.06, '#1a1b1e', { layer: F.plain, bottom: true }); continue; } const b = city.buildings.find((q) => { const gap = Math.abs(s.z - q.z) - q.d / 2; return Math.abs(s.x - q.x) < q.w / 2 && gap > 0.05 && gap < 0.7 && s.y > q.y && s.y < q.y + q.h; }); if (!b) continue; const e = Math.sign(s.z - b.z), wall = b.z + (e * b.d) / 2, deep = Math.abs(s.z - wall) - 0.02; chunks.get(b.block < 0 ? 2000 : b.block)!.box(s.x, s.y - s.h / 2 - 0.05, wall + (e * deep) / 2, s.w + 0.1, s.h + 0.1, deep, '#1a1b1e', { layer: F.plain, bottom: true }); }
+  for (const s of city.signs) if (s.style === 'neon') { if (s.blade) { const o = city.buildings.reduce((p, q) => (Math.hypot(q.x - s.x, q.z - s.z) < Math.hypot(p.x - s.x, p.z - s.z) ? q : p)); chunks.get(o.block < 0 ? 2000 : o.block)!.box(s.x, s.y - s.h / 2 - 0.03, s.z, 0.07, s.h + 0.06, s.w + 0.06, '#1a1b1e', { layer: F.plain, bottom: true, hold: 'ledge' }); continue; } const b = city.buildings.find((q) => { const gap = Math.abs(s.z - q.z) - q.d / 2; return Math.abs(s.x - q.x) < q.w / 2 && gap > 0.05 && gap < 0.7 && s.y > q.y && s.y < q.y + q.h; }); if (!b) continue; const e = Math.sign(s.z - b.z), wall = b.z + (e * b.d) / 2, deep = Math.abs(s.z - wall) - 0.02; chunks.get(b.block < 0 ? 2000 : b.block)!.box(s.x, s.y - s.h / 2 - 0.05, wall + (e * deep) / 2, s.w + 0.1, s.h + 0.1, deep, '#1a1b1e', { layer: F.plain, bottom: true, hold: 'ledge' }); }
   return [...chunks].map(([k, m]) => { const g = new THREE.Mesh(m.geometry(), mat); g.userData.parts = parts.get(k); g.castShadow = g.receiveShadow = true; g.name = 'buildings'; return g; });
 }
 
@@ -91,7 +93,7 @@ export function buildCity(city: CityData, anisotropy: number): CityMeshes {
   const group = new THREE.Group(), trimeshes: TriMesh[] = [], noise = noiseTexture(), tiles: Tiled[] = [];
   const art = bakedWalls() || facadeArray(!matchMedia('(pointer: coarse)').matches); U.facade.value = art.color; U.relief.value = art.relief; U.lights.value = glowArray(); U.lightmap.value = lightmap(city); U.shade.value = shadeMap(city); U.bounce.value = bounceTexture(city);
   const facadeMat = patch(new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.FrontSide }), { key: 'facade', facade: true });
-  group.add(...buildingChunks(city, facadeMat));
+  const mould = new Mould(); group.add(...buildingChunks(city, facadeMat, mould));
 
   // Ground surfaces share one shader: large-scale tint variation plus rain puddles.
   const G: Record<GroundTex, MeshBuilder> = { asphalt: new MeshBuilder(), walk: new MeshBuilder(), grass: new MeshBuilder(), tile: new MeshBuilder(), yard: new MeshBuilder(), sand: new MeshBuilder(), wood: new MeshBuilder() };
@@ -144,7 +146,7 @@ export function buildCity(city: CityData, anisotropy: number): CityMeshes {
   const sm = new THREE.Mesh(solid.geometry(), patch(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7, metalness: 0.05 }), { key: 'solid' }));
   sm.castShadow = sm.receiveShadow = true; group.add(sm); tiles.push(new Tiled(sm));
   const far = hills(noise); tiles.push(new Tiled(far, 260)); group.add(far, buildSigns(city.signs));
-  return { group, trimeshes, noise, tiles };
+  return { group, trimeshes, noise, tiles, mould };
 }
 
 /** Contact shade: the ground darkens where walls and trees block the sky. */

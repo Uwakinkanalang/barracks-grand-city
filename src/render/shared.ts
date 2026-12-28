@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { GI } from '../world/bounce';
+import type { Hold, Mould } from '../world/mould';
 
 /** Uniforms every world material reads, so time of day and rain touch the whole city at once. */
 export const U = {
@@ -130,9 +131,10 @@ if(uGi>0.){ float open; vec3 E=bounced(vWPos,giN,open); reflectedLight.indirectD
 export class MeshBuilder {
   pos: number[] = []; nor: number[] = []; uv: number[] = []; col: number[] = []; fuv: number[] = []; layer: number[] = []; seed: number[] = []; idx: number[] = [];
   private c = new THREE.Color();
+  /** Remembers what is solid of all that is drawn here. */ mould?: Mould;
   constructor(private facade = false) {}
   quad(a: number[], b: number[], c: number[], d: number[], n: number[], uv: number[], color: THREE.ColorRepresentation = '#fff', layer = 0, seed = 0) {
-    const i = this.pos.length / 3; this.c.set(color);
+    const i = this.pos.length / 3, M = this.mould; this.c.set(color); if (M?.all && Math.max(a[1], b[1], c[1], d[1]) > M.over) M.skin(a, b, c, d, M.all);
     for (const p of [a, b, c, d]) { this.pos.push(p[0], p[1], p[2]); this.nor.push(n[0], n[1], n[2]); this.col.push(this.c.r, this.c.g, this.c.b); if (this.facade) { this.layer.push(layer); this.seed.push(seed); } }
     (this.facade ? this.fuv : this.uv).push(...uv);
     this.idx.push(i, i + 1, i + 2, i, i + 2, i + 3);
@@ -144,7 +146,8 @@ export class MeshBuilder {
     this.quad(q[0], q[1], q[2], q[3], [0, 1, 0], q.flatMap((p) => [p[0], p[2]]), color);
   }
   /** Box standing on y. `tex(w, h)` returns the texture extent for each side. */
-  box(x: number, y: number, z: number, w: number, h: number, d: number, color: THREE.ColorRepresentation = '#fff', o: { rot?: number; layer?: number; top?: number; seed?: number; tex?: (w: number, h: number) => [number, number]; noTop?: boolean; bottom?: boolean; topColor?: THREE.ColorRepresentation } = {}) {
+  box(x: number, y: number, z: number, w: number, h: number, d: number, color: THREE.ColorRepresentation = '#fff', o: { rot?: number; layer?: number; top?: number; seed?: number; tex?: (w: number, h: number) => [number, number]; noTop?: boolean; bottom?: boolean; topColor?: THREE.ColorRepresentation; hold?: Hold } = {}) {
+    const M = this.mould, all = M?.all, hold = o.hold ?? (all && y + h > M!.over ? all : undefined); if (M) { if (hold) M.block(x, y, z, w, h, d, hold, o.rot); M.all = undefined; }
     const rot = o.rot || 0, c = Math.cos(rot), s = Math.sin(rot), T = o.tex || ((a, b) => [a, b]);
     const P = (u: number, yy: number, v: number) => [x + u * c + v * s, yy, z - u * s + v * c];
     for (const [nx, nz, ww, dd] of [[0, 1, w, d], [0, -1, w, d], [1, 0, d, w], [-1, 0, d, w]]) {
@@ -154,7 +157,7 @@ export class MeshBuilder {
     }
     const cap = (yy: number, n: number) => { const a = P(-w / 2, yy, n * d / 2), b = P(w / 2, yy, n * d / 2), e = P(w / 2, yy, -n * d / 2), f = P(-w / 2, yy, -n * d / 2); this.quad(a, b, e, f, [0, n, 0], [0, 0, w / 4, 0, w / 4, d / 4, 0, d / 4], o.topColor ?? color, o.top ?? o.layer, 0); };
     if (!o.noTop) cap(y + h, 1);
-    if (o.bottom) cap(y, -1);
+    if (o.bottom) cap(y, -1); if (M) M.all = all;
   }
   geometry(): THREE.BufferGeometry {
     const g = new THREE.BufferGeometry(), f = (a: number[], n: number) => new THREE.Float32BufferAttribute(a, n);

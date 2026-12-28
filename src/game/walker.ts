@@ -1,9 +1,9 @@
 import { clamp } from '../core/math';
-import { G_CAR, G_FENCE, G_PLAYER, G_STATIC, RAPIER, groups, type Physics } from './physics';
+import { G_CAR, G_FENCE, G_LEDGE, G_PLAYER, G_STATIC, RAPIER, groups, type Physics } from './physics';
 
 /** Tallest ledge that can be walked up without jumping. */
 export const STEP_UP = 0.42;
-const RADIUS = 0.3, HALF = 0.36, MID = STEP_UP + HALF + RADIUS, SOLID = groups(G_PLAYER, G_STATIC | G_CAR | G_FENCE);
+const RADIUS = 0.3, HALF = 0.36, MID = STEP_UP + HALF + RADIUS, HOLDS = G_STATIC | G_CAR | G_LEDGE, STOPS = HOLDS | G_FENCE, SOLID = groups(G_PLAYER, STOPS);
 
 /**
  * Walks a body around the city. The capsule floats above the ground and only ever meets walls, cars and props;
@@ -15,12 +15,12 @@ export class Walker {
   x = 0; y = 0; z = 0; grounded = false;
   constructor(private phys: Physics) {
     const w = phys.world; this.body = w.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased()); this.col = w.createCollider(RAPIER.ColliderDesc.capsule(HALF, RADIUS).setCollisionGroups(SOLID), this.body);
-    this.cc = w.createCharacterController(0.02); this.cc.disableAutostep(); this.cc.disableSnapToGround(); this.cc.setMaxSlopeClimbAngle(1.5); this.cc.setApplyImpulsesToDynamicBodies(false);
+    this.cc = w.createCharacterController(0.02); this.cc.disableAutostep(); this.cc.disableSnapToGround(); this.cc.setMaxSlopeClimbAngle(1.1); this.cc.setApplyImpulsesToDynamicBodies(false);
   }
   place(x: number, y: number, z: number) { this.x = x; this.y = y; this.z = z; this.grounded = false; this.body.setTranslation({ x, y: y + MID, z }, true); this.body.setNextKinematicTranslation({ x, y: y + MID, z }); }
   /** Put the body out of the way while its owner is in a vehicle. */
   park(x: number, y: number, z: number) { this.x = x; this.y = y; this.z = z; this.body.setNextKinematicTranslation({ x, y: -60, z }); }
-  private hits(x: number, y: number, z: number, a: number, reach: number) { return this.phys.cast(x, y + 0.9, z, Math.sin(a), 0, Math.cos(a), reach, G_STATIC | G_CAR | G_FENCE) >= 0; }
+  private hits(x: number, y: number, z: number, a: number, reach: number) { return this.phys.cast(x, y + 0.9, z, Math.sin(a), 0, Math.cos(a), reach, STOPS) >= 0; }
   /** Held between two things, one on either side. */
   get squeezed() { for (let k = 0; k < 4; k++) { const a = (k * Math.PI) / 4; if (this.hits(this.x, this.y, this.z, a, 0.42) && this.hits(this.x, this.y, this.z, a + Math.PI, 0.42)) return true; } return false; }
   /** Step out to the nearest open ground at about the same height. */
@@ -30,8 +30,13 @@ export class Walker {
     } return false;
   }
   /** Highest surface under a point that the feet could be standing on, or -Infinity. */
-  private under(x: number, z: number, reach: number) {
-    const top = this.y + STEP_UP + 0.08, t = this.phys.cast(x, top, z, 0, -1, 0, STEP_UP + 0.08 + reach, G_STATIC | G_CAR); return t > 0.03 ? top - t : -Infinity;
+  under(x: number, z: number, reach: number) {
+    const top = this.y + STEP_UP + 0.08, t = this.phys.cast(x, top, z, 0, -1, 0, STEP_UP + 0.08 + reach, HOLDS); return t > 0.03 ? top - t : -Infinity;
+  }
+  /** Fly for one step, in any direction: stopped by whatever is solid and sliding along it. Whoever starts inside a wall can still get out. */
+  fly(vx: number, vy: number, vz: number, dt: number, floor: (x: number, z: number) => number) {
+    const w = { x: vx * dt, y: vy * dt, z: vz * dt }, stuck = this.phys.cast(this.x, this.y + MID, this.z, 0, 1, 0, 0.01, G_STATIC) === 0; let m = w; if (!stuck) { this.cc.computeColliderMovement(this.col, w, undefined, SOLID, (c) => c !== this.col); m = this.cc.computedMovement(); }
+    const y0 = this.y; this.x += m.x; this.y += m.y; this.z += m.z; const g = Math.max(stuck ? -Infinity : this.under(this.x, this.z, 0), floor(this.x, this.z)); if (this.y < g) this.y = g; this.grounded = false; this.body.setNextKinematicTranslation({ x: this.x, y: this.y + MID, z: this.z }); return { x: m.x, y: this.y - y0, z: m.z };
   }
   /** Move for one step. `floor` is the known terrain height, used where the ground has no collider. */
   move(vx: number, vy: number, vz: number, dt: number, floor: number, swimming = false) {

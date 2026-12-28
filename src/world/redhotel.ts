@@ -4,6 +4,7 @@ import { STAYS, hotelOf, rateOf } from '../game/economy';
 import { MeshBuilder, patch } from '../render/shared';
 import { makeCanvas } from '../render/textures';
 import { CURB, REDHOTEL } from './citymap';
+import type { Mould } from './mould';
 import { cyl } from './props';
 import { face, type V } from './shapes';
 
@@ -26,8 +27,9 @@ function sheet() {
 }
 
 /** Hotel Usap Lang as it is seen from the street. Everything that can be bumped into is in the city plan. */
-export function redHotel(): THREE.Group {
+export function redHotel(mould?: Mould): THREE.Group {
   const H = REDHOTEL, wall = new MeshBuilder(), gloss = new MeshBuilder(), glass = new MeshBuilder(), awake = new MeshBuilder(), lamp = new MeshBuilder(), art = new MeshBuilder(), y = CURB, X = H.x, Z = H.z, W = H.x - H.w / 2, E = H.x + H.w / 2, N = H.z - H.d / 2, F = H.z + H.d / 2, B0 = E - H.bay, top = y + H.h, g = y + H.ground, floors = 4, step = 3.2, at = (k: number) => g + 0.55 + k * step;
+  if (mould) { /* The ground floor has its own walls and posts. From there up, people can stand on whatever sticks out. */ wall.mould = gloss.mould = mould; mould.all = 'ledge'; mould.over = g; }
   const box = (m: MeshBuilder, x0: number, y0: number, z0: number, x1: number, y1: number, z1: number, c: string, o = {}) => m.box((x0 + x1) / 2, y0, (z0 + z1) / 2, x1 - x0, y1 - y0, z1 - z0, c, o);
   /** A picture from the sheet between four corners, given from the lower left and against the clock. */
   const pic = (k: Art, a: V, b: V, c: V, d: V, n: V) => { const [u, v, w, h] = ART[k], s = 1 / 1024, u0 = u * s, u1 = (u + w) * s, v0 = 1 - (v + h) * s, v1 = 1 - v * s; art.quad(a, b, c, d, n, [u0, v0, u1, v0, u1, v1, u0, v1], '#fff'); }, flat = (k: Art, cx: number, cy: number, z: number, w: number, h: number) => pic(k, [cx - w / 2, cy - h / 2, z], [cx + w / 2, cy - h / 2, z], [cx + w / 2, cy + h / 2, z], [cx - w / 2, cy + h / 2, z], [0, 0, 1]);
@@ -79,6 +81,7 @@ export function redHotel(): THREE.Group {
   // The edge of the lot: low red walls with a golden cap, open for the pavement at the door and for the two driveways.
   const S0 = 302.6; for (const [a, b] of [[W - 0.9, D - 4.8], [D + 4.8, B0 - 0.9]]) { box(gloss, a, y, S0 - 0.3, b, y + 0.55, S0, RED); box(gloss, a - 0.04, y + 0.55, S0 - 0.36, b + 0.04, y + 0.64, S0 + 0.06, GOLD); } for (const x0 of [B0 - 0.4, E + 0.6]) { cyl(gloss, x0, y, S0 - 0.2, 0.11, 0.11, 0.95, GOLD, 10); cyl(gloss, x0, y + 0.6, S0 - 0.2, 0.115, 0.115, 0.16, INK, 10); }
 
+  if (mould) { mould.all = undefined; mould.over = -Infinity; }
   const shine = (key: string, o: THREE.MeshPhysicalMaterialParameters) => patch(new THREE.MeshPhysicalMaterial({ vertexColors: true, ...o }), { key }), out = new THREE.Group(), add = (m: MeshBuilder, mat: THREE.Material, name: string, cast = true) => { const o = new THREE.Mesh(m.geometry(), mat); o.name = name; o.castShadow = cast; o.receiveShadow = true; out.add(o); };
   add(wall, patch(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.78, metalness: 0.03 }), { key: 'redhotel-wall' }), 'redhotel'); add(gloss, shine('redhotel-gloss', { roughness: 0.42, clearcoat: 0.55, clearcoatRoughness: 0.22 }), 'redhotel-gloss');
   const mirror = { vertexColors: true, roughness: 0.07, metalness: 0.55 }; add(glass, patch(new THREE.MeshStandardMaterial(mirror), { key: 'redhotel-glass' }), 'redhotel-glass', false); add(awake, patch(new THREE.MeshStandardMaterial(mirror), { key: 'redhotel-awake', fragEmissive: 'float drape=fract(vWPos.y*.3125-.52); totalEmissiveRadiance+=mix(vec3(1.,.7,.4),vec3(.62,.34,.2),step(.62,drape))*.6*uNight;' }), 'redhotel-awake', false); // some guests are still up

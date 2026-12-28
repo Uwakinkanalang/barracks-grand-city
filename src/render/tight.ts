@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import type { Hold, Mould } from '../world/mould';
 
 /**
  * Compact geometry for the houses of the wider city. Corners are whole numbers of half centimetres, counted from the middle of a tile; colours and
@@ -14,7 +15,9 @@ const rgb = (c: string) => { let v = bytes.get(c); if (!v) { C.set(c); bytes.set
 /** A part of a picture: left, bottom, right, top. */
 export type Cut = readonly [number, number, number, number];
 const WHOLE: Cut = [0, 0, 1, 1];
-interface BoxLook { layer?: number; seed?: number; /** How brightly it shines after dark, 0 to 1. */ glow?: number; cut?: Cut; /** Only its front wears `cut`; the rest wears this. */ rest?: Cut; noTop?: boolean; bottom?: boolean; noBack?: boolean }
+interface BoxLook { layer?: number; seed?: number; /** How brightly it shines after dark, 0 to 1. */ glow?: number; cut?: Cut; /** Only its front wears `cut`; the rest wears this. */ rest?: Cut; noTop?: boolean; bottom?: boolean; noBack?: boolean; /** What it does to whoever touches it. Nothing, if left out. */ hold?: Hold }
+/** Whatever a house can be drawn with: something that draws, or something that only remembers what is solid. */
+export type Pen = Pick<Tight, 'frame' | 'quad' | 'side' | 'flat' | 'box' | 'block' | 'skin'> | Mould;
 
 export class Tight {
   quads = 0; private P: Int16Array; private N: Int8Array; private C: Uint8Array; private T: Uint16Array; private L: Uint8Array; private x0 = 0; private z0 = 0; private fx = 0; private fz = 0; private c = 1; private s = 0;
@@ -42,6 +45,8 @@ export class Tight {
   box(u: number, y: number, v: number, w: number, h: number, d: number, color: string, o: BoxLook = {}) {
     for (let k = 0; k < 4; k++) if (!(o.noBack && k === 2)) this.side(k, u, y, v, w, h, d, color, k ? o.rest ?? o.cut : o.cut, o.layer, o.seed, k ? 0 : o.glow); if (!o.noTop) this.flat(u, y + h, v, w, d, color, o.rest ?? o.cut, o.layer); if (o.bottom) this.flat(u, y, v, w, d, color, o.rest ?? o.cut, o.layer, -1);
   }
+  /** Solid, but not drawn. */
+  block(..._: Parameters<Mould['block']>) {} skin(..._: Parameters<Mould['skin']>) {}
   /** For tests: where a corner ended up in the world, and which way its face looks. */
   point(i: number) { return [this.P[i * 4] * GRAIN + this.x0, this.P[i * 4 + 1] * GRAIN + LIFT, this.P[i * 4 + 2] * GRAIN + this.z0]; }
   normal(i: number) { return [this.N[i * 4] / 127, this.N[i * 4 + 1] / 127, this.N[i * 4 + 2] / 127]; }
