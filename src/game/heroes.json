@@ -1,6 +1,7 @@
 {
   "most": { "might": 3, "energy": 100, "kept": 300 },
   "refill": 9,
+  "pace": { "fly": 32, "flies": 16, "run": 38, "runs": 16, "flat": 45, "up": 40 },
   "powers": [
     { "id": "fly", "name": "Flight", "what": "Fly in any direction and hover", "cost": 0, "wait": 0 },
     { "id": "run", "name": "Lightning speed", "what": "Run faster than any car", "cost": 0, "wait": 0 },
