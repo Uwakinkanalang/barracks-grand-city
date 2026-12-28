@@ -105,6 +105,40 @@ Every machine has all five games. Players who are not in the Barracks server bet
 - If Bcash was spent in Discord at the same moment, a small purchase can turn into a debt. Earned or withdrawn cash pays it back.
 - A bot command and a purchase in the game at the very same moment both count. Since 26 December 2026 the bot saves only what a command changed, to the account as it is at that moment (`src/utils/economyMerge.js` in the bot).
 
+## Admins
+
+An admin can use commands in the chat (press **T** and type `/`), or the **Admin** page in the menu. Other players do not see the commands, and are never told who used one.
+
+### Making someone an admin
+
+In the public game, admins are chosen by their Discord number, because names can be copied:
+
+1. In Discord, open **Settings**, **Advanced**, and switch on **Developer Mode**.
+2. Right-click the person and choose **Copy User ID**.
+3. In Railway, open `barracks-grand-city`, its service, then **Variables**. Add `ADMINS` with that number and press **Deploy**. Put a comma between several numbers.
+
+The number is not a secret. Someone who runs the city this way can also make others admin while they are playing, with `/admin name`, and take it back with `/unadmin name`.
+
+On your own computer, start the server with `--owner`: whoever plays on that computer is admin. This never works in the public game.
+
+### Commands
+
+| Command | What it does |
+|---|---|
+| `/god` `/fly` `/ghost` `/speed 3` `/jump` | Cannot be hurt, fly, be invisible, run faster, jump higher. The same command again ends it |
+| `/heal` `/armor` `/guns` `/wanted 0` | For yourself, or add a player's name |
+| `/car jeepney` `/fix` | A vehicle beside you; repair the one you drive |
+| `/go plaza` `/go name` `/bring name` | Go to a place or a player, or bring a player (or `all`) to you |
+| `/time 20` `/weather rain` `/gravity moon` | For the whole city. `/weather auto` and `/gravity normal` undo the last two |
+| `/monster` | A giant comes. Whoever helps to beat it gets a share of its money. Again to send it away |
+| `/zombies` | Everyone in the streets becomes a zombie. Again to end it |
+| `/money 5000 name` | Game money. Not in a city that pays in Bcash |
+| `/say text` | A message on everyone's screen |
+| `/freeze` `/free` `/kick` `/ban` `/unban` | Followed by a name |
+| `/help` | All of them |
+
+With Bcash, the giant carries money only once every ten minutes, however often it is called, and its money counts towards the usual limit on what a player can earn in an hour.
+
 ## Names
 
 Members of the Barracks server go by the name they have there, with their clan tag and any emoji in front. The bot sends the name along with the balance, so a new nickname or clan shows the next time someone joins or opens a cash machine, and everyone around sees it change. `[AFK]` is left out, and so are characters that nobody can see. Everyone else picks a name when they create their character, and members do too while the bot cannot be reached.
