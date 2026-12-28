@@ -4,7 +4,7 @@ import type { Game } from './game';
 
 export type Form = (typeof BOOK.heroes)[number]['forms'][number] & { adds?: string[] };
 export type Hero = Omit<(typeof BOOK.heroes)[number], 'forms'> & { forms: Form[] };
-export type Power = (typeof BOOK.powers)[number] & { dmg?: number; reach?: number; wide?: number; lasts?: number; count?: number };
+export type Power = (typeof BOOK.powers)[number] & { dmg?: number; reach?: number; wide?: number; lasts?: number; count?: number; drain?: number; after?: number; goes?: number };
 /** Somebody who is a hero right now. */
 export interface Guise { hero: Hero; form: Form }
 export const HEROES = BOOK.heroes as Hero[], POWERS = new Map((BOOK.powers as Power[]).map((p) => [p.id, p])), PACE = BOOK.pace;
@@ -16,7 +16,7 @@ export function guise(id: unknown, form: unknown): Guise | null { const hero = H
  * Nothing here turns anybody into a hero. That is up to the city, which also checks every power that is used.
  */
 export class Heroes {
-  may: string[] = []; now: Guise | null = null; private can = new Set<string>(); private others = new Map<string, Guise>();
+  may: string[] = []; now: Guise | null = null; /** Set by an admin: nothing hurts them as a hero. */ tough = false; /** How strong, quick and tireless heroes are in this city right now, in percent. */ tune = { ...BOOK.tune }; private can = new Set<string>(); private others = new Map<string, Guise>();
   constructor(private g: Game) {}
   /** The word for who the player is right now, or nothing. */
   get on() { return this.now?.hero.id || ''; }
@@ -26,23 +26,25 @@ export class Heroes {
   slot(key: string) { for (const p of this.can) if (POWERS.get(p)!.key === key) return p; return ''; }
   /** Seconds until this power can be used again. */ rest(power: string) { return Math.max(0, this.rests.get(power) || 0); }
   ready(power: string) { return this.has(power) && !this.rest(power) && this.energy >= POWERS.get(power)!.cost; }
-  tick(dt: number) { this.energy = Math.min(BOOK.most.energy, this.energy + BOOK.refill * dt); for (const [p, s] of this.rests) if (s <= dt) this.rests.delete(p); else this.rests.set(p, s - dt); }
-  /** Use a power, here or towards a spot. Gives back whether there was enough energy for it. The city checks the same thing. */
-  spend(power: string, at?: { x: number; y: number; z: number }) {
+  tick(dt: number) { this.energy = Math.min(BOOK.most.energy, this.energy + BOOK.refill * (this.tune.energy / 100) * dt); for (const [p, s] of this.rests) if (s <= dt) this.rests.delete(p); else this.rests.set(p, s - dt); }
+  /** Use a power, here, towards a spot or at another player. Gives back whether there was enough energy for it. The city checks the same thing. */
+  spend(power: string, at?: { x: number; y: number; z: number }, to?: string) {
     if (!this.has(power) || this.rest(power)) return false; const g = this.g, q = POWERS.get(power)!; if (this.energy < q.cost) { if (!this.rest('')) { this.rests.set('', 2.5); g.hud.toast('Not enough energy yet'); g.audio.dry(); } return false; }
-    this.energy -= q.cost; if (q.wait) this.rests.set(power, q.wait); g.net.send(at ? { t: 'power', p: power, x: at.x, y: at.y, z: at.z } : { t: 'power', p: power }); return true;
+    this.energy -= q.cost; if (q.wait) this.rests.set(power, (q.wait * this.tune.rest) / 100); g.net.send({ t: 'power', p: power, ...(at && { x: at.x, y: at.y, z: at.z }), ...(to && { to }) }); return true;
   }
+  /** Keep something going that takes energy all the time. */
+  drain(power: string, dt: number) { const n = (POWERS.get(power)!.drain || 0) * dt; if (!this.has(power) || this.energy < n + 0.5) return false; this.energy -= n; return true; }
   /** What the city says about a power somebody used. */
-  used(m: any) { if (m.id !== undefined) return; if (typeof m.e === 'number') this.energy = m.e; if (m.p === 'blink') this.g.player.appear(m.ok ? m : null); }
+  used(m: any) { const g = this.g; if (m.id !== undefined) return g.feats?.seen(m); if (typeof m.e === 'number') this.energy = m.e; if (m.p === 'blink') g.player.appear(m.ok ? m : null); if (!m.ok) g.feats?.refused(m.p); else if (m.p === 'sense') g.feats?.warned(m.x, m.z); }
   /** How fast they fly and run, in metres per second, or 0 if they cannot. */
-  get flight() { return this.now && this.has('fly') ? PACE.fly + PACE.flies * this.now.form.might : 0; }
-  get sprint() { return this.now && this.has('run') ? PACE.run + PACE.runs * this.now.form.might : 0; }
+  get flight() { return this.now && this.has('fly') ? (PACE.fly + PACE.flies * this.now.form.might) * (this.tune.speed / 100) : 0; }
+  get sprint() { return this.now && this.has('run') ? (PACE.run + PACE.runs * this.now.form.might) * (this.tune.speed / 100) : 0; }
   /** Legs like lightning, for the ones who run. */
   get legs(): Level | null { const v = this.sprint; return v ? { name: this.now!.form.name, run: v, jog: v * 0.36, push: v * 0.95, brake: v * 1.7, jump: 2, dash: 14 } : null; }
   /** Whether a fall does them no harm. */ get safe() { return ['jump', 'fly', 'run', 'line', 'climb', 'blink'].some((p) => this.can.has(p)); }
   /** Who another player is. */
   of(id: string) { return this.others.get(id) || null; }
-  private take(m: any) { this.may = (Array.isArray(m?.may) ? m.may : []).filter((h: unknown) => HEROES.some((k) => k.id === h)); this.now = guise(m?.on, m?.form); this.can = new Set(this.now && Array.isArray(m?.can) ? m.can.filter((p: string) => POWERS.has(p)) : []); if (!this.now) { this.energy = BOOK.most.energy; this.rests.clear(); } }
+  private take(m: any) { this.tough = m?.tough === true; this.tune = { ...BOOK.tune, ...m?.tune }; this.may = (Array.isArray(m?.may) ? m.may : []).filter((h: unknown) => HEROES.some((k) => k.id === h)); this.now = guise(m?.on, m?.form); this.can = new Set(this.now && Array.isArray(m?.can) ? m.can.filter((p: string) => POWERS.has(p)) : []); if (!this.now) { this.energy = BOOK.most.energy; this.rests.clear(); } }
   /** Coming into the city, or back into it. */
   welcome(m: any) { this.take(m); this.others.clear(); if (m?.others && typeof m.others === 'object') for (const [id, o] of Object.entries<any>(m.others)) { const k = guise(o?.id, o?.form); if (k) this.others.set(id, k); } }
   heard(m: any) {
@@ -52,5 +54,5 @@ export class Heroes {
     else if (fresh.length && !g.admin.on) { H.toast(`You can be ${fresh.join(' and ')} now. ${g.input.touch.on ? 'Choose it in the menu' : `Type /hero ${this.may.at(-1)} in the chat`}`, 'good'); g.audio.ui('star'); } g.menus.redraw?.();
   }
   /** The player has left the city. */
-  reset() { this.may = []; this.now = null; this.energy = BOOK.most.energy; this.rests.clear(); this.can.clear(); this.others.clear(); }
+  reset() { this.may = []; this.now = null; this.energy = BOOK.most.energy; this.rests.clear(); this.can.clear(); this.others.clear(); this.tough = false; this.tune = { ...BOOK.tune }; this.g.feats?.reset(); }
 }

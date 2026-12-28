@@ -10,7 +10,7 @@
     { "id": "lift", "key": "grab", "name": "Super strength", "what": "Lift and throw cars, and hit harder", "cost": 0, "wait": 0 },
     { "id": "heat", "key": "aim", "name": "Eye beams", "what": "Hot beams that follow the camera", "cost": 0, "wait": 0, "drain": 17 },
     { "id": "ice", "key": "reload", "name": "Freezing breath", "what": "Freeze cars and people for a while", "cost": 0, "wait": 0, "drain": 20 },
-    { "id": "xray", "key": "sight", "name": "Far sight", "what": "See cars and people behind walls", "cost": 0, "wait": 0 },
+    { "id": "xray", "key": "sight", "name": "Far sight", "what": "See cars and people behind walls for a while", "cost": 12, "wait": 6, "lasts": 12, "wide": 70 },
     { "id": "dash", "key": "reload", "name": "Dash", "what": "A burst forward that knocks people over", "cost": 10, "wait": 1.2, "dmg": 8, "reach": 14 },
     { "id": "blink", "key": "sight", "name": "Blink", "what": "Vanish and appear where the camera points", "cost": 22, "wait": 3, "reach": 40 },
     { "id": "bolt", "key": "fire", "name": "Energy bolts", "what": "Quick shots from the hands", "cost": 6, "wait": 0.25, "goes": 90, "dmg": 14, "reach": 90 },

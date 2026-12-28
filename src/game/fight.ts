@@ -23,7 +23,7 @@ export class Fight {
   /** Off the ground, including the first instant of a launch. */
   private get aloft() { return this.g.player.stance === 'air' || (this.hang > 0 && this.vy > -2); }
   /** Kept up by the power to fly, so nothing here makes them fall. */
-  private get flying() { return !!this.g.player.cheat?.fly && this.g.player.stance === 'air'; }
+  private get flying() { const p = this.g.player; return (!!p.cheat?.fly || !!p.aloft) && p.stance === 'air'; }
   /** Enemies take turns, so a crowd can be read and dodged. True when this one may swing now. */
   turn() { if (this.calm > 0) return false; this.calm = 0.62; return true; }
   press(kind: 'light' | 'heavy') { this.want = kind; this.wantT = 0.3; }
@@ -68,15 +68,15 @@ export class Fight {
   }
   /** Everyone within reach of a blow takes it. Bystanders are only ever hit on purpose. */
   private land(m: Move, b: Blow) {
-    const g = this.g, p = g.player, W = WEAPONS[p.weapon], s = Math.sin(this.face), c = Math.cos(this.face); let hits = 0, down = 0;
+    const g = this.g, p = g.player, W = WEAPONS[p.weapon], S = g.feats?.fists, s = Math.sin(this.face), c = Math.cos(this.face); /* the fists of somebody who lifts cars send people flying */ if (S) b = { ...b, push: Math.max(b.push, S.shove + 2), lift: Math.max(b.lift || 0, 2.6 + S.shove * 0.25), stop: Math.max(b.stop, 0.09) }; const force = S ? S.dmg : W.dmg; let hits = 0, down = 0;
     for (const n of [...g.npcs, ...g.company.near()]) {
       if (!this.open(n) || ((local(n) ? n.kind === 'ped' || n.peaceful : !g.company.foe(n)) && n !== this.target)) continue; const dx = n.x - p.x, dz = n.z - p.z, d = Math.hypot(dx, dz); if (d > b.reach + 0.3 || Math.abs(n.y - p.y) > (b.drop ? 3 : m.air ? 1.3 : 2.3) || (!b.wide && d > 0.6 && (dx * s + dz * c) / d < (n === this.target ? 0.2 : 0.62))) continue;
-      const big = Math.random() < 0.14, dmg = b.dmg * W.dmg * punchPower() * rand(0.92, 1.08) * (big ? 1.5 : 1), alive = !local(n) || n.state !== 'dead', ux = b.wide && d > 0.3 ? dx / d : s, uz = b.wide && d > 0.3 ? dz / d : c; if (local(n)) n.strike(g, dmg, ux, uz, b); else if (!g.company.strike(n, dmg, ux, uz, b, W.id)) continue; hits++; if (alive && local(n) && n.out) down++; this.combo++; this.comboT = 2.6;
+      const big = Math.random() < 0.14, dmg = S ? S.dmg * clamp(b.dmg, 0.75, 1.3) : b.dmg * W.dmg * punchPower() * rand(0.92, 1.08) * (big ? 1.5 : 1), alive = !local(n) || n.state !== 'dead', ux = b.wide && d > 0.3 ? dx / d : s, uz = b.wide && d > 0.3 ? dz / d : c; if (local(n)) n.strike(g, dmg, ux, uz, b); else if (!g.company.strike(n, dmg, ux, uz, b, S ? 'super' : W.id)) continue; hits++; if (alive && local(n) && n.out) down++; this.combo++; this.comboT = 2.6;
       const y = n.y + (local(n) && n.aloft ? 0.7 : 1.25), hx = n.x - ux * 0.25, hz = n.z - uz * 0.25; g.fx.impact(hx, y, hz, m.glow, b.stop > 0.08 ? 1.6 : 1); g.gore?.wound(hx, y, hz, ux, uz, W.id === 'blade' ? 10 : b.stop > 0.08 ? 7 : 3, n.y); g.audio.strike(b.stop > 0.08, W.id !== 'fists', n.x, n.z); g.hud.strikes.number(n.x + rand(-0.3, 0.3), y + 0.5, n.z + rand(-0.3, 0.3), Math.round(dmg), big || b.stop > 0.1); if (hits > 3) break;
     }
     if (hits) { this.heat = 4; g.hud.strikes.combo(this.combo, m.name); g.freeze(b.stop); g.cam.shake(0.1 + b.stop * 2.4); if (b.stop > 0.08) g.cam.punch(1); if (down && b.stop > 0.08) g.slow(0.35, 0.3); return; }
-    if (g.giant?.ray(p.x, p.y + 1, p.z, s, 0, c, b.reach + 0.7)) { g.giant.strike(b.dmg * W.dmg * punchPower(), p.x + s * b.reach, p.y + 1.5, p.z + c * b.reach, false); g.fx.impact(p.x + s * b.reach, p.y + 1.3, p.z + c * b.reach, m.glow, 1); g.audio.strike(b.stop > 0.08, W.id !== 'fists', p.x, p.z); this.heat = 4; g.freeze(b.stop * 0.6); return; }
-    for (const v of g.vehicles) if (v !== p.vehicle && Math.abs(v.y - p.y) < 2 && v.touch(p.x + s * 0.9, p.z + c * 0.9, 0.3)) { g.streets?.strike(v, W.id === 'fists' ? 1.5 : 6 * b.dmg); v.hurt(W.id === 'fists' ? 1.5 : 6 * b.dmg); g.fx.sparks(p.x + s, p.y + 1, p.z + c, W.id === 'fists' ? 3 : 9, 4); g.audio.crash(4, p.x, p.z); g.freeze(b.stop * 0.5); break; }
+    if (g.giant?.ray(p.x, p.y + 1, p.z, s, 0, c, b.reach + 0.7)) { g.giant.strike(b.dmg * force * (S ? 1 : punchPower()), p.x + s * b.reach, p.y + 1.5, p.z + c * b.reach, false); g.fx.impact(p.x + s * b.reach, p.y + 1.3, p.z + c * b.reach, m.glow, 1); g.audio.strike(b.stop > 0.08, W.id !== 'fists', p.x, p.z); this.heat = 4; g.freeze(b.stop * 0.6); return; }
+    for (const v of g.vehicles) if (v !== p.vehicle && Math.abs(v.y - p.y) < 2 && v.touch(p.x + s * 0.9, p.z + c * 0.9, 0.3)) { const d = S ? S.dmg * 0.7 : W.id === 'fists' ? 1.5 : 6 * b.dmg; g.streets?.strike(v, d); v.hurt(d); if (S && !v.remote) v.body.applyImpulse({ x: s * S.shove * v.spec.mass * 1.4, y: S.shove * v.spec.mass * 0.45, z: c * S.shove * v.spec.mass * 1.4 }, true); g.fx.sparks(p.x + s, p.y + 1, p.z + c, W.id === 'fists' ? 3 : 9, 4); g.audio.crash(4, p.x, p.z); g.freeze(b.stop * 0.5); break; }
   }
   /** Landing from a slam knocks over anyone close by. */
   private quake(m: Move) {

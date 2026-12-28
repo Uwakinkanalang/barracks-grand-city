@@ -33,7 +33,7 @@ export class Vehicle implements VehicleView {
   private p0 = new THREE.Vector3(); private p1 = new THREE.Vector3(); private q0 = new THREE.Quaternion(); private q1 = new THREE.Quaternion(); private pre = new THREE.Vector3();
   private comp = [0, 0, 0, 0]; private spin = 0; private lean = 0; readonly springs: Springs; /** Weight moving on the springs: nose down and to the right are positive, each with its speed. */ private dip = { p: 0, pv: 0, r: 0, rv: 0, spd: 0, h: 0, a: 0, l: 0, who: '' }; private frame = new THREE.Matrix4();
   matrix = new THREE.Matrix4(); wheels = [0, 1, 2, 3].map(() => new THREE.Matrix4()); paint = new THREE.Color(); head = 0; brake = 0; siren = 0; damage = 0; burnt = 0; doors: [number, number] = [0, 0]; /** Someone getting in or out. */ berth: Berth | null = null; private ajar = [0, 0]; /** A passenger has this door in their hand. */ held = [false, false];
-  readonly pos = new THREE.Vector3(); readonly quat = new THREE.Quaternion(); /** Set when another player is driving, or their game looks after it: that game decides where it goes. */ remote = ''; /** Set as well when nobody of flesh and blood is at the wheel. */ ghost: Ghost | null = null; /** The name everyone's game knows it by. */ tag = ''; /** Since when nobody here looks after it. */ parting = 0;
+  readonly pos = new THREE.Vector3(); readonly quat = new THREE.Quaternion(); /** Set when another player is driving, or their game looks after it: that game decides where it goes. */ remote = ''; /** Set as well when nobody of flesh and blood is at the wheel. */ ghost: Ghost | null = null; /** The name everyone's game knows it by. */ tag = ''; /** Since when nobody here looks after it. */ parting = 0; /** Seconds it stays frozen to the spot. */ stiff = 0; /** Not solid while somebody holds it over their head. */ solid = true;
   onCrash: ((dv: number) => void) | null = null;
   constructor(private phys: Physics, readonly spec: VehicleSpec, public color: string, x: number, z: number, heading: number, y?: number) {
     this.springs = SPRINGS[spec.kind]; this.comp.fill(this.springs.sag); const s = spec, yy = y ?? groundHeight(x, z) + 0.02, m = s.mass, moto = s.kind === 'moto', q = { x: 0, y: Math.sin(heading / 2), z: 0, w: Math.cos(heading / 2) };
@@ -86,16 +86,21 @@ export class Vehicle implements VehicleView {
     const cx = up.y * tz - up.z * ty, cy = up.z * tx - up.x * tz, cz = up.x * ty - up.y * tx, off = Math.atan2(cx * fw.x + cy * fw.y + cz * fw.z, up.x * tx + up.y * ty + up.z * tz), want = clamp((this.fallen ? off - this.lay * 1.2 : off) * 9, -5, 5), d = (want - roll) * 0.35; if (!wake && Math.abs(d) < 0.02) return;
     b.setAngvel({ x: w.x + fw.x * d, y: w.y + fw.y * d, z: w.z + fw.z * d }, wake);
   }
+  /** Held by somebody, right there. Nothing bumps into it until it is let go. */
+  carry(x: number, y: number, z: number, heading: number) { const b = this.body; if (this.solid) { this.solid = false; b.setEnabled(false); } b.setTranslation({ x, y, z }, false); b.setRotation({ x: 0, y: Math.sin(heading / 2), z: 0, w: Math.cos(heading / 2) }, false); }
+  /** Out of the hands again, at this speed. */
+  letGo(vx: number, vy: number, vz: number) { const b = this.body, l = Math.hypot(vx, vz); this.solid = true; b.setEnabled(true); b.setLinvel({ x: vx, y: vy, z: vz }, true); b.setAngvel(l > 3 ? { x: (vz / l) * 1.6, y: 0.8, z: (-vx / l) * 1.6 } : { x: 0, y: 0, z: 0 }, true); this.pre.set(vx, vy, vz); this.age = 0; this.calm(); }
   hurt(n: number) { if (this.dead || this.remote) return; this.hp = Math.max(0, this.hp - n / (1 + this.armorLv * 0.2)); }
 
   /** Apply suspension and tyre forces. Call once before each physics step. */
   preStep(precise: boolean) {
     if (this.remote) return;
-    this.p0.copy(this.p1); this.q0.copy(this.q1); const b = this.body, s = this.spec, idle = this.driver === 'none';
+    this.p0.copy(this.p1); this.q0.copy(this.q1); const b = this.body, s = this.spec, idle = this.driver === 'none'; if (!this.solid) { this.pre.set(0, 0, 0); this.slip = this.grounded = 0; return; }
+    if (this.stiff > 0) { this.stiff -= STEP; const k = Math.exp(-5 * STEP), n = b.linvel(), a = b.angvel(); b.setLinvel({ x: n.x * k, y: n.y, z: n.z * k }, true); b.setAngvel({ x: a.x * k, y: a.y * k, z: a.z * k }, true); }
     if (idle && b.isSleeping()) { this.pre.set(0, 0, 0); this.slip = 0; return; }
     const v = b.linvel(), w = b.angvel(), q = this.q1, p = this.p1, m = s.mass, dt = STEP, moto = s.kind === 'moto', com = Math.min(0.42, s.ht * 0.3);
     const R = (x: number, y: number, z: number, o: THREE.Vector3) => o.set(x, y, z).applyQuaternion(q);
-    const up = R(0, 1, 0, new THREE.Vector3()), C = R(0, com, 0.05, new THREE.Vector3()).add(p), top = s.top * (1 + this.engineLv * 0.07), sp = Math.abs(this.speed), alive = !this.dead && !this.sunk, thr = alive ? this.throttle : 0;
+    const up = R(0, 1, 0, new THREE.Vector3()), C = R(0, com, 0.05, new THREE.Vector3()).add(p), top = s.top * (1 + this.engineLv * 0.07), sp = Math.abs(this.speed), alive = !this.dead && !this.sunk && this.stiff <= 0, thr = alive ? this.throttle : 0;
     this.steerNow = damp(this.steerNow, clamp(this.steer, -1, 1) * steerLimit(s, sp), 14, dt);
     const SAG = this.springs.sag, k = (m * GRAV) / (4 * SAG), c = 2 * this.springs.damp * Math.sqrt((k * m) / 4), bar = this.springs.bar * k, track = moto ? 0.24 : s.wid / 2 - s.ww / 2 - 0.02; let contacts = 0, slip = 0; const pt = vA, wake = !idle;
     if (this.fallen) { this.steerNow = damp(this.steerNow, 0.3, 4, dt); this.lean = damp(this.lean, 0, 9, dt); this.brake = 0; this.grounded = 0; this.slip = 0; this.comp.fill(SAG); this.calm(); this.balance(up, R(0, 0, 1, new THREE.Vector3()), !b.isSleeping()); const f = Math.max(0, 1 - (7 * dt) / Math.max(0.05, Math.hypot(v.x, v.z))); if (this.y < groundHeight(this.x, this.z, this.y + 1) + 0.5) { const n = b.linvel(); b.setLinvel({ x: n.x * f, y: n.y, z: n.z * f }, false); const a = b.angvel(); b.setAngvel({ x: a.x, y: a.y * 0.94, z: a.z }, false); } const n = b.linvel(); this.pre.set(n.x, n.y, n.z); return; }
@@ -123,7 +128,7 @@ export class Vehicle implements VehicleView {
   /** Read back the result and turn sudden velocity changes into damage. */
   postStep() {
     if (this.remote) return;
-    const sleeping = this.driver === 'none' && this.body.isSleeping(); if (sleeping && this.age > 1) return; this.sync(); this.age += STEP; this.rock(STEP);
+    const sleeping = this.solid && this.driver === 'none' && this.body.isSleeping(); if (sleeping && this.age > 1) return; this.sync(); this.age += STEP; this.rock(STEP);
     const dv = Math.hypot(this.vx - this.pre.x, (this.vy - this.pre.y) * 0.5, this.vz - this.pre.z); if (dv > 2.4 && this.age > 0.5) { this.hurt((dv - 1.6) * 2.3); this.onCrash?.(dv); }
     if (this.spec.kind === 'moto' && !this.fallen && this.age > 0.5 && (dv > (this.driver === 'none' ? 3 : 8) || this.up < 0.4)) { const r = this.body.rotation(), lx = 1 - 2 * (r.y * r.y + r.z * r.z), ly = 2 * (r.x * r.y + r.w * r.z); this.lay = Math.abs(ly) > 0.05 ? Math.sign(ly) : this.steerNow * lx < 0 ? 1 : -1; this.fallen = true; this.throttle = this.steer = 0; }
     this.flipped = this.up < 0.25 && Math.abs(this.speed) < 3 ? this.flipped + STEP : 0; this.damage = clamp01(1 - this.health); this.spin += (this.speed / this.spec.wr) * STEP;
