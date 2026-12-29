@@ -13,7 +13,7 @@ import type { Pen } from './petshop';
 import type { Appliance } from './ware';
 
 type ShopKind = 'store' | 'gun' | 'clothes' | 'food' | 'hq';
-export type RoomKind = ShopKind | 'studio' | 'loft' | 'house' | 'pent' | 'gym' | 'kitchen' | 'arcade' | 'club' | 'salon' | 'lobby' | 'hall' | 'inn' | 'suite' | 'pets';
+export type RoomKind = ShopKind | 'studio' | 'loft' | 'house' | 'pent' | 'gym' | 'kitchen' | 'arcade' | 'club' | 'salon' | 'lobby' | 'hall' | 'inn' | 'suite' | 'pets' | 'flats';
 interface Stand { x: number; z: number; h: number }
 /** Two door leaves that slide apart, in a wall that faces `rot`. */
 export interface Slide { id: string; x: number; z: number; rot: number; /** How wide the opening is. */ w: number; leaves: T.Object3D[]; /** 0 shut, 1 open. */ open: number }

@@ -3,12 +3,12 @@ import { spot } from '../src/world/barrio';
 import { generateCity, type PoiType } from '../src/world/citymap';
 import { outside, quarterAt, riverDepth, roadGap } from '../src/world/land';
 import { Nav } from '../src/world/nav';
-import { HOMES, homeOf } from '../src/game/economy';
+import { HOMES, doorOf, homeOf } from '../src/game/economy';
 
 const city = generateCity(), nav = new Nav(city), far = city.pois.filter((p) => outside(p.x, p.z)), of = (t: PoiType) => far.filter((p) => p.type === t);
 describe('addresses all over Metro Manila', () => {
   it('leave the homes that people already own as they were', () => { expect(HOMES.slice(0, 5).map((h) => [h.id, h.price, h.room])).toEqual([['lodge', 1200, 'studio'], ['loft', 14000, 'loft'], ['bungalow', 38000, 'house'], ['ridge', 92000, 'house'], ['spire', 260000, 'pent']]); });
-  it('give every home for sale a front door', () => { expect(new Set(HOMES.map((h) => h.id)).size).toBe(HOMES.length); for (const h of HOMES) expect(city.pois.filter((p) => p.id === h.id && p.type === 'home').length, h.id).toBe(1); for (const p of city.pois) if (p.type === 'home') expect(homeOf(p.id), p.id).toBeTruthy(); });
+  it('give every home for sale a front door', () => { expect(new Set(HOMES.map((h) => h.id)).size).toBe(HOMES.length); for (const h of HOMES) expect(city.pois.filter((p) => p.id === doorOf(h.id) && p.type === (h.flat ? 'flats' : 'home')).length, h.id).toBe(1); for (const p of city.pois) if (p.type === 'home') expect(homeOf(p.id), p.id).toBeTruthy(); });
   it('offer rooms, apartments, houses and condos in many quarters', () => {
     expect(HOMES.length).toBeGreaterThanOrEqual(24); const kinds = new Map<string, number>(); for (const h of HOMES) kinds.set(h.kind, (kinds.get(h.kind) || 0) + 1); for (const k of ['Room', 'Apartment', 'House', 'Condo', 'Penthouse']) expect(kinds.get(k) || 0, k).toBeGreaterThanOrEqual(2);
     expect(new Set(of('home').map((p) => quarterAt(p.x, p.z))).size).toBeGreaterThanOrEqual(12);

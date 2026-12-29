@@ -23,6 +23,10 @@ export function dress(m: MeshBuilder, b: Building, rng: Rng, gh: number, floors:
     for (const [ox, oz, w, d] of [[0, b.d / 2 - 0.1, b.w + 0.64, 0.62], [0, -b.d / 2 + 0.1, b.w + 0.64, 0.62], [b.w / 2 - 0.1, 0, 0.62, b.d - 0.4], [-b.w / 2 + 0.1, 0, 0.62, b.d - 0.4]]) m.box(b.x + ox, top + 0.8, b.z + oz, w, 0.12, d, light, { layer: F.plain, bottom: true, hold: 'firm' });
     if (b.layer === F.stone) { ring(top - 0.95, 0.24, 0.16, light); ring(top - 0.71, 0.3, 0.34, light, 'ledge'); ring(top - 0.41, 0.16, 0.52, light, 'ledge'); } else if (b.layer === F.brick) { ring(top - 0.62, 0.2, 0.14, light); ring(top - 0.42, 0.2, 0.34, light, 'ledge'); for (const i of [0, 1]) for (let u = -b.w / 2 + 0.4; u <= b.w / 2 - 0.3; u += 1.25) on(i, u, top - 0.86, 0.17, 0.44, 0.26, light); }
   }
+  if (b.entry) { // the way into an apartment building: two leaves with glass, a step, a roof over it, and a tile for every room
+    const white = '#f3f1ea', y = b.y; on(0, 0, y, 2.62, 2.72, 0.12, white); on(0, 0, y + 0.02, 2.22, 2.3, 0.15, '#2b2320'); for (const e of [-1, 1]) { on(0, e * 0.55, y + 0.04, 1.04, 2.24, 0.19, b.entry); on(0, e * 0.55, y + 0.98, 0.66, 1.06, 0.205, '#33434d'); on(0, e * 0.55, y + 1.5, 0.7, 0.035, 0.215, b.entry); on(0, e * 0.55, y + 0.2, 0.7, 0.58, 0.205, shade(b.entry, 0.8)); on(0, e * 0.11, y + 0.92, 0.045, 0.46, 0.26, '#d8b45a'); on(0, e * 1.62, y + 1.72, 0.2, 0.42, 0.2, '#ffe2b0'); on(0, e * 1.62, y + 1.66, 0.26, 0.06, 0.24, '#2b2320'); }
+    ['#b8453a', '#2f7f86', '#d8a43a', '#4d7a4a', '#7a4a78', '#c9713a', '#3a5f94', '#a8486a', '#5f8a3f', '#4a4f8a'].forEach((c, i) => on(0, (i - 4.5) * 0.22, y + 2.43, 0.17, 0.17, 0.15, c)); on(0, 0, y - 0.02, 3.4, 0.14, 0.9, '#b4afa4', F.plain, 0, 'ledge'); on(0, 0, y + 2.78, 3.7, 0.14, 1.25, white, F.plain, 0, 'ledge'); on(0, 0, y + 2.74, 3.8, 0.06, 1.3, b.entry);
+  }
   // Upper floors.
   const sill = (w: number, at: number, h: number, d: number, c: string) => { for (let f = 0; f < floors; f++) each((i, u) => on(i, u, y0 + f * fh + at * fh, w, h, d, c)); };
   switch (b.layer) {

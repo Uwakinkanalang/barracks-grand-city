@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { newProfile, profile } from '../src/core/store';
-import { HOMES, WORK } from '../src/game/economy';
+import { HOMES, WORK, doorOf } from '../src/game/economy';
 import { Tasks, ZONE } from '../src/game/tasks';
 import { address } from '../src/net/net';
 import { generateCity } from '../src/world/citymap';
@@ -9,7 +9,7 @@ import { Nav } from '../src/world/nav';
 beforeEach(() => profile.setState(newProfile(), true));
 describe('places to live and work', () => {
   const city = generateCity(), nav = new Nav(city);
-  it('has a door you can stand at for every home, business, the gym and the freight yard', () => { for (const id of [...HOMES.map((h) => h.id), ...Object.keys(WORK), 'gym']) { const q = city.pois.find((p) => p.id === id); expect(q, id).toBeTruthy(); expect(nav.inside(q!.x, q!.z, 0.3), id).toBe(false); } });
+  it('has a door you can stand at for every home, business, the gym and the freight yard', () => { for (const id of [...HOMES.map((h) => doorOf(h.id)), ...Object.keys(WORK), 'gym']) { const q = city.pois.find((p) => p.id === id); expect(q, id).toBeTruthy(); expect(nav.inside(q!.x, q!.z, 0.3), id).toBe(false); } });
   it('keeps doors far enough apart that two never answer at once', () => { const P = city.pois.filter((p) => ['home', 'gym', 'work', 'property'].includes(p.type)); for (const a of P) for (const b of city.pois) if (a !== b) expect(Math.hypot(a.x - b.x, a.z - b.z), a.id + ' and ' + b.id).toBeGreaterThan(5); });
 });
 describe('timed actions', () => {

@@ -75,14 +75,21 @@ export function collectIncome(id: string): number {
 }
 // ---------------------------------------------------------------- homes
 export type RoomStyle = 'studio' | 'loft' | 'house' | 'pent';
-export interface HomeDef { id: string; name: string; kind: string; price: number; room: RoomStyle; blurb: string; /** Different missions to finish before it is for sale, so money alone does not buy the best homes. */ needs?: number; /** How it is painted when first sold. */ wall: number; accent: number }
+export interface HomeDef { id: string; name: string; kind: string; price: number; room: RoomStyle; blurb: string; /** Different missions to finish before it is for sale, so money alone does not buy the best homes. */ needs?: number; /** How it is painted when first sold. */ wall: number; accent: number; /** The building it is a room in, and its number there. Only one person can have such a room, and everyone only one of them. */ flat?: string; no?: number }
 export const HOMES = LIFE.homes as HomeDef[];
 export const homeOf = (id: string) => HOMES.find((h) => h.id === id);
+/** Whose front door on the street leads to a home: its own, or that of the building it is a room in. */
+export const doorOf = (id: string) => homeOf(id)?.flat || id;
+export const roomsIn = (flat: string) => HOMES.filter((h) => h.flat === flat);
+/** Whether a place on the map is the player's own home, business or apartment building. */
+export const isMine = (q: { id: string; type: string }) => { const s = profile.getState(); return q.type === 'home' ? !!s.homes[q.id] : q.type === 'property' ? !!s.properties[q.id] : q.type === 'flats' && roomsIn(q.id).some((h) => s.homes[h.id]); };
 export const resale = (h: HomeDef) => Math.round(h.price * LIFE.resale);
 /** Why a home is not for sale to this player yet, or nothing if it is. */
-export const homeLock = (id: string) => { const n = homeOf(id)?.needs || 0, done = profile.getState().missions.length; return done < n ? `Finish ${n} different missions first. You have done ${done}.` : ''; };
+export const homeLock = (id: string) => { const h = homeOf(id), n = h?.needs || 0, s = profile.getState(), done = s.missions.length, other = h?.flat && roomsIn(h.flat).find((q) => q.id !== id && s.homes[q.id]); if (other) return `One room each. Yours is room ${other.no}; sell it first.`; return done < n ? `Finish ${n} different missions first. You have done ${done}.` : ''; };
 export function buyHome(id: string): boolean { const h = homeOf(id); if (!h || homeLock(id) || profile.getState().homes[id] || !spend(h.price, h.name, 'home', id)) return false; profile.setState((s) => ({ homes: { ...s.homes, [id]: { wall: h.wall, accent: h.accent, open: 'ask' } } })); return true; }
 export function sellHome(id: string): number { const h = homeOf(id), s = profile.getState(); if (!h || !s.homes[id]) return 0; const { [id]: _, ...rest } = s.homes, n = resale(h); profile.setState({ homes: rest, ...(teller.live ? {} : { cash: s.cash + n }), ledger: entry('Sold ' + h.name, n) }); teller.post('sell', n, 'Sold ' + h.name, id); return n; }
+/** A home that somebody else got first: gone again, and every peso back. With an account the city keeps the money, so only the home goes. */
+export function undoHome(id: string): boolean { const h = homeOf(id), s = profile.getState(); if (!h || !s.homes[id]) return false; const { [id]: _, ...rest } = s.homes; profile.setState({ homes: rest, ...(teller.live ? {} : { cash: s.cash + h.price, ledger: entry('Returned for ' + h.name, h.price) }) }); return true; }
 export function setHome(id: string, k: Partial<HomeState>) { const h = profile.getState().homes[id]; if (h) profile.setState((s) => ({ homes: { ...s.homes, [id]: { ...h, ...k } } })); }
 
 // ---------------------------------------------------------------- hotels

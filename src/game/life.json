@@ -63,7 +63,17 @@
     { "id": "anahaw", "wall": 7, "accent": 9, "name": "Anahaw Bungalow", "kind": "House", "price": 22000, "room": "house", "blurb": "Built-in fans. The leaves, not the electric kind." },
     { "id": "kawayan", "wall": 0, "accent": 4, "name": "Kawayan Bungalow", "kind": "House", "price": 22500, "room": "house", "blurb": "Bends in a storm, comes back in the morning." },
     { "id": "mabolo", "wall": 5, "accent": 11, "name": "Mabolo Bungalow", "kind": "House", "price": 25000, "room": "house", "blurb": "Quiet corner, if the karaoke next door is resting." },
-    { "id": "lansones", "wall": 10, "accent": 6, "name": "Lansones Bungalow", "kind": "House", "price": 22500, "room": "house", "blurb": "Always one more visitor than there are chairs." }
+    { "id": "lansones", "wall": 10, "accent": 6, "name": "Lansones Bungalow", "kind": "House", "price": 22500, "room": "house", "blurb": "Always one more visitor than there are chairs." },
+    { "id": "pinto1", "flat": "pinto", "no": 1, "wall": 2, "accent": 3, "name": "Sampung Pinto, room 1", "kind": "Room", "price": 4200, "room": "studio", "blurb": "First door on the left, so everyone says hello." },
+    { "id": "pinto2", "flat": "pinto", "no": 2, "wall": 5, "accent": 1, "name": "Sampung Pinto, room 2", "kind": "Room", "price": 4200, "room": "studio", "blurb": "The guitar next door only plays old love songs." },
+    { "id": "pinto3", "flat": "pinto", "no": 3, "wall": 7, "accent": 4, "name": "Sampung Pinto, room 3", "kind": "Room", "price": 4200, "room": "studio", "blurb": "Morning light, and a neighbour who bakes." },
+    { "id": "pinto4", "flat": "pinto", "no": 4, "wall": 0, "accent": 6, "name": "Sampung Pinto, room 4", "kind": "Room", "price": 4200, "room": "studio", "blurb": "The last tenant left a very good chair." },
+    { "id": "pinto5", "flat": "pinto", "no": 5, "wall": 9, "accent": 2, "name": "Sampung Pinto, room 5", "kind": "Room", "price": 4200, "room": "studio", "blurb": "Quiet, except on karaoke Fridays." },
+    { "id": "pinto6", "flat": "pinto", "no": 6, "wall": 3, "accent": 8, "name": "Sampung Pinto, room 6", "kind": "Room", "price": 4200, "room": "studio", "blurb": "You can smell what everybody has for dinner." },
+    { "id": "pinto7", "flat": "pinto", "no": 7, "wall": 11, "accent": 5, "name": "Sampung Pinto, room 7", "kind": "Room", "price": 4200, "room": "studio", "blurb": "Somebody painted the ceiling once. Nobody knows why." },
+    { "id": "pinto8", "flat": "pinto", "no": 8, "wall": 6, "accent": 0, "name": "Sampung Pinto, room 8", "kind": "Room", "price": 4200, "room": "studio", "blurb": "The best signal in the whole building." },
+    { "id": "pinto9", "flat": "pinto", "no": 9, "wall": 1, "accent": 9, "name": "Sampung Pinto, room 9", "kind": "Room", "price": 4200, "room": "studio", "blurb": "At the end of the hall, far from the stairs." },
+    { "id": "pinto10", "flat": "pinto", "no": 10, "wall": 8, "accent": 7, "name": "Sampung Pinto, room 10", "kind": "Room", "price": 4200, "room": "studio", "blurb": "Last door, best view, longest walk with groceries." }
   ],
   "hotels": [
     {"id":"inn1","name":"Biyahero Inn","night":90,"room":"inn","blurb":"Clean sheets and a fan with two speeds: off and typhoon.","plus":"suite","floors":3,"paint":"#e9dcc4","cloth":"#8f5f2e"},

@@ -43,11 +43,11 @@ export const F = { glass: 0, darkGlass: 1, ribbon: 2, brick: 3, stucco: 4, deco:
 
 export interface Building {
   x: number; z: number; w: number; d: number; h: number; y: number; layer: number; ground: number; tint: string; seed: number;
-  roof: 'flat' | 'gable' | 'none' | 'parapet'; solid: boolean; block: number; ac: boolean; /** The wall with the shop's name on it: 0 faces +z, 1 faces -z. */ front?: 0 | 1;
+  roof: 'flat' | 'gable' | 'none' | 'parapet'; solid: boolean; block: number; ac: boolean; /** The wall with the shop's name on it: 0 faces +z, 1 faces -z. */ front?: 0 | 1; /** Has a wide front door of this colour in the middle of its +z side. */ entry?: string;
 }
 export type PropType = 'lamp' | 'palm' | 'tree' | 'bush' | 'bench' | 'bin' | 'hydrant' | 'cone' | 'dumpster' | 'container' | 'tank' | 'pump' | 'barrel' | 'crate' | 'umbrella' | 'fence' | 'hedge' | 'barrier' | 'antenna' | 'watertower' | 'newsbox' | 'planter' | 'table' | 'lounger' | 'pole' | 'trafo' | 'drum' | 'cart' | 'monobloc' | 'laundry' | 'watertank' | 'atm';
 export interface Prop { type: PropType; x: number; y: number; z: number; rot: number; s: number; c?: string; len?: number; /** Stands in the wider city. */ out?: boolean }
-export type PoiType = 'hq' | 'gun' | 'clothes' | 'food' | 'store' | 'dealer' | 'garage' | 'police' | 'hospital' | 'property' | 'atm' | 'mission' | 'npc' | 'home' | 'hotel' | 'gym' | 'work' | 'court' | 'station' | 'salon' | 'event' | 'pets';
+export type PoiType = 'hq' | 'gun' | 'clothes' | 'food' | 'store' | 'dealer' | 'garage' | 'police' | 'hospital' | 'property' | 'atm' | 'mission' | 'npc' | 'home' | 'hotel' | 'gym' | 'work' | 'court' | 'station' | 'salon' | 'event' | 'pets' | 'flats';
 export interface Poi { id: string; type: PoiType; name: string; x: number; z: number; rot: number; /** One of many alike: on a map only close by, or once it is somebody's own. */ quiet?: boolean }
 export interface Slot { x: number; z: number; rot: number; pool: 'street' | 'lot' | 'work' | 'lux' | 'side' | 'toda' | 'motor' }
 export interface SignDef { text: string; x: number; y: number; z: number; rot: number; w: number; h: number; color: string; style: 'neon' | 'board' | 'road' | 'ad' | 'plate'; /** Hangs out over the pavement and is read from both sides. */ blade?: boolean; /** Drawn with a little less detail, to leave room for the others. */ small?: boolean }
@@ -489,6 +489,7 @@ export function generateCity(seed = 7741): CityData {
   door('loft', 'home', 'Kamuning Lofts', blockX(3) - 22, blockZ(1) + LOT_HALF + 1.3, 0); sign('KAMUNING LOFTS', blockX(3) - 22, 5.4, blockZ(1) + LOT_HALF + PROUD, 0, 5.6, 0.8, '#ffb020');
   door('bungalow', 'home', 'Sampaguita Bungalow', blockX(1) - LOT_HALF + 31, blockZ(2) + 25, 0); door('ridge', 'home', 'Katipunan Ridge House', blockX(1) - LOT_HALF + 31, blockZ(0) + 25, 0);
   for (const [c, r, ids] of VILLAGE) { const l = buildings.filter((b) => b.block === r * NX + c && b.ground !== F.garage); ids.split(' ').forEach((id, i) => { const b = l[i], s = i < 3 ? -1 : 1, h = LIFE.homes.find((q) => q.id === id); if (!h) return; door(id, 'home', h.name, b.x, b.z + s * (b.d / 2 + 1.5), s > 0 ? 0 : Math.PI); pois[pois.length - 1].quiet = true; signs.push({ text: h.name.replace(/ (House|Bungalow)$/, '').toUpperCase(), x: b.x, y: b.y + 2.42, z: b.z + s * (b.d / 2 + 0.585), rot: s > 0 ? 0 : Math.PI, w: 1.15, h: 0.32, color: '#f2e6c8', style: 'plate' }); }); }
+  { const b = buildings.filter((q) => q.block === 2 * NX + 2).reduce((p, q) => (q.w * q.d * q.h >= p.w * p.d * p.h && q.z >= p.z ? q : p)), z = b.z + b.d / 2; b.entry = '#8a3a2a'; door('pinto', 'flats', 'Sampung Pinto', b.x, z + 1.4, 0); signs.push({ text: 'SAMPUNG PINTO', x: b.x, y: b.y + 3.36, z: z + PROUD, rot: 0, w: 4.6, h: 0.66, color: '#ffb25a', style: 'neon', small: true }); } // the apartment with ten rooms
   door('spire', 'home', 'Tala Tower', blockX(4) + 8, blockZ(3) + 27.4, 0); door('freight', 'work', 'Bodega Freight', blockX(4) + 6, blockZ(0) + 1.5, 0);
   // Cash machines sit against building fronts across the map.
   [[3, 3, 1, 14], [1, 3, -1, 12], [4, 5, 1, 0], [7, 2, 1, 18], [3, 6, -1, 0], [2, 0, 1, 0], [6, 6, -1, 10], [0, 4, 1, 10]].forEach(([c, r, s, o], k) =>

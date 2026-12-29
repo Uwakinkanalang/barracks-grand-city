@@ -10,6 +10,7 @@ import { Pieces, TURN, into, type Coat, type Face, type Fixed, type Fixture, typ
 import { petshop } from './petshop';
 import { salon } from './salon';
 import { hall, inn, lobby, suite } from './hotelrooms';
+import { flatshall } from './flatshall';
 import { wallTv } from './screens';
 import { HINGE, OPEN, spotOn, ware } from './ware';
 import { PAN } from '../render/chores';
@@ -188,7 +189,7 @@ const MAKE: Partial<Record<RoomKind, (p: Physics, x: number) => Place>> = {
     const T = [[-5.2, 1.2], [-2.0, 1.9], [1.0, 2.6]]; T.forEach(([x, z], i) => { K.cyl(X + x, 0, z, 0.3, 0.03, '#1a1420'); K.cyl(X + x, 0.03, z, 0.035, 0.7, '#8a8f98', { seg: 10 }); K.cyl(X + x, 0.72, z, 0.46, 0.035, '#2b2233', { seg: 24 }); G.cyl(X + x, 0.756, z, 0.05, 0.1, '#ffb0d8', { r1: 0.035, seg: 10 }); p.solid(x, z, 0.8, 0.8, 0.75); p.under(x, z, 0.9, 0.9); for (const s of [-1, 1]) p.chair(x + s * 0.78, z, s > 0 ? -Math.PI / 2 : Math.PI / 2, '#8a8f98'); p.spot('t' + (i + 1), x, z + 0.85, Math.PI); }); p.sofa(5.6, 4.6, 2.8, Math.PI); p.sofa(-6.2, 4.6, 2, Math.PI); K.ball(X + 4.65, 3.4, -1.3, 0.3, '#d8dce4'); K.cyl(X + 4.65, 3.7, -1.3, 0.01, 0.5, '#8a8f98', { seg: 5 }); for (const [x, c] of [[-6, '#ff3d9a'], [-1.2, '#25e0ff'], [2.6, '#a86aff'], [6.6, '#ff3d9a']] as [number, string][]) G.box(X + x, 4.0, 1.4, 0.05, 0.05, 6, c, { bottom: true });
     p.spot('bar', -3.6, -3.72, 0); p.spot('sink', -5.6, -3.72, 0); p.room.folk = [{ x: X - 5.98, z: 1.2, h: Math.PI / 2 }, { x: X - 1.22, z: 1.9, h: -Math.PI / 2 }, { x: X + 1.78, z: 2.6, h: -Math.PI / 2 }]; p.room.dance = [{ x: X + 3.4, z: -1.6, h: 2.6 }, { x: X + 4.9, z: -0.8, h: -2.9 }, { x: X + 6.2, z: -1.7, h: -2.4 }]; p.screen(4.6, 2.5, -5.5, 2.5, 0, [4.5, -2.6]); return p;
   },
-  salon, lobby, hall, inn, suite, pets: petshop,
+  salon, lobby, hall, inn, suite, pets: petshop, flats: flatshall,
 };
 
 /** Homes, the gym and the workplaces: separate rooms far off the map, like the shops. Each is furnished the first time someone walks in. */

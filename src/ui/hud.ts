@@ -2,7 +2,7 @@ import { clamp01, clockText, esc, money, wrapAngle } from '../core/math';
 import { profile, settings } from '../core/store';
 import { WIN } from '../../server/hoops.mjs';
 import { WEAPONS } from '../game/combat';
-import { cashName } from '../game/economy';
+import { cashName, isMine } from '../game/economy';
 import { foe, ranks, type Finish } from '../game/bulkan';
 import type { Game } from '../game/game';
 import { IDEAL, MAX, PERFECT } from '../game/hoops';
@@ -67,7 +67,7 @@ export class Hud {
   /** Everything worth showing on a map, the most important last so that it lies on top. */
   blips(): Blip[] {
     const g = this.g, p = g.player, a: Blip[] = [], put = (q: { x: number; z: number }, s: Sign, size: number, edge = false) => a.push({ x: q.x, z: q.z, mark: s.mark, color: s.color, size, edge }), o = (q: { x: number; z: number }, mark: Mark, color: string, size: number, edge = false) => put(q, { mark, color }, size, edge), P = profile.getState();
-    const quiet: Blip[] = [], here = p.interior ? g.returnTo : p; for (const q of [...g.city.pois].sort((u, v) => +(v.type === 'atm') - +(u.type === 'atm') || +(u.type === 'hq') - +(v.type === 'hq'))) { const mine = q.type === 'home' ? !!P.homes[q.id] : q.type === 'property' && !!P.properties[q.id], s = poiMark(q, mine); if (s && q.quiet && !mine) quiet.push({ x: q.x, z: q.z, mark: s.mark, color: s.color, size: 5, quiet: true, away: quietNow(q, mine, here) }); else if (s) put(q, s, q.type === 'atm' ? 5.6 : q.type === 'hq' ? 8.4 : 7.2, q.type === 'hq'); }
+    const quiet: Blip[] = [], here = p.interior ? g.returnTo : p; for (const q of [...g.city.pois].sort((u, v) => +(v.type === 'atm') - +(u.type === 'atm') || +(u.type === 'hq') - +(v.type === 'hq'))) { const mine = isMine(q), s = poiMark(q, mine); if (s && q.quiet && !mine) quiet.push({ x: q.x, z: q.z, mark: s.mark, color: s.color, size: 5, quiet: true, away: quietNow(q, mine, here) }); else if (s) put(q, s, q.type === 'atm' ? 5.6 : q.type === 'hq' ? 8.4 : 7.2, q.type === 'hq'); }
     if (!g.missions.active) for (const m of g.missions.available()) { const main = m.kind === 'Story' || m.kind === 'Vehicle'; put(m, missionMark(m.kind), 8, main); }
     const key = a.map((q) => q.mark + q.x.toFixed() + q.z.toFixed()).join(); if (key !== this.near) { this.near = key; this.apart = spread(a.map((q) => ({ x: q.x, y: q.z, r: q.size * 0.9 }))); } a.forEach((q, i) => { q.x = this.apart[i].x; q.z = this.apart[i].y; }); a.unshift(...quiet); // neighbours step aside for each other, always by the same amount
     if (g.lastOwned && g.lastOwned !== p.vehicle) o(g.lastOwned, 'car', '#35c2b0', 7); for (const v of g.missions.active?.run.cars || []) if (v.brain) o(v, 'race', '#ff6a9a', 6.2);

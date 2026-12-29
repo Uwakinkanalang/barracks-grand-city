@@ -1,0 +1,47 @@
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { newProfile, profile } from '../src/core/store';
+import { HOMES, buyHome, doorOf, earn, homeLock, homeOf, isMine, roomsIn, sellHome } from '../src/game/economy';
+import { findPlace } from '../src/game/commands';
+import { Flats } from '../src/game/flats';
+import { Life } from '../src/game/life';
+import { LEGEND, poiMark } from '../src/ui/marks';
+import { NX, blockZ, generateCity } from '../src/world/citymap';
+import { Nav } from '../src/world/nav';
+import { clear, furnish, walkable } from './rooms';
+
+const city = generateCity(), nav = new Nav(city), door = city.pois.find((p) => p.type === 'flats')!, ROOMS = roomsIn('pinto');
+beforeEach(() => profile.setState({ ...newProfile(), cash: 50000 }, true));
+describe('the large apartment in Quezon City', () => {
+  it('stands where the picture shows it, with its door on the street and its name above', () => { const b = city.buildings.filter((q) => q.block === 2 * NX + 2).sort((p, q) => Math.hypot(p.x - door.x, p.z - door.z) - Math.hypot(q.x - door.x, q.z - door.z))[0]; expect(b.w * b.d * b.h).toBeGreaterThan(14000); expect(Math.abs(door.x - b.x)).toBeLessThan(1); expect(door.z).toBeGreaterThan(blockZ(2) + 30); expect(Math.abs(Math.abs(door.z - b.z) - b.d / 2)).toBeLessThan(2.5); expect(nav.inside(door.x, door.z, 0.3)).toBe(false); expect(city.signs.some((s) => /SAMPUNG PINTO/.test(s.text) && Math.hypot(s.x - door.x, s.z - door.z) < 4)).toBe(true); });
+  it('has ten rooms, numbered one to ten, all behind that one door', () => { expect(ROOMS.map((h) => h.no)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]); for (const h of ROOMS) { expect(doorOf(h.id)).toBe(door.id); expect(h.room).toBe('studio'); expect(h.price).toBe(ROOMS[0].price); expect(city.pois.some((p) => p.id === h.id)).toBe(false); } expect(doorOf('lodge')).toBe('lodge'); });
+  it('has a symbol of its own that turns green for who lives there, and can be found by admins', () => { const m = poiMark(door, false)!; expect(poiMark(door, true)!.color).not.toBe(m.color); expect(LEGEND.some((l) => /apartment/i.test(l.text) && l.marks.some((q) => q.mark === m.mark))).toBe(true); expect(isMine(door)).toBe(false); expect(buyHome('pinto4')).toBe(true); expect(isMine(door)).toBe(true); expect(findPlace(city.pois, 'apartment', { x: 0, z: 0 })!.id).toBe('pinto'); });
+});
+describe('one room each', () => {
+  it('nobody can buy a second room, until the first is sold', () => { expect(buyHome('pinto3')).toBe(true); expect(homeLock('pinto7')).toMatch(/room 3/i); expect(buyHome('pinto7')).toBe(false); expect(homeLock('lodge')).toBe(''); expect(buyHome('lodge')).toBe(true); sellHome('pinto3'); expect(homeLock('pinto7')).toBe(''); expect(buyHome('pinto7')).toBe(true); expect(Object.keys(profile.getState().homes).sort()).toEqual(['lodge', 'pinto7']); });
+  it('costs what someone can earn on their first days', () => { expect(ROOMS[0].price).toBeLessThan(6000); earn(1); expect(homeOf('pinto1')!.price).toBeGreaterThan(1200); expect(HOMES.length).toBe(72); });
+});
+
+type Said = Record<string, { text: string; act: () => void }>;
+/** Someone in the building, standing at a named spot, with neighbours in some of the rooms. */
+function make(inst: string, spot: string, homes: Record<string, string> = {}, on = true) {
+  const kind = inst.split(':')[0] === 'flats' ? 'flats' : inst ? 'studio' : null, spots: Record<string, any> = {}; for (let i = 1; i <= 10; i++) spots['d' + i] = { x: i * 20, z: 0, h: 1 }; const here = spot === 'door' ? { x: 0, z: 0 } : spots[spot] || { x: 500, z: 500 }, R: any = { kind, x: 0, z: 0, door: { x: 0, z: 0 }, spots, write: vi.fn(), seats: [] }, said: Said = {};
+  const people = new Map(Object.entries(homes).map(([h, n], i) => ['p' + (i + 5), { id: 'p' + (i + 5), name: n, on: true, biz: {}, homes: { [h]: { wall: 0, accent: 0, open: 'ask' } } }]));
+  const g: any = { hour: 12, time: 0, city, wanted: { stars: 0 }, rooms: new Proxy({}, { get: () => R }), player: { ...here, inst, interior: kind, vehicle: null, place: vi.fn() }, net: { on, me: 'p1', people, nameOf: (id: string) => people.get(id)?.name, send: vi.fn() }, cam: { snap: vi.fn() }, audio: { ui: vi.fn(), knock: vi.fn(), door: vi.fn() }, hud: { banner: vi.fn(), toast: vi.fn(), say: vi.fn() }, menus: { panel: vi.fn(), close: vi.fn() }, leaveRoom: vi.fn(), enterRoom: vi.fn((k: string, _q: unknown, i: string, then?: () => void) => { g.player.interior = k; g.player.inst = i; then?.(); }) };
+  g.life = new Life(g); g.flats = new Flats(g); const add = (k: string, text: string, act: () => void) => { said[k] ??= { text, act }; }, near = (x: number, z: number, r: number) => Math.hypot(g.player.x - x, g.player.z - z) < r;
+  return { g, R, said, add, look: () => { for (const k of Object.keys(said)) delete said[k]; return g.flats.inside(R, add, near); }, rows: () => { const P = g.menus.panel.mock.calls.at(-1)[0]; return P.rows(); }, title: () => g.menus.panel.mock.calls.at(-1)[0] };
+}
+describe('living there', () => {
+  it('the street door leads to the hall, and the hall back to the street', () => { const s = make('', ''); s.g.player.interior = null; expect(s.g.life.door(door, s.add)).toBe(true); expect(s.said.interact.text).toMatch(/Sampung Pinto/); s.said.interact.act(); expect(s.g.enterRoom.mock.calls[0].slice(0, 3)).toEqual(['flats', door, 'flats:pinto']); const t = make('flats:pinto', 'door'); expect(t.look()).toBe(true); t.said.interact.act(); expect(t.g.leaveRoom).toHaveBeenCalled(); });
+  it('a free room can be looked at and bought, right at its door', () => { const s = make('flats:pinto', 'd6'); s.look(); expect(s.said.interact.text).toMatch(/room 6/i); s.said.interact.act(); const buy = s.rows().find((r: any) => /buy/i.test(r.label)); expect(buy).toBeTruthy(); expect(buy.act()).toMatch(/yours/); expect(profile.getState().homes.pinto6).toBeTruthy(); });
+  it('a room where someone lives is not for sale: there you ring the bell', () => { const s = make('flats:pinto', 'd2', { pinto2: 'Asha' }); s.look(); expect(s.said.interact.text).toMatch(/Asha/); s.said.interact.act(); expect(s.rows().some((r: any) => /buy|look around/i.test(r.label))).toBe(false); s.rows().find((r: any) => /visit asha/i.test(r.label)).act(); expect(s.g.net.send).toHaveBeenCalledWith({ t: 'visit', owner: 'p5', home: 'pinto2' }); });
+  it('someone who has a room already is told so at the other doors', () => { buyHome('pinto1'); const s = make('flats:pinto', 'd9'); s.look(); s.said.interact.act(); const buy = s.rows().find((r: any) => /buy/i.test(r.label)); expect(buy.note).toMatch(/room 1/i); expect(buy.act()).toMatch(/room 1/i); expect(profile.getState().homes.pinto9).toBeUndefined(); });
+  it('your own door opens, and leaving takes you back to the hall in front of it', () => { buyHome('pinto8'); const s = make('flats:pinto', 'd8'); s.look(); expect(s.said.interact.text).toMatch(/your room/i); s.said.interact.act(); expect(s.g.enterRoom.mock.calls[0].slice(0, 3)).toEqual(['studio', door, 'home:pinto8:me']); const t = make('home:pinto8:me', 'door'); expect(t.look()).toBe(true); expect(t.said.interact.text).toMatch(/hall/i); expect(t.said.job.text).toMatch(/decorate/i); t.said.interact.act(); expect(t.g.enterRoom.mock.calls[0].slice(0, 3)).toEqual(['flats', door, 'flats:pinto']); expect(t.g.player.place.mock.calls.at(-1)!.slice(0, 2)).toEqual([160, 0]); });
+  it('visitors can walk in from the hall, and tell the owner when they go', () => { const s = make('flats:pinto', 'd2', { pinto2: 'Asha' }); s.g.life.enterHome('pinto2', 'p5', { wall: 0, accent: 0, open: 'all' }); expect(s.g.enterRoom.mock.calls[0].slice(0, 3)).toEqual(['studio', door, 'home:pinto2:p5']); const t = make('home:pinto2:p5', 'door', { pinto2: 'Asha' }); t.look(); expect(t.said.job).toBeUndefined(); t.said.interact.act(); expect(t.g.net.send).toHaveBeenCalledWith({ t: 'left' }); });
+  it('the boards say who lives where', () => { buyHome('pinto5'); const s = make('flats:pinto', 'd1', { pinto2: 'Asha' }); s.look(); const w = s.R.write.mock.calls[0][0]; expect(w.n2).toBe('2'); expect(w.title).toBe('SAMPUNG PINTO'); expect(w.w2).toBe('Asha'); expect(w.w5).toBe('You'); expect(w.w1).toMatch(/free/i); expect(w.list).toContain('2  Asha'); });
+  it('other homes keep their own door to the street', () => { buyHome('lodge'); const s = make('home:lodge:me', 'door'); expect(s.look()).toBe(false); });
+  it('gives the money back when someone else was faster', () => { buyHome('pinto4'); const cash = profile.getState().cash, s = make('home:pinto4:me', 'door'); s.g.flats.taken('pinto4'); expect(profile.getState().homes.pinto4).toBeUndefined(); expect(profile.getState().cash).toBe(cash + homeOf('pinto4')!.price); expect(s.g.leaveRoom).toHaveBeenCalled(); s.g.flats.taken('pinto4'); expect(profile.getState().cash).toBe(cash + homeOf('pinto4')!.price); });
+});
+describe('the hall inside', () => {
+  let w: Awaited<ReturnType<typeof furnish>>; beforeAll(async () => { w = await furnish(['flats']); }, 60000);
+  it('has ten doors you can walk up to', () => { const R = w.rooms.flats, l = walkable(w.phys, R); for (let i = 1; i <= 10; i++) { const s = R.spots!['d' + i]; expect(s, 'd' + i).toBeTruthy(); expect(Math.min(...l.map((q) => Math.hypot(q.x - s.x, q.z - s.z))), 'd' + i).toBeLessThan(0.15); expect(clear(w.phys, s.x, s.z)).toBe(true); for (let k = 1; k < i; k++) expect(Math.hypot(s.x - R.spots!['d' + k].x, s.z - R.spots!['d' + k].z)).toBeGreaterThan(1.9); } });
+});

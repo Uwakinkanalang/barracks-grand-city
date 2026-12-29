@@ -6,7 +6,7 @@ import { PhoneUi, type AppId } from '../ui/phone';
 import { poiMark, type Sign } from '../ui/marks';
 import { districtAt, groundHeight, type Poi } from '../world/citymap';
 import type { Nav } from '../world/nav';
-import { WIRE_MAX, breathe, calm, homeOf, spend, wire, wired } from './economy';
+import { WIRE_MAX, breathe, calm, homeOf, spend, wire, wired, isMine } from './economy';
 import type { Game } from './game';
 import { teller } from './teller';
 
@@ -19,7 +19,7 @@ const SHARED: Action[] = ['fire', 'aim', 'reload', 'next', 'prev', 'chat', 'onli
 const GATE: ReadonlySet<Action> = new Set(SHARED), PAD_GATE: ReadonlySet<Action> = new Set([...SHARED, 'jump', 'crouch', 'interact', 'enter', 'job', 'lights', 'radio', 'camera'] as Action[]);
 const ALBUM = 'barracks-grand-city/photos', ALBUM_MAX = 16, MEDIC = 250, VALET = 80;
 /** The kinds of place the maps and ride apps list, in order. */
-const KINDS: [Poi['type'], string][] = [['hq', 'Your base'], ['atm', 'Cash machine'], ['food', 'Food'], ['pets', 'Pet shop'], ['store', 'Convenience store'], ['hospital', 'Hospital'], ['hotel', 'Hotel'], ['station', 'Train station'], ['gym', 'Gym'], ['court', 'Basketball'], ['event', 'Event plaza'], ['gun', 'Weapons'], ['clothes', 'Clothing'], ['salon', 'Barber shop and salon'], ['garage', 'Workshop'], ['dealer', 'Vehicles'], ['work', 'Day work'], ['police', 'Police']];
+const KINDS: [Poi['type'], string][] = [['hq', 'Your base'], ['atm', 'Cash machine'], ['food', 'Food'], ['pets', 'Pet shop'], ['store', 'Convenience store'], ['hospital', 'Hospital'], ['hotel', 'Hotel'], ['flats', 'Apartment'], ['station', 'Train station'], ['gym', 'Gym'], ['court', 'Basketball'], ['event', 'Event plaza'], ['gun', 'Weapons'], ['clothes', 'Clothing'], ['salon', 'Barber shop and salon'], ['garage', 'Workshop'], ['dealer', 'Vehicles'], ['work', 'Day work'], ['police', 'Police']];
 
 export const rideFare = (metres: number) => Math.round(15 + metres * 0.07);
 /** A parking spot at the side of the road nearest to someone, on their side of it and facing the way traffic goes. */
@@ -73,8 +73,8 @@ export class Phone {
   route(x: number, z: number, name: string) { const g = this.g; g.waypoint = { x, z }; g.reroute(true); g.audio.ui('ok'); g.hud.toast(g.objective?.at ? `Marked ${name}. Your mission route comes first` : `Route set to ${name}`); this.ui.draw(); }
   /** The closest of each kind of place, then everything the player owns and any friends about. */
   places(): Place[] {
-    const g = this.g, s = profile.getState(), p = g.player.interior ? g.returnTo : g.player, d = (q: { x: number; z: number }) => Math.hypot(q.x - p.x, q.z - p.z), out: Place[] = [], mine = (q: Poi) => (q.type === 'home' && !!s.homes[q.id]) || (q.type === 'property' && !!s.properties[q.id]), sign = (q: Poi) => poiMark(q, mine(q)) || undefined, add = (q: Poi, what: string) => out.push({ id: q.id, name: q.name || what, what, x: q.x, z: q.z, rot: q.rot, sign: sign(q) });
-    for (const q of g.city.pois) { if (q.type === 'home' && s.homes[q.id]) out.push({ id: q.id, name: homeOf(q.id)!.name, what: 'Your home', x: q.x, z: q.z, rot: q.rot, sign: sign(q) }); if (q.type === 'property' && s.properties[q.id]) add(q, 'Your business'); }
+    const g = this.g, s = profile.getState(), p = g.player.interior ? g.returnTo : g.player, d = (q: { x: number; z: number }) => Math.hypot(q.x - p.x, q.z - p.z), out: Place[] = [], sign = (q: Poi) => poiMark(q, isMine(q)) || undefined, add = (q: Poi, what: string) => out.push({ id: q.id, name: q.name || what, what, x: q.x, z: q.z, rot: q.rot, sign: sign(q) });
+    for (const q of g.city.pois) { if (q.type === 'home' && s.homes[q.id]) out.push({ id: q.id, name: homeOf(q.id)!.name, what: 'Your home', x: q.x, z: q.z, rot: q.rot, sign: sign(q) }); if (q.type === 'flats' && isMine(q)) add(q, 'Your room'); if (q.type === 'property' && s.properties[q.id]) add(q, 'Your business'); }
     for (const [t, what] of KINDS) { const q = g.city.pois.filter((k) => k.type === t).sort((a, b) => d(a) - d(b))[0]; if (q) add(q, what); }
     for (const id of g.net.book.friends) { const w = this.whereabouts(id); if (w) out.push({ id, name: g.net.nameOf(id), what: 'Friend', x: w.x, z: w.z, sign: { mark: 'smile', color: '#5dff9a' } }); } return out;
   }

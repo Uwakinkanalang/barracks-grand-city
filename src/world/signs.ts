@@ -41,7 +41,7 @@ export function buildSigns(defs: SignDef[]): THREE.Mesh {
       } else {
         const gr = g.createLinearGradient(0, 0, pw, ph); gr.addColorStop(0, s.color); gr.addColorStop(1, '#17151c'); g.fillStyle = gr; g.fillRect(0, 0, pw, ph);
         g.globalAlpha = 0.22; g.fillStyle = '#fff'; for (let k = 0; k < 7; k++) { g.beginPath(); g.moveTo(pw * 0.1 + k * 62, ph); g.lineTo(pw * 0.1 + k * 62 + 90, 0); g.lineTo(pw * 0.1 + k * 62 + 108, 0); g.lineTo(pw * 0.1 + k * 62 + 18, ph); g.fill(); } g.globalAlpha = 1;
-        g.fillStyle = '#fff'; fit(lines[0], 92, FONTS[0]); g.fillText(lines[0], pw / 2, ph * 0.42); fit(lines[1] || '', 34, '"Barlow Condensed"', 600); g.fillStyle = '#ffe9b0'; g.fillText(lines[1] || '', pw / 2, ph * 0.76); L.drawImage(c, x, y, pw, ph, 0, 0, pw, ph); L.fillStyle = 'rgba(0,0,0,.5)'; for (let k = 0; k < Math.max(pw, ph); k += 5) { L.fillRect(k, 0, 1.4, ph); L.fillRect(0, k, pw, 1.4); } // a screen made of small lamps
+        const one = !lines[1] && s.style === 'board'; g.fillStyle = '#fff'; fit(lines[0], one ? ph * 0.8 : Math.min(92, ph * 0.62), FONTS[0]); g.fillText(lines[0], pw / 2, ph * (one ? 0.55 : 0.42)); fit(lines[1] || '', 34, '"Barlow Condensed"', 600); g.fillStyle = '#ffe9b0'; g.fillText(lines[1] || '', pw / 2, ph * 0.76); L.drawImage(c, x, y, pw, ph, 0, 0, pw, ph); L.fillStyle = 'rgba(0,0,0,.5)'; for (let k = 0; k < Math.max(pw, ph); k += 5) { L.fillRect(k, 0, 1.4, ph); L.fillRect(0, k, pw, 1.4); } // a screen made of small lamps
       }
       g.restore(); L.restore();
     }

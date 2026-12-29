@@ -154,7 +154,8 @@ export class Net {
       case 'person': { const old = this.people.get(m.p.id); this.who(m.p); g.life.repaint(m.p.id); if (m.p.id !== this.me && !!old?.on !== m.p.on) H.toast(m.p.on ? `${m.p.name} joined the city` : `${m.p.name} left the city`); break; }
       case 'hit': g.company.hear(m); break; case 'greet': g.company.greet(m); break; case 'tie': g.company.tied(m); break; case 'bed': g.slumber.refused(); break; case 'treat': g.treats.heard(m); break; case 'passed': g.treats.passed(m); break; case 'pantry': g.hosts.asked(m); break; case 'served': g.hosts.served(m); break;
       case 's': for (const [id, s] of m.s) this.saw(id, s); break;
-      case 'w': case 'taken': case 'blow': case 'din': case 'anew': case 'slot': g.streets.hear(m); break;
+      case 'taken': if (m.home) g.flats.taken(m.home); else g.streets.hear(m); break;
+      case 'w': case 'blow': case 'din': case 'anew': case 'slot': g.streets.hear(m); break;
       case 'hoop': g.hoops.hear(m); break;
       case 'clock': g.syncClock(m.hour, !!m.set); this.tell(m.now); this.version(m.build); break;
       case 'order': g.admin.order(m); break; case 'flash': g.speedster.heard(m); break; case 'hero': g.hero.heard(m); break; case 'cast': g.hero.cast(m); break; case 'heroes': g.admin.heroes(m); break; case 'library': g.admin.answered(m); break; case 'used': g.hero.used(m); break; case 'beam': g.feats.beamed(m); break; case 'charge': g.feats.charged(m); break; case 'iced': g.feats.iced(m); break; case 'lifted': g.feats.lifted(m); break; case 'tossed': g.feats.tossed(m); break; case 'flashes': g.admin.flashes(m); break; case 'world': g.admin.sets(m); break; case 'giant': g.giant.news(m); break; case 'bulkan': g.bulkan.news(m); break; case 'shout': H.shout(m.text); g.audio.ui('star'); break;
