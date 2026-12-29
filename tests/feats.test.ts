@@ -91,3 +91,11 @@ describe('a car held overhead', () => {
   it('is put down with the button for crouching, but not while flying, where that button leads down', () => { for (const aloft of [false, true]) { const v = car(0, 3), s = page('bantay', 'watch', { cars: [v] }); s.f.load = v; s.g.vehicles = [v]; s.g.player.aloft = aloft; s.g.player.rig.hoist = 1; s.tap('crouch'); const m = s.sent.filter((q) => q.t === 'toss'); if (aloft) expect(m).toEqual([]); else expect(m).toEqual([{ t: 'toss', id: v.tag, vx: 0, vy: 0, vz: 0 }]); } });
   it('counts as something going on, like a beam, a dome, twins and far sight', () => { const s = page('bantay', 'watch'); expect(['heat', 'xray', 'lift'].some((p) => s.f.doing(p))).toBe(false); s.tap('sight'); expect(s.f.doing('xray')).toBe(true); s.run(0.3, 'aim'); expect(s.f.doing('heat')).toBe(true); expect(s.f.doing('ice')).toBe(false); s.f.load = car(0, 3); expect(s.f.doing('lift')).toBe(true); const p = page('perlas', 'reef'); p.tap('power'); expect(p.f.doing('dome')).toBe(true); const a = page('anino', 'shade'); a.tap('power'); expect(a.f.doing('twins')).toBe(true); });
 });
+describe('what another hero left behind', () => {
+  it('is gone from this screen as soon as they are a hero without that power', () => {
+    for (const [id, form, p, next, nextForm] of [['anino', 'shade', 'twins', 'perlas', 'reef'], ['perlas', 'reef', 'dome', 'anino', 'shade'], ['lambat', 'brass', 'dome', 'lambat', 'harbor']]) {
+      const s = page('', '', { others: { p2: { id, form } } }); s.g.net.remotes.set('p2', other('p2', 0, 6)); s.f.seen({ id: 'p2', p, x: 0, y: 1, z: 9 }); s.run(0.2); const kept = (s.f as any)[p === 'twins' ? 'twins' : 'domes']; expect(kept.has('p2'), `${id} ${p}`).toBe(true);
+      s.g.hero.heard({ id: 'p2', on: next, form: nextForm }); s.run(0.05); expect(kept.has('p2'), `${next} has no ${p}`).toBe(false);
+    }
+  });
+});

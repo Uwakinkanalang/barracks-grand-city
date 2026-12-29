@@ -151,7 +151,7 @@ export class Feats {
     for (const c of [...this.casts]) if (!this.still(c.id, c.p.id) || !this.fly(c, dt)) this.casts.splice(this.casts.indexOf(c), 1); if (this.stuck.length && Math.random() < dt * 5) for (const s of this.stuck) { const q = s.net ? null : this.whereIs(s.id); if (q) g.fx.smoke(q.x + rand(-1, 1), q.y + 0.3, q.z + rand(-1, 1), 0.5, 1, 0.8, 0.16); }
   }
   /** Whether whoever did this is still here, and still the hero who can. */
-  private still(id: string, p: string) { const g = this.g; if (id) return !!g.hero.of(id) && g.net.remotes.has(id); return !!g.hero.now && g.player.alive && g.hero.has(p); }
+  private still(id: string, p: string) { const g = this.g; if (id) { const k = g.hero.of(id); return !!k && (k.hero.powers.includes(p) || !!k.form.adds?.includes(p)) && g.net.remotes.has(id); } return !!g.hero.now && g.player.alive && g.hero.has(p); }
   /** One power, a little further on. Gives back whether there is anything left of it. */
   private fly(c: Cast, dt: number): boolean {
     const g = this.g, p = c.p, was = c.t; c.t += dt; if (p.id === 'palms') return this.palms(c, was); const wait = p.after || 0; if (c.t < wait) { if (!c.id) this.facing = 0.2; c.at = this.gather(c); if (Math.random() < dt * 30) g.fx.sparks(c.at.x + rand(-1, 1), c.at.y + rand(-0.8, 0.8), c.at.z + rand(-1, 1), 1, 1.5); return true; }

@@ -167,13 +167,28 @@ export class Player implements CharView {
     const low = this.sail(dt, gy); this.speed = Math.hypot(this.vx, this.vz); this.stance = low > 0.3 ? 'air' : 'ground'; this.coyote = -1; this.wantJump = 0; this.jam = 0; this.crouch = false; this.soft = this.flew = true; if (this.speed > 1.5) this.heading = dampAngle(this.heading, Math.atan2(this.vx, this.vz), 6, dt); return true;
   }
   private unhooked = false; /** Holding on to a wall, and which way it is. */ clung: { x: number; z: number } | null = null; private unhand = 0;
+  /** Getting around something that sticks out of the wall, like an awning: how far out its edge is, how high its top is, where the way around it began, and for how long already. */ private ledge: { out: number; top: number; t: number; x: number; z: number } | null = null;
+  /** Something is right above the head. Where its edge is, if that can be reached by hand. */
+  private edge(wx: number, wz: number) {
+    const P = this.g.phys, h = this.y + 1.5; if (P.cast(this.x, h, this.z, 0, 1, 0, 0.75) < 0) return null; const free = P.cast(this.x, h - 0.5, this.z, -wx, 0, -wz, 4); let last = 0;
+    for (let d = 0.3; d <= 3.3 && (free < 0 || d + 0.4 < free); d += 0.3) { const x = this.x - wx * d, z = this.z - wz * d; if (P.cast(x, h, z, 0, 1, 0, 0.9) >= 0) { last = d; continue; } if (P.cast(x - wx * 0.3, h, z - wz * 0.3, 0, 1, 0, 3) >= 0) return null; const ix = this.x - wx * last, iz = this.z - wz * last, down = P.cast(ix, h + 3.2, iz, 0, -1, 0, 3.2), top = down > 0.05 ? h + 3.2 - down : 0; return top > h ? { out: d + 0.38, top, t: 0, x: this.x, z: this.z } : null; }
+    return null;
+  }
+  /** Hand over hand to the edge, up past it, and back to the wall. Crouch lets go and jump leaps off, as on a wall. */
+  private round(dt: number, w: { x: number; z: number }, L: NonNullable<Player['ledge']>) {
+    const drop = this.g.input.down('crouch'); if ((L.t += dt) > 5 || drop || this.wantJump > 0) { this.unhand = 0.5; this.vy = -2; this.vx = this.vz = 0; if (!drop && this.wantJump > 0) { this.wantJump = 0; this.vy = 9; this.leap = { x: -w.x * 9, z: -w.z * 9, t: 0.6 }; this.vx = this.leap.x; this.vz = this.leap.z; this.g.audio.whoosh(); } return; } const go = this.g.input.moveY > 0.3 ? 1 : 0, off = (this.x - L.x) * -w.x + (this.z - L.z) * -w.z, over = this.y > L.top + 0.12;
+    if (over) { this.unhand = 0.12; this.vy = 1.5; this.leap = { x: w.x * 5, z: w.z * 5, t: 0.35 }; this.vx = this.leap.x; this.vz = this.leap.z; this.stance = 'air'; this.coyote = -1; this.jam = 0; return; }
+    const v = off < L.out - 0.04 ? go * Math.min(4, (L.out - off) * 14) : 0; this.vx = -w.x * v; this.vz = -w.z * v; this.grip = v ? 0 : go * 4.5; this.clung = w; this.ledge = L; this.leap = null; this.stance = 'air'; this.coyote = -1; this.wantJump = 0; this.jam = 0;
+  }
   /** Climbing like nobody should be able to: up, down and along a wall, or still. Jump leaps off it and crouch lets go. */
   private scale(dt: number, active: boolean, mx: number, mz: number, mag: number) {
-    const g = this.g, i = g.input, was = this.clung; this.clung = null; this.unhand = Math.max(0, this.unhand - dt); if (!g.hero?.has('climb') || !active || this.interior || this.aiming || this.unhand > 0 || this.bolt || this.carry || this.planted || this.ball || this.busy || this.stance === 'swim' || this.stance === 'down' || g.fight.busy) return;
+    const g = this.g, i = g.input, was = this.clung, ledge = this.ledge; this.clung = this.ledge = null; this.unhand = Math.max(0, this.unhand - dt); if (!g.hero?.has('climb') || !active || this.interior || this.aiming || this.unhand > 0 || this.bolt || this.carry || this.planted || this.ball || this.busy || this.stance === 'swim' || this.stance === 'down' || g.fight.busy) return;
+    if (was && ledge) return this.round(dt, was, ledge);
     const to = was ?? (mag > 0.4 ? { x: mx / mag, z: mz / mag } : null); if (!to) return; const f = g.phys.face(this.x, this.y + 0.9, this.z, to.x, 0, to.z, was ? 1.1 : 0.75);
     if (!f || Math.abs(f.ny) > 0.35 || -(to.x * f.nx + to.z * f.nz) < 0.6) { if (was && this.grip > 0.5) { this.vy = 7.5; this.leap = { x: was.x * 4.5, z: was.z * 4.5, t: 0.5 }; this.vx = this.leap.x; this.vz = this.leap.z; this.unhand = 0.3; } return; } // over the edge
     if (was && this.wantJump > 0) { this.wantJump = 0; this.unhand = 0.4; this.vy = 12; this.leap = { x: -was.x * 9, z: -was.z * 9, t: 0.7 }; this.vx = this.leap.x; this.vz = this.leap.z; g.audio.whoosh(); return; } if (was && i.down('crouch')) { this.unhand = 0.5; this.vy = -2; return; }
     const up = was ? i.moveY : 1; if (this.stance === 'ground' && up <= 0) return; const n = Math.hypot(f.nx, f.nz) || 1, wx = -f.nx / n, wz = -f.nz / n, v = i.down('sprint') ? 10 : 5, side = was ? (-Math.cos(g.cam.yaw) * wz - Math.sin(g.cam.yaw) * wx) * i.moveX * v : 0;
+    if (was && up > 0.3 && (this.ledge = this.edge(wx, wz))) { this.clung = was; this.grip = this.vx = this.vz = 0; return; }
     this.clung = { x: wx, z: wz }; this.grip = up * v; this.vx = wx * 2.5 + wz * side; this.vz = wz * 2.5 - wx * side; this.leap = null; this.stance = 'air'; this.coyote = -1; this.wantJump = 0; this.jam = 0;
   }
   /** Vanish here and appear where the camera points, once the city has agreed. */

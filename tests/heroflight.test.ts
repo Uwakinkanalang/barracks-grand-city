@@ -53,6 +53,18 @@ describe('swinging and climbing', () => {
   const wall = (can?: string[]) => { const s = swinger(can); s.p.z = SPOT.z + 38.2; s.p.walk.place(s.p.x, FLOOR, s.p.z); s.run(0.1); s.g.input.moveY = 1; return s; };
   it('climbs a wall, holds still on it, and goes down again', () => { const s = wall(); expect(s.run(3).up).toBeGreaterThan(8); expect(s.p.clung).toBeTruthy(); s.g.input.moveY = 0; const y = s.p.y; s.run(1.5); expect(s.p.y).toBeCloseTo(y, 0); s.g.input.moveY = -1; s.run(1); expect(s.p.y).toBeLessThan(y - 2.5); });
   it('lets go with crouch and leaps off with jump', () => { const s = wall(); s.run(2.5); s.g.input.moveY = 0; s.keys.add('crouch'); s.run(0.3); expect(s.p.clung).toBe(null); s.keys.clear(); s.run(2); expect(s.p.hp).toBe(100); const q = wall(); q.run(2.5); const z = q.p.z, y = q.p.y; q.g.input.moveY = 0; q.jump(); q.run(0.4); expect(q.p.clung).toBe(null); expect(q.p.z).toBeLessThan(z - 2); expect(q.p.y).toBeGreaterThan(y + 1.5); });
+  it('gets around an awning, a balcony and one above the other, and goes on climbing', () => {
+    yard(); for (const [side, out, tops] of [[132, 0.9, [5]], [139, 2.4, [6]], [146, 1.3, [4, 8]]] as [number, number, number[]][]) {
+      for (const t of tops) phys.box(SPOT.x + side, FLOOR + t, SPOT.z + 39 - out / 2, 3, 0.12, out / 2); phys.world.step(); const s = body('lambat', 'harbor', ['climb'], yard(side)); s.p.z = SPOT.z + 39 - 0.5; s.p.walk.place(s.p.x, FLOOR, s.p.z); s.run(0.1); s.g.input.moveY = 1;
+      expect(s.run(9).up, `an edge ${out} m wide`).toBeGreaterThan(tops.at(-1)! + 6); expect(s.p.clung).toBeTruthy(); expect(s.p.hp).toBe(100);
+    }
+  });
+  it('lets go of an edge with crouch and leaps off it with jump', () => {
+    yard(); phys.box(SPOT.x + 98, FLOOR + 6, SPOT.z + 37.8, 3, 0.12, 1.2); phys.world.step(); for (const how of ['crouch', 'jump']) { const s = body('lambat', 'harbor', ['climb'], yard(98)); s.p.z = SPOT.z + 38.5; s.p.walk.place(s.p.x, FLOOR, s.p.z); s.run(0.1); s.g.input.moveY = 1; for (let i = 0; i < 300 && !(s.p.z < SPOT.z + 36.6 && s.p.grip > 1); i++) s.run(1 / 60); expect(s.p.clung).toBeTruthy(); const y = s.p.y, z = s.p.z; s.g.input.moveY = 0; if (how === 'jump') s.jump(); else s.keys.add('crouch'); s.run(0.25); expect(s.p.clung, how).toBe(null); if (how === 'jump') expect(s.p.z).toBeLessThan(z - 1); else expect(s.p.y).toBeLessThan(y); s.keys.clear(); s.run(3); expect(s.p.stance).toBe('ground'); expect(s.p.hp).toBe(100); }
+  });
+  it('waits below an edge when nothing is pressed, and stays put under a roof it cannot get around', () => {
+    yard(); phys.box(SPOT.x + 106, FLOOR + 5, SPOT.z + 33, 3, 0.12, 6); phys.world.step(); const s = body('lambat', 'harbor', ['climb'], yard(106)); s.p.z = SPOT.z + 38.5; s.p.walk.place(s.p.x, FLOOR, s.p.z); s.run(0.1); s.g.input.moveY = 1; expect(s.run(4).up).toBeLessThan(5); expect(s.p.clung).toBeTruthy(); expect(s.p.z).toBeGreaterThan(SPOT.z + 37.5);
+  });
   it('gets over the top of a wall', () => { const s = wall(); s.keys.add('sprint'); s.p.y = FLOOR + 55; s.p.walk.place(s.p.x, s.p.y, s.p.z); s.p.stance = 'air'; s.p.coyote = -1; expect(s.run(3).high).toBeGreaterThan(60); expect(s.p.clung).toBe(null); });
   it('leaves walls alone without the power', () => { const s = wall(['jump']); expect(s.run(1.5).up).toBeLessThan(0.5); });
 });
