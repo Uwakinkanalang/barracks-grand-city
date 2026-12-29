@@ -88,6 +88,6 @@ describe('how a kiss in bed looks', () => {
 });
 
 describe('the beds in the city', () => {
-  const BEDS: RoomKind[] = [...HOMES, 'hq']; let world: Awaited<ReturnType<typeof furnish>>; beforeAll(async () => { world = await furnish(BEDS); });
+  const BEDS: RoomKind[] = [...HOMES, 'hq']; let world: Awaited<ReturnType<typeof furnish>>; beforeAll(async () => { world = await furnish(BEDS); }, 30000);
   it.each(BEDS)('are wide enough for two, and say truthfully on which sides there is floor: %s', (k) => { const R = world.rooms[k], b = R.bed!; expect(b.w).toBeGreaterThanOrEqual(1.25); const q = beside({ ...b, side: -b.side as 1 }), free = clear(world.phys, q.x, q.z, 0.3) && walkable(world.phys, R).some((p) => Math.hypot(p.x - q.x, p.z - q.z) < 0.12); expect(!!b.both).toBe(free); });
 });

@@ -2,6 +2,8 @@
 // The heads come from Google GNM, by way of tools/faces.py and tools/heads.py: HEADS=<folder> node tools/people.mjs head headf eyes brows browsf. Without that folder they stay as they are.
 // The cloak, coat and robe fall better when Blender drapes them:
 //   node tools/people.mjs --patterns <folder>, then blender --background --factory-startup --python tools/robes.py -- <folder>, then ROBES=<folder> node tools/people.mjs cloak coat haori
+// What heroes wear over their suits is modelled in Blender too:
+//   node tools/people.mjs --forms <folder>, then blender --background --factory-startup --python tools/heroes.py -- <folder>, then MODELS=<folder> node tools/people.mjs <pieces>
 import fs from 'node:fs';
 import os from 'node:os';
 import { Worker, isMainThread, parentPort } from 'node:worker_threads';

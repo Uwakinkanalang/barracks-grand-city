@@ -132,6 +132,8 @@ On your own computer, start the server with `--owner`: whoever plays on that com
 | `/go plaza` `/go name` `/bring name` | Go to a place or a player, or bring a player (or `all`) to you |
 | `/time 20` `/weather rain` `/gravity moon` | For the whole city. `/weather auto` and `/gravity normal` undo the last two |
 | `/monster` | A giant comes with ₱500,000 to ₱1,000,000 on it, for everyone together. Half falls into the street while it is being hurt, for whoever picks it up. The rest goes to those who beat it, by how much each of them did. Its wounds close slowly. Again to send it away |
+| `/hero bantay` | Become a hero. `/hero off` turns you back. See [Heroes](#heroes) |
+| `/bulkan` | Calls the volcano giant, a boss for everyone to beat together. See [Bulkan](#bulkan) |
 | `/zombies` | Everyone in the streets becomes a zombie. Again to end it |
 | `/money 5000 name` | Game money. Not in a city that pays in Bcash |
 | `/say text` | A message on everyone's screen |
@@ -159,7 +161,64 @@ On a computer, hold **Shift** to run, **R** to dash and **Space** to jump. On a 
 
 The server decides who may use it, keeps the list and the last 300 changes with its other data, and watches how fast everyone moves: a page that runs faster than it may is put back where it was.
 
-With Bcash, the giant carries money only once every ten minutes, however often it is called, and its money counts towards the usual limit on what a player can earn in an hour.
+With Bcash, the giant and Bulkan together carry money only once every ten minutes, however often they are called. Their money counts towards the usual limits on what a player can earn, 10,000 Bcash an hour and 30,000 a day. What is above them waits as held pay: shops accept it at once, and it turns into Bcash bit by bit.
+
+### Heroes
+
+Seven heroes made for this game, with 17 forms and 21 powers. Admins may be any of them. Other players may only be the heroes an admin gives them. Press **K** for the gallery; on a phone it is behind the three dots.
+
+| Hero | Can |
+|---|---|
+| Bantay | Fly, lift and throw cars, eye beams, freezing breath, see people through walls |
+| Kidlat | Run like lightning, dash, energy bolts |
+| Lambat | Swing on a line, climb walls, catch people in a net, sense danger |
+| Bakal | Fly in chrome armor, bolts, a great ray, homing rockets, a shield dome |
+| Sinag | Fly, bolts, a great ray, a falling star, blink from place to place |
+| Anino | Shadow twins, a spinning disc, dash, blink |
+| Perlas | A storm of palm strikes, a shield dome, see people through walls, dash |
+
+**Admin**, then **Superpowers** in the menu has Flash and all heroes on one page: who has what, give, take away, switch on and off, how strong, and the history.
+
+| Command | What it does |
+|---|---|
+| `/hero bakal` `/hero bakal hauler` | Become a hero, or one of its forms |
+| `/hero off` | Be yourself again |
+| `/hero give name bakal` `/hero remove name bakal` | Let a player be that hero, or take it away. It also ends at once |
+| `/hero make name bakal` `/hero undo name` | Turn a player into a hero now, or turn them back |
+| `/hero power name rocket off` | One power on or off, for a player, a hero or `all` |
+| `/hero set damage 150` | `damage`, `energy`, `rest` or `speed` of all heroes, 25 to 300 percent |
+| `/hero tough name on` | Cannot be hurt |
+| `/hero all off` | Everyone is themselves again |
+| `/hero all stop` `/hero all allow` | Emergency: only admins can be heroes until you allow it again |
+
+**Your own heroes.** In the gallery, **Make a hero** starts from nothing and **Make a copy** from one that exists. Choose the name, colours, clothes, powers and strength, and save. Everyone in the city sees it at once.
+
+**Your own 3D models.** In the gallery, **3D models** takes one `.glb` file with a person in it: up to 8 MB and 60,000 triangles, with a skeleton. Only bring models you made or may use. The game moves the person itself, so animations in the file are not used. A model that a hero wears cannot be deleted until that hero is changed or deleted.
+
+**Controls.** Press **Space** twice to fly; **Space** goes up, **C** down, **Shift** faster. With bare fists the right mouse button aims a power and the left one fires bolts. **R**, **G**, **U** and **J** do the rest; the icons at the bottom right show which key does what. On a phone every power has its own button: hold it and drag to aim.
+
+The server decides who may be what, checks the energy, the rest between two uses, the range and the damage of every power, and keeps the made heroes and models with its other data.
+
+### Bulkan
+
+A giant of stone and lava, 36 metres tall, with steam, stomps, punches, ground smashes and burning rocks. He grows angrier twice on the way down. The more people play, the more health he has. He keeps to the streets and to low houses.
+
+| Command | What it does |
+|---|---|
+| `/bulkan spawn` `/bulkan spawn name` | Calls him near you, or near a player |
+| `/bulkan despawn` | Sends him away |
+| `/bulkan status` | His health, phase and who did most |
+| `/bulkan freeze` `/bulkan unfreeze` | He stands still, or moves again |
+| `/bulkan health 50000` | 1,000 to 500,000. `auto` goes by the number of players |
+| `/bulkan height 50` | 20 to 60 metres |
+| `/bulkan damage 150` `/bulkan steam 50` `/bulkan speed 80` | In percent. `/bulkan steam off` stops the steam |
+| `/bulkan difficulty hard` | `easy`, `normal`, `hard` or `nightmare` |
+| `/bulkan reward 500000` | Up to 1,000,000, shared by how much each player did. Whoever did less than one percent gets nothing |
+| `/bulkan ability throw off` | One of `steam`, `stomp`, `punch`, `smash`, `throw`, `roar` on or off |
+| `/bulkan heal` `/bulkan hurt 20%` | For testing. A giant that only admins brought down pays nothing |
+| `/bulkan reset` | All of this as it was at first |
+
+**Admin**, then **Monster boss** has the same with buttons. The server moves him, chooses his attacks and counts every hit.
 
 ## Names
 

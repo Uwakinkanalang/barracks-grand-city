@@ -76,7 +76,7 @@ A city can log players in with Discord, so their profile follows them to any dev
 ## Events and admins
 
 - **Event Plaza.** In Bay City, by the bay, with a microphone on every map: a stage people can walk onto and a hundred numbered tiles in front of it.
-- **Admins** can call a giant that throws rocks and cars and carries money, turn everyone in the streets into zombies, change the time and weather, run like lightning with Flash or let a player do so, and more. See [docs/ACCOUNTS.md](docs/ACCOUNTS.md#admins).
+- **Admins** can call a giant that throws rocks and cars and carries money, turn everyone in the streets into zombies, change the time and weather, run like lightning with Flash, become one of seven heroes or let a player do so, call Bulkan, a volcano giant for everyone to beat together, and more. See [docs/ACCOUNTS.md](docs/ACCOUNTS.md#admins).
 - **Gangs** leave you alone until you hit one of them. Then they and their friends hit back.
 - **Blood** and **motion blur** can be switched off in the settings.
 
@@ -125,6 +125,8 @@ Moves are plain data in `src/render/moves.ts`: body poses over time, when each b
 - **Faces.** `src/assets/faces.bin` holds how far each spot on the head moves for every face and slider. `src/render/faces.ts` adds them up, and the graphics card moves the head. To make the file again: `python tools/faces.py <folder>` with GNM's own Python (see `studio/README.md`), then `node tools/faces.mjs <folder>`.
 - **Outfits.** `OUTFITS` in `src/render/characters.ts` lists them all; `with` names the hat, glasses or gear that comes with one. New players start in a random free outfit, never in a costume. The models are sculpted by `tools/people.mjs`.
 - **Costumes.** Their models are in `src/assets/wardrobe.bin`, which the game fetches after it has started, so they add nothing to the wait. Until it arrives, people in costume wear ordinary clothes. Blender drapes the cloak, coat and kimono as real cloth. To redo them: `node tools/people.mjs --patterns DIR`, then `blender -b --factory-startup --python tools/robes.py -- DIR cloak` (also `coat` and `haori`), then `ROBES=DIR node tools/people.mjs cloak coat haori`. Without `ROBES` they get simpler folds.
+- **Heroes.** `src/game/heroes.json` lists the heroes, their forms and powers; `server/heroes.mjs` and `server/powers.mjs` check them. What they wear over their suits is modelled in Blender: `node tools/people.mjs --forms DIR`, then `blender -b --factory-startup --python tools/heroes.py -- DIR`, then `MODELS=DIR node tools/people.mjs armor casque` with the names of the pieces to redo.
+- **Bulkan.** `src/game/bulkan.json` holds his numbers, `server/bulkan.mjs` moves him and `node tools/bulkan.mjs` sculpts him. The server knows the streets from `server/ground.bin`. After a change to the map, make that file again: set `BAKE` to `1` and run `npx vitest run tests/ground.test.ts`.
 - **First person.** Press V until it says First person, or pick it under Settings, View. The game remembers it. The view steps back for a moment when you are knocked over.
 
 ## Controls
