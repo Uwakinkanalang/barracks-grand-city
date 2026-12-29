@@ -20,8 +20,8 @@ export class Walker {
   /** What can stop this body: not itself, and no edge of something it is high enough to step on. */
   private readonly meets = (c: RAPIER.Collider) => { if (c === this.col) return false; const top = this.phys.edges.get(c.handle); return top === undefined || top > this.y + STEP_UP; };
   place(x: number, y: number, z: number) { this.x = x; this.y = y; this.z = z; this.grounded = false; this.body.setTranslation({ x, y: y + MID, z }, true); this.body.setNextKinematicTranslation({ x, y: y + MID, z }); }
-  /** Put the body out of the way while its owner is in a vehicle. */
-  park(x: number, y: number, z: number) { this.x = x; this.y = y; this.z = z; this.body.setNextKinematicTranslation({ x, y: -60, z }); }
+  /** Put the body out of the way while its owner is in a vehicle. It is gone at once: a body that travels there would drag along whatever it touches. */
+  park(x: number, y: number, z: number) { this.x = x; this.y = y; this.z = z; this.body.setTranslation({ x, y: -60, z }, false); this.body.setNextKinematicTranslation({ x, y: -60, z }); }
   private hits(x: number, y: number, z: number, a: number, reach: number) { return this.phys.cast(x, y + 0.9, z, Math.sin(a), 0, Math.cos(a), reach, STOPS) >= 0; }
   /** Held between two things, one on either side. */
   get squeezed() { for (let k = 0; k < 4; k++) { const a = (k * Math.PI) / 4; if (this.hits(this.x, this.y, this.z, a, 0.42) && this.hits(this.x, this.y, this.z, a + Math.PI, 0.42)) return true; } return false; }

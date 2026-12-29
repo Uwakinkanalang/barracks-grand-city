@@ -246,10 +246,12 @@ def plumage(piece, tree, v, f, ok, space, size, flow, lift, seed, hug=0.8, level
             for i in range(len(rows) - 1):
                 for j in range(k - 1): a = base + i * k + j; faces.append((a, a + 1, a + k + 1, a + k))
         me = bpy.data.meshes.new(piece); me.from_pydata(pos, [], faces); me['hem'] = hem; me['tone'] = tone; give(piece + LEVELS[lv], me, FEATHER, smooth=180); print(f'{piece}{LEVELS[lv]}: {len(spots)} feathers', flush=True)
-def hooded(p): return smin(egg((abs(p[0]), p[1], p[2]), (0.083, 1.668, -0.012), (0.026, 0.048, 0.043)), skull(p), 0.03) # room for the ears
+def hooded(p): return smin(egg((abs(p[0]), p[1], p[2]), (0.083, 1.668, -0.012), (0.026, 0.048, 0.043)), smin(egg(p, (0, 1.667, 0), (0.106, 0.109, 0.1275)), smin(egg(p, (0, 1.605, 0), (0.084, 0.062, 0.105)), skull(p), 0.03), 0.02), 0.03) # room for the ears, cheeks and jaw
 def skull(p): return smin(egg(p, (0, 1.71, -0.016), (0.109, 0.131, 0.134)), egg(p, (0, 1.585, -0.022), (0.089, 0.078, 0.097)), 0.05)
+MOUTH = (0.061, 1.6, 0.041)
+def mouth(p): return math.hypot(p[0] / MOUTH[0], (p[1] - MOUTH[1]) / MOUTH[2]) if p[2] > 0 else 9
 def hood(nu, nv):
-    """The hood under the feathers: found by looking in from all around, with an opening for the face."""
+    """The mask under the feathers: found by looking in from all around, open only at the mouth and jaw."""
     C = np.array((0, 1.69, -0.012)); v, f = [], []
     def out(d):
         r = 0.32
@@ -257,7 +259,7 @@ def hood(nu, nv):
         return C + d * r
     for j in range(nv + 1):
         for i in range(nu): t, a = 2 * pi * i / nu, math.radians(0.5 + 151 * j / nv); v.append(out(np.array((sin(a) * sin(t), cos(a), sin(a) * cos(t)))))
-    rim = lambda p: math.hypot(p[0] / 0.0775, (p[1] - 1.664) / 0.103) if p[2] > 0 else 9
+    rim = mouth
     for j in range(nv):
         for i in range(nu):
             q = (j * nu + i, (j + 1) * nu + i, (j + 1) * nu + (i + 1) % nu, j * nu + (i + 1) % nu)
@@ -267,7 +269,7 @@ def hood(nu, nv):
         for a, b in zip(q, q[1:] + q[:1]): e = (min(a, b), max(a, b)); n[e] = n.get(e, 0) + 1
     for k in {k for e, c in n.items() if c == 1 for k in e}:
         p = v[k]
-        if p[2] > 0 and p[1] > 1.565: r = rim(p); d = np.array((p[0] / r, 1.664 + (p[1] - 1.664) / r, p[2])) - C; v[k] = out(d / np.linalg.norm(d))
+        if rim(p) < 1.35: r = rim(p); d = np.array((p[0] / r, MOUTH[1] + (p[1] - MOUTH[1]) / r, p[2])) - C; v[k] = out(d / np.linalg.norm(d))
     return v, f
 def bill(points, wide, high, low, k):
     """Half of a beak: a ridge on top, full cheeks and a flat side, along a curve."""
@@ -278,19 +280,22 @@ def bill(points, wide, high, low, k):
         bm.faces.new(rows[0]); bm.faces.new(rows[-1])
     return make
 def crow():
-    """The head of a crow, worn like a hood: its beak above the brow, its eyes at the temples, and his own face beneath."""
-    p = 'crow'; v, f = hood(72, 46); tri = [(q[0], q[a], q[b]) for q in f for a, b in ((1, 2), (2, 3))]; tree = surface(v, tri); brow = np.array((0, 1.792, 0.09))
+    """The head of a crow, worn as a mask: its beak over his nose, its eyes over his, and only his mouth and jaw his own."""
+    p = 'crow'; v, f = hood(72, 46); tri = [(q[0], q[a], q[b]) for q in f for a, b in ((1, 2), (2, 3))]; tree = surface(v, tri); brow = np.array((0, 1.69, 0.105))
     for lv, (nu, nv) in enumerate(((44, 28), (28, 18), (16, 11), (10, 7))):
         a, b = hood(nu, nv); me = bpy.data.meshes.new(p); me.from_pydata([G(*q) for q in a], [], b); o = new(p, me); m = o.modifiers.new('t', 'SOLIDIFY'); m.thickness = 0.005; m.offset = -1; m = baked(o); m['hem'] = [0.05] * len(m.vertices); m['tone'] = [0.5] * len(m.vertices); give(p + LEVELS[lv], m, FEATHER, smooth=70)
         k = (18, 12, 7, 5)[lv]; at = range(9) if lv < 1 else (0, 2, 4, 6, 8) if lv < 2 else (0, 4, 8)
-        for y, z, w, h, l in (((1.796, 1.7985, 1.799, 1.7975, 1.794, 1.788, 1.779, 1.768, 1.757), (0.072, 0.091, 0.11, 0.13, 0.149, 0.167, 0.183, 0.195, 0.202), (0.0375, 0.0355, 0.0318, 0.0275, 0.0228, 0.0176, 0.0121, 0.0068, 0.001), (0.032, 0.0305, 0.0278, 0.0245, 0.0206, 0.0161, 0.011, 0.0058, 0.001), (0.0085, 0.0085, 0.0081, 0.0076, 0.0069, 0.006, 0.005, 0.0036, 0.001)), ((1.7805, 1.7825, 1.783, 1.7825, 1.781, 1.7785, 1.775, 1.7705, 1.766), (0.072, 0.09, 0.108, 0.125, 0.141, 0.156, 0.169, 0.18, 0.187), (0.0338, 0.032, 0.0285, 0.0243, 0.0197, 0.0148, 0.01, 0.0053, 0.001), (0.004, 0.004, 0.0038, 0.0035, 0.0031, 0.0026, 0.002, 0.0012, 0.0005), (0.0168, 0.0162, 0.015, 0.0132, 0.011, 0.0084, 0.0057, 0.003, 0.0005))): pick = lambda s: [s[i] for i in at]; shape(p + LEVELS[lv], RUBBER, bill(list(zip(pick(y), pick(z))), pick(w), pick(h), pick(l), k), smooth=62)
+        for y, z, w, h, l in (((1.684, 1.6865, 1.687, 1.6845, 1.679, 1.67, 1.658, 1.6445, 1.631), (0.085, 0.105, 0.125, 0.146, 0.167, 0.187, 0.204, 0.217, 0.225), (0.0365, 0.0348, 0.0312, 0.0268, 0.0222, 0.0172, 0.0118, 0.0066, 0.001), (0.0405, 0.038, 0.0342, 0.0298, 0.025, 0.0193, 0.013, 0.007, 0.001), (0.0085, 0.0085, 0.0081, 0.0076, 0.0069, 0.006, 0.005, 0.0036, 0.001)), ((1.6685, 1.6705, 1.671, 1.6695, 1.6655, 1.6595, 1.6515, 1.6425, 1.634), (0.085, 0.104, 0.123, 0.141, 0.158, 0.174, 0.188, 0.199, 0.207), (0.0345, 0.0328, 0.029, 0.0245, 0.0197, 0.0148, 0.01, 0.0053, 0.001), (0.004, 0.004, 0.0038, 0.0035, 0.0031, 0.0026, 0.002, 0.0012, 0.0005), (0.0405, 0.0395, 0.036, 0.0295, 0.0225, 0.0155, 0.0096, 0.0045, 0.0005))): pick = lambda s: [s[i] for i in at]; shape(p + LEVELS[lv], RUBBER, bill(list(zip(pick(y), pick(z))), pick(w), pick(h), pick(l), k), smooth=62)
         if lv < 3:
-            for s in (1, -1): q, n, _, _ = tree.find_nearest(Vector((s * 0.085, 1.783, 0.058))); q = q + n * 0.006; ball_ = ball(*((16, 10), (10, 7), (6, 4))[lv]); shape(p + LEVELS[lv], RUBBER, ball_, tuple(q - n * 0.0045), (0, 0, 0), (0.0165,) * 3); shape(p + LEVELS[lv], GLOW, ball_, tuple(q + n * 0.0018), (0, 0, 0), (0.0117,) * 3)
-    def flow(q): away = np.array(q) - brow; away = away / (np.linalg.norm(away) + 1e-6); k = min(1, max(0, (1.77 - q[1]) / 0.1)); return tuple(away * (1 - k) + np.array((q[0] * 1.2, -1, -0.12 if q[2] < 0.03 else 0.0)) * k)
-    face = lambda q: q[2] > 0 and math.hypot(q[0] / 0.0775, (q[1] - 1.664) / 0.103) < 1.02; big = lambda q: min(1, max(0, np.linalg.norm(np.array(q) - brow) / 0.24)); eye = lambda q: math.dist((abs(q[0]), q[1], q[2]), (0.0925, 1.79, 0.064)) < 0.013
+            for s in (1, -1): q, n, _, _ = tree.find_nearest(Vector((s * 0.05, 1.701, 0.1))); q = q + n * 0.006; ball_ = ball(*((24, 15), (14, 9), (7, 5))[lv]); shape(p + LEVELS[lv], RUBBER, ball_, tuple(q - n * 0.0075), (0, 0, 0), (0.0172,) * 3); shape(p + LEVELS[lv], GLOW, ball_, tuple(q + n * 0.0005), (0, 0, 0), (0.0128,) * 3)
+    clip = lambda t: min(1, max(0, t))
+    def flow(q): away = np.array(q) - brow; away = away / (np.linalg.norm(away) + 1e-6); front = clip((1.716 - q[1]) / 0.03) * clip((q[2] - 0.02) / 0.03); k = clip((1.76 - q[1]) / 0.1) * (1 - front); return tuple(away * (1 - k - front) + np.array((q[0] * 1.2, -1, -0.12)) * k + np.array((1 if q[0] > 0 else -1, -0.3, -0.55)) * front) # over the crown, down the neck, and back along the cheeks
+    face = lambda q: mouth(q) < 1.02; big = lambda q: min(1, max(0, np.linalg.norm(np.array(q) - brow) / 0.24)); eye = lambda q: math.hypot(abs(q[0]) - 0.05, q[1] - 1.701) < 0.0165 and q[2] > 0.05
     plumage(p, tree, v, tri, lambda q: not face(q) and not eye(q), lambda q: 0.0088 + 0.0085 * big(q), lambda q: (0.03 + 0.047 * big(q), 0.0175 + 0.0185 * big(q)), flow, lambda q: (0.0015, 0.007 + 0.013 * big(q) ** 2), 11)
     # Bristles that lie forward over the root of the beak.
-    top = lambda q: q[2] > 0.05 and q[1] > 1.79 and abs(q[0]) < 0.038; plumage(p, tree, v, tri, top, lambda q: 0.0062, lambda q: (0.034, 0.0088), lambda q: (q[0] * 2, -0.1, 1), lambda q: (0.006, 0.008), 5, hug=0.0, levels=range(2))
+    top = lambda q: q[2] > 0.05 and 1.718 < q[1] < 1.752 and abs(q[0]) < 0.034; plumage(p, tree, v, tri, top, lambda q: 0.0062, lambda q: (0.04, 0.0088), lambda q: (q[0] * 2, -0.9, 0.6), lambda q: (0.007, 0.012), 5, hug=0.0, levels=range(2))
+    # A brow that shades the eyes, and gives them their stare.
+    plumage(p, tree, v, tri, lambda q: q[2] > 0.03 and 0.026 < abs(q[0]) < 0.078 and abs(q[1] - (1.7115 + (abs(q[0]) - 0.03) * 0.4)) < 0.0055, lambda q: 0.0062, lambda q: (0.034, 0.0135), lambda q: (0.8 if q[0] > 0 else -0.8, 0.2, -0.75), lambda q: (0.0135, 0.0175 - 0.011 * min(1, max(0, (abs(q[0]) - 0.045) / 0.03))), 9, hug=0.5, levels=range(3))
 BODYG = BVHTree.FromPolygons([Vector(v) for v in P], I.tolist())
 def plumes():
     """A ruff of feathers from the neck over the shoulders, longest at its edge."""

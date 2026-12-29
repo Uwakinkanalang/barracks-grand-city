@@ -3,7 +3,7 @@ import { clamp01, rand } from '../core/math';
 import { jetsOf, type CharView, type Rig } from '../render/characters';
 import { SHIELD, WAVE, tint, type Energy, type Tint } from '../render/energy';
 import { CASTS } from '../render/moves';
-import { plumage } from '../render/herolook';
+import { feathersOf } from '../render/herolook';
 import { wantHeroes } from '../render/people';
 import type { Game } from './game';
 import type { Guise } from './hero';
@@ -11,7 +11,7 @@ import type { Guise } from './hero';
 /** The shows there are for turning into somebody: heroes.json says which one a hero has. */
 export const CHANGES = ['wind', 'spark', 'rope', 'steel', 'sun', 'smoke', 'water', 'feathers'] as const;
 export type Show = (typeof CHANGES)[number];
-interface Change { id: string; from: Guise | null; to: Guise | null; t: number; /** When the new look appears. */ at: number; end: number; kind: Show; c: Tint; trim: Tint; on: boolean; pieces: number; /** The feathers of somebody with wings. */ coat?: { feather: number[]; sheen: number[] } }
+interface Change { id: string; from: Guise | null; to: Guise | null; t: number; /** When the new look appears. */ at: number; end: number; kind: Show; c: Tint; trim: Tint; on: boolean; pieces: number }
 const FIRST = [0.6, 1.5], NEXT = [0.34, 1], BACK = [0.24, 0.7], PIECE = 0.15, STRONG = 1.6, FAR = 110, FIRE: Tint = [1, 0.55, 0.18], STEEL: Tint = [0.42, 0.46, 0.52], NOBODY = { who: null, pieces: 0 };
 const jets = [0, 1, 2, 3].map(() => ({ at: new THREE.Vector3(), down: new THREE.Vector3() }));
 
@@ -43,7 +43,7 @@ export class Changes {
   private flash(c: Change, p: NonNullable<ReturnType<Changes['person']>>) {
     const g = this.g, big = !!c.to; p.rig.charge = 1.4; if (c.id) g.net.remotes.get(c.id)?.turned(); if (!p.here) return; const near = clamp01(1 - Math.hypot(p.x - g.player.x, p.z - g.player.z) / 30), a = c.c;
     g.fx.impact(p.x, p.y + 1.1, p.z, a, big ? 1.8 : 0.9); if (!big) { g.audio.whoosh(); return; } g.fx.ring(p.x, p.y, p.z, 3.4, a); g.flash(p.x, p.y + 1.4, p.z, 10 * near + 2); g.cam.shake(0.32 * near); g.audio.appear(c.kind, p.x, p.z);
-    if (c.kind === 'feathers') { const w = plumage(p.look); g.chars.wings.unfold(p.rig); g.chars.wings.shed(p.x, p.y + 1.2, p.z, 34, 6, w, p.y); g.fx.dust(p.x, p.y + 0.6, p.z, 12, [0.04, 0.04, 0.06], 2.2, 1.1); g.fx.dust(p.x, p.y + 0.15, p.z, 10, [0.6, 0.56, 0.5], 4, 0.8); } else if (c.kind === 'smoke') g.fx.dust(p.x, p.y + 0.5, p.z, 26, [0.05, 0.05, 0.07], 2.4, 1.5); else if (c.kind === 'water') { for (let i = 0; i < 14; i++) g.fx.dust(p.x + rand(-0.5, 0.5), p.y + rand(0.4, 1.8), p.z + rand(-0.5, 0.5), 1, [0.75, 0.9, 0.95], 2.6, 0.24); } else g.fx.dust(p.x, p.y + 0.15, p.z, 14, [0.6, 0.56, 0.5], 4, 0.8);
+    if (c.kind === 'feathers') { g.chars.wings.unfold(p.rig); g.chars.wings.shed(p.x, p.y + 1.2, p.z, 34, 6, feathersOf(c.to!.form), p.y); g.fx.dust(p.x, p.y + 0.6, p.z, 12, [0.04, 0.04, 0.06], 2.2, 1.1); g.fx.dust(p.x, p.y + 0.15, p.z, 10, [0.6, 0.56, 0.5], 4, 0.8); } else if (c.kind === 'smoke') g.fx.dust(p.x, p.y + 0.5, p.z, 26, [0.05, 0.05, 0.07], 2.4, 1.5); else if (c.kind === 'water') { for (let i = 0; i < 14; i++) g.fx.dust(p.x + rand(-0.5, 0.5), p.y + rand(0.4, 1.8), p.z + rand(-0.5, 0.5), 1, [0.75, 0.9, 0.95], 2.6, 0.24); } else g.fx.dust(p.x, p.y + 0.15, p.z, 14, [0.6, 0.56, 0.5], 4, 0.8);
   }
   draw(dt: number) {
     const g = this.g, E = g.energy, first = g.cam.first; for (const c of this.list.values()) { const p = this.person(c.id); if (p?.here && !(first && !c.id)) this.show(E, c, p, dt); }
@@ -65,7 +65,7 @@ export class Changes {
       case 'steel': { const up = c.on ? clamp01((c.t - c.at) / 0.7) : u, N = 12; for (let i = 0; i < N; i++) E.beam(...ring(0.62, up * 1.95, (i / N) * 6.283), ...ring(0.62, up * 1.95, ((i + 1) / N) * 6.283), 0.03, a, c.on ? 1 - v * 0.6 : 0.9); for (let i = 0; i < 10; i++) { const f = (T * 1.7 + i * 0.37) % 1, r = 1.7 * (1 - f) + 0.2, t = i * 2.4 + f * 1.3, A = ring(r, 0.3 + ((i * 0.31) % 1) * 1.5, t); E.rope(A[0] - Math.sin(t) * 0.08, A[1], A[2] + Math.cos(t) * 0.08, A[0] + Math.sin(t) * 0.08, A[1] + 0.05, A[2] - Math.cos(t) * 0.08, 0.05, STEEL); } break; }
       case 'sun': for (let i = 0; i < 12; i++) { const t = i * 0.5236 + T * 0.9, l = (i % 2 ? 1.2 : 1.9) * (0.35 + w * 0.65) + v * 2.4; E.beam(...ring(0.42, 1.12, t), ...ring(0.42 + l, 1.12 + (i % 2 ? 0.25 : 0), t), 0.07, a, q * 0.85); } if (c.on) E.beam(x, y, z, x, y + 26, z, 0.95 * (1 - v), a, (1 - v) * 0.8); break;
       case 'smoke': { const t = T * 11, [sx, sy, sz] = ring(0.55, 0.15 + Math.random() * 1.7 * u, t); if (Math.random() < dt * 60) this.g.fx.dust(sx, sy, sz, 2, [0.03, 0.03, 0.045], 0.7, 1.15); for (let i = 0; i < 5; i++) { const f = (T * 1.3 + i * 0.2) % 1, A = ring(0.5 + v, 0.1 + f * 1.9, i * 1.26 + T * 3), B = ring(0.42 + v, 0.35 + f * 1.9, i * 1.26 + T * 3 + 0.5); E.beam(...A, ...B, 0.07, a, q * (1 - f) * 0.8); } break; }
-      case 'feathers': { /* a flock of feathers circles in, closes around them, and bursts apart */ const W = this.g.chars.wings, f = c.to.form, k = (c.coat ||= { feather: new THREE.Color((f.wear as { cape?: string }).cape || f.second).toArray(), sheen: [0.1 + a[0] * 0.4, 0.12 + a[1] * 0.4, 0.4 + a[2] * 0.4] }); for (let i = 0; i < 44; i++) { const h = ((i * 0.618) % 1) * 2.1, s = i % 2 ? 1 : 0.82, t = i * 2.4 + T * (7 + w * 6) * s, r = 1.9 - w * 1.42 + (i % 5) * 0.06 + v * 2.6, y = 0.05 + ((h + T * 0.5 * s) % 2.1), A = ring(r, y, t); W.dart(A[0], A[1], A[2], [-Math.sin(t) * 0.96, 0.25, Math.cos(t) * 0.96], (0.5 + (i % 4) * 0.08) * Math.min(1, u * 5) * (1 - v), t + i, k); if (i % 6 === 0) E.beam(...ring(r, y, t - 0.45), ...A, 0.05, a, q * 0.5); } break; }
+      case 'feathers': { /* a flock of feathers circles in, closes around them, and bursts apart */ const W = this.g.chars.wings, k = feathersOf(c.to.form); for (let i = 0; i < 44; i++) { const h = ((i * 0.618) % 1) * 2.1, s = i % 2 ? 1 : 0.82, t = i * 2.4 + T * (7 + w * 6) * s, r = 1.9 - w * 1.42 + (i % 5) * 0.06 + v * 2.6, y = 0.05 + ((h + T * 0.5 * s) % 2.1), A = ring(r, y, t); W.dart(A[0], A[1], A[2], [-Math.sin(t) * 0.96, 0.25, Math.cos(t) * 0.96], (0.5 + (i % 4) * 0.08) * Math.min(1, u * 5) * (1 - v), t + i, k); if (i % 6 === 0) E.beam(...ring(r, y, t - 0.45), ...A, 0.05, a, q * 0.5); } break; }
       case 'water': { const r = 1.5 - w * 0.55; if (!c.on) E.shell(x, y + 1, z, r, r, r, T, a, SHIELD, u * 0.8); for (let i = 0; i < 12; i++) { const t = i * 0.5236 + T * (i % 2 ? 4 : -3), A = ring(0.95 - w * 0.3 + v * 1.9, 0.35 + (i % 4) * 0.45 + Math.sin(T * 5 + i) * 0.16, t); E.ball(...A, 0.13 + 0.05 * (i % 3), i % 3 ? a : c.trim, q); } break; }
     }
   }

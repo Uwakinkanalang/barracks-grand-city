@@ -1,5 +1,4 @@
-import * as THREE from 'three';
-import type { Feathers } from '../render/herolook';
+import { feathersOf } from '../render/herolook';
 import { clamp, clamp01, dampAngle, rand, wrapAngle } from '../core/math';
 import type { Remote } from '../net/net';
 import { CASTS } from '../render/moves';
@@ -27,8 +26,8 @@ const HAND = 1.35, EYES = 1.62, FAR = 230, NEAR = 2.4, /** Seconds between two w
 const ORB = 2.1;
 const FROST: Tint = [0.62, 0.86, 1], TWINE: Tint = [0.72, 0.7, 0.6], DARK: Tint = [0.05, 0.06, 0.08];
 /** Whether a hero throws feathers, and what those look like. */
-const winged = (g: Guise) => (g.form.wear.parts as string[]).includes('wings'), coats = new Map<string, Feathers>();
-const plumes = (g: Guise) => { const f = g.form, k = [(f.wear as { cape?: string }).cape || f.second, f.aura].join(); let p = coats.get(k); if (!p) { const c = new THREE.Color(k.split(',')[0]).toArray(), s = tint(f.aura); coats.set(k, (p = { feather: c, sheen: [0.1 + s[0] * 0.4, 0.12 + s[1] * 0.4, 0.4 + s[2] * 0.4], size: 1 })); } return p; };
+const winged = (g: Guise) => (g.form.wear.parts as string[]).includes('wings');
+const plumes = (g: Guise) => feathersOf(g.form);
 const real = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v), spot = (m: any): Spot | null => (m && [m.x, m.y, m.z].every(real) ? { x: m.x, y: m.y, z: m.z } : null), list = (v: unknown): Spot | null => (Array.isArray(v) && v.length === 3 && v.every(real) ? { x: v[0], y: v[1], z: v[2] } : null);
 /** Powers with a button that is held, those the player's own steps take care of, and those that end with a bang. */
 const HOLD = new Set(['heat', 'ice']), STEPS = new Set(['line', 'dash', 'blink', 'fly', 'jump', 'run', 'climb', 'sense']), BURSTS = new Set(['orb', 'disc', 'rocket']);
@@ -170,7 +169,7 @@ export class Feats {
     const g = this.g, p = c.p, wait = p.after!, far = p.reach!; if (c.t < wait) { if (!c.id) this.facing = 0.2; return true; } if (was >= wait) return c.t < wait + 0.7; const o = this.from(c.id, 1.2, 0.4), x = c.to.x - o.x, z = c.to.z - o.z, l = Math.hypot(x, z), h = l > 0.5 ? Math.atan2(x, z) : (c.id ? g.net.remotes.get(c.id)! : g.player).heading, dx = Math.sin(h), dz = Math.cos(h), near = this.near(o); c.at = o; c.d = [dx, 0, dz]; const w = plumes(c.g);
     for (let i = 0; i < 16; i++) { const a = h + rand(-0.75, 0.75), r = rand(1.5, far * 0.7), k = { x: o.x + Math.sin(a) * r, z: o.z + Math.cos(a) * r }; g.fx.dust(k.x, groundHeight(k.x, k.z) + 0.2, k.z, 2, [0.6, 0.56, 0.5], 4, 0.9); } g.chars.wings.shed(o.x + dx, o.y + 0.4, o.z + dz, 14, 9, w, groundHeight(o.x, o.z), 0.8); g.cam.shake(0.35 * near); g.audio.gust(o.x, o.z); if (c.id) return true;
     const d = this.force(c.g, p), hit = (px: number, py: number, pz: number, more = 0) => { const a = px - o.x, b = pz - o.z, m = Math.hypot(a, b); return m > far + more || Math.abs(py - g.player.y) > 5 || (m > 0.6 && (a * dx + b * dz) / m < 0.55) ? 0 : 1 - 0.7 * Math.min(1, m / far); };
-    for (const n of g.npcs) { if (n.state === 'dead' || n.kind === 'actor') continue; const k = hit(n.x, n.y, n.z); if (k) this.harm({ npc: n }, d * k, n.x - o.x || 0.01, n.z - o.z, 13 * k, 6 * k); } for (const v of g.vehicles as Vehicle[]) { if (v === g.player.vehicle || v === this.load) continue; const k = hit(v.x, v.y, v.z, v.spec.wid / 2); if (k) this.harm({ car: v }, d * k * 0.6, v.x - o.x || 0.01, v.z - o.z, 14 * k, 3.5 * k); } const G = g.giant.ray(o.x, o.y + 1, o.z, dx, 0.2, dz, far); if (G) g.giant.strike(d, o.x + dx * G.t, o.y + 1, o.z + dz * G.t, G.head); g.alarm(o.x, o.z, 30, 'player'); return true;
+    for (const n of g.npcs) { if (n.state === 'dead' || n.kind === 'actor') continue; const k = hit(n.x, n.y, n.z); if (k) this.harm({ npc: n }, d * k, n.x - o.x || 0.01, n.z - o.z, 17 * k, 7 * k); } for (const v of g.vehicles as Vehicle[]) { if (v === g.player.vehicle || v === this.load) continue; const k = hit(v.x, v.y, v.z, v.spec.wid / 2); if (k) this.harm({ car: v }, d * k * 0.6, v.x - o.x || 0.01, v.z - o.z, 14 * k, 3.5 * k); } const G = g.giant.ray(o.x, o.y + 1, o.z, dx, 0.2, dz, far); if (G) g.giant.strike(d, o.x + dx * G.t, o.y + 1, o.z + dz * G.t, G.head); g.alarm(o.x, o.z, 30, 'player'); return true;
   }
   private turn(c: Cast, to: Spot) { const x = to.x - c.at.x, y = to.y - c.at.y, z = to.z - c.at.z, l = Math.hypot(x, y, z); c.l = l; if (l > 0.01) c.d = [x / l, y / l, z / l]; }
   /** Where energy gathers before it goes: between the hands, at the hip, or high overhead. */

@@ -194,7 +194,7 @@ Eight heroes made for this game, with 20 forms and 22 powers. Admins may be any 
 | `/hero all off` | Everyone is themselves again |
 | `/hero all stop` `/hero all allow` | Emergency: only admins can be heroes until you allow it again |
 
-**Your own heroes.** In the gallery, **Make a hero** starts from nothing and **Make a copy** from one that exists. Choose the name, colours, clothes, powers and strength, and save. Everyone in the city sees it at once. The moving wings, the crow hood and the feather ruff are pieces to wear too; the feathers take the colour of the cape.
+**Your own heroes.** In the gallery, **Make a hero** starts from nothing and **Make a copy** from one that exists. Choose the name, colours, clothes, powers and strength, and save. Everyone in the city sees it at once. The moving wings, the crow mask and the feather ruff are pieces to wear too; the feathers take the colour of the cape.
 
 **Your own 3D models.** In the gallery, **3D models** takes one `.glb` file with a person in it: up to 8 MB and 60,000 triangles, with a skeleton. Only bring models you made or may use. The game moves the person itself, so animations in the file are not used. A model that a hero wears cannot be deleted until that hero is changed or deleted.
 
