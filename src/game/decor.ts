@@ -70,7 +70,7 @@ export class Decor {
     this.from.copy(c.position); this.turned.copy(c.quaternion); this.glide = 0; this.zoom = 1; this.fits = ''; g.menus.decor(); document.body.classList.add('peeking');
   }
   end() {
-    if (!this.on) return; const g = this.g, R = this.room!; this.arranger!.pick(''); this.on = false; this.arranger = null; this.draw = null; R.lid?.(true); if (this.mark) this.mark.visible = false; document.body.classList.remove('peeking'); g.cam.cam.clearViewOffset(); (document.activeElement as HTMLElement | null)?.blur?.(); if (g.player.interior === R.kind) g.life.unstick(); g.cam.swap();
+    if (!this.on) return; const g = this.g, R = this.room!; this.arranger!.pick(''); this.on = false; this.arranger = null; this.draw = null; R.lid?.(true); if (this.mark) this.mark.visible = false; document.body.classList.remove('peeking'); g.cam.cam.clearViewOffset(); (document.activeElement as HTMLElement | null)?.blur?.(); if (g.player.interior === R.kind) g.life.unstick(); g.pets?.arrange(); g.cam.swap();
   }
   /** Who is on a piece right now. */
   private user(id: string) { const N = this.g.net, P = this.room!.pieces!, seats = P.seatsOf(id), bed = !!P.part(id)?.bed; if (N.on) for (const r of N.remotes.values()) if (r.inst === N.here && ((bed && r.tie.startsWith('bed:')) || seats.some((s) => Math.hypot(s.x - r.x, s.z - r.z) < 0.4))) return `${r.name} is using it`; return ''; }

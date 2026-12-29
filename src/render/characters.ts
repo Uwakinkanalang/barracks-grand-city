@@ -9,7 +9,7 @@ import { Avatars } from './avatars';
 import type { Shape } from '../game/hero';
 import { ACTS, HOOP, beatsAt, pushAt, type HoopAct } from './ballplay';
 import { settle, type Perch, type Place } from './boarding';
-import { cooking, plate, rummaging } from './chores';
+import { cooking, plate, type Pat, rummaging, stroking } from './chores';
 import { clasping, cradling, hugging, kissing, nestling, smooching } from './embrace';
 import { lock, type Lean } from './kiss';
 import { nearest } from './limbs';
@@ -143,7 +143,7 @@ export const CAST: Record<string, Look> = {
 export function wearCap(l: Look) { if (l.code?.startsWith('ped:')) l.code = 'rider' + l.code.slice(3); l.parts = l.parts.filter((p) => !PARTS[p].startsWith('hair') && PARTS[p] !== 'cap' && PARTS[p] !== 'helmet'); l.parts.push(bit('cap'), bit('hair2')); l.hair = 2; }
 
 // ---------------------------------------------------------------- posing
-export type Stance = 'move' | 'air' | 'swim' | 'sit' | 'ride' | 'dead' | 'down' | 'handsup' | 'cower' | 'phone' | 'talk' | 'arrest' | 'bench' | 'squat' | 'work' | 'dance' | 'lounge' | 'recline' | 'abed' | 'asleep' | 'board' | 'haul' | 'reach' | 'cook' | 'hug' | 'kiss' | 'feast' | 'soar' | 'swing' | 'cling';
+export type Stance = 'move' | 'air' | 'swim' | 'sit' | 'ride' | 'dead' | 'down' | 'handsup' | 'cower' | 'phone' | 'talk' | 'arrest' | 'bench' | 'squat' | 'work' | 'dance' | 'lounge' | 'recline' | 'abed' | 'asleep' | 'board' | 'haul' | 'reach' | 'cook' | 'hug' | 'kiss' | 'feast' | 'soar' | 'swing' | 'cling' | 'pet';
 /** Free to use their arms: moves and blows play over these. */
 const LOOSE = new Set<Stance>(['move', 'air', 'soar', 'swing', 'cling']);
 /** Lying flat, with the body turned about the heels. */
@@ -167,7 +167,7 @@ function lowest(a: Float32Array, foot: 0 | 1) {
 const tops = new Map<Pose, Pose>(); /** Only the arms and torso of a pose, for guarding while on the move. */
 const upper = (p: Pose) => { let u = tops.get(p); if (!u) { const { h: _h, ll: _a, lk: _b, rl: _c, rk: _d, ...rest } = p; tops.set(p, (u = rest)); } return u; };
 /** Poses with no room for a weapon in the hand. In a car or on a bike it would stick out through the roof. */
-const STOWED: ReadonlySet<Stance> = new Set<Stance>(['sit', 'ride', 'board', 'haul', 'lounge', 'recline', 'abed', 'asleep', 'bench', 'squat', 'work', 'swim', 'down', 'dead', 'reach', 'cook', 'hug', 'kiss']);
+const STOWED: ReadonlySet<Stance> = new Set<Stance>(['sit', 'ride', 'board', 'haul', 'lounge', 'recline', 'abed', 'asleep', 'bench', 'squat', 'work', 'swim', 'down', 'dead', 'reach', 'cook', 'hug', 'kiss', 'pet']);
 /** Sitting or lying down for a rest. */
 export const REPOSE: ReadonlySet<Stance> = new Set<Stance>(['lounge', 'recline', 'abed', 'asleep']);
 export const showsWeapon = (r: Rig) => r.weapon !== 'fists' && !r.clasp && !r.carry && !r.held && !r.dish && !STOWED.has(r.stance);
@@ -176,7 +176,7 @@ export const showsWeapon = (r: Rig) => r.weapon !== 'fists' && !r.clasp && !r.ca
 export const crown = (r: Rig, y: number, scale = 1) => y + (FLAT.has(r.stance) ? 0.6 : (0.95 + r.y) * scale + (r.stance === 'recline' ? 0.82 : r.stance === 'asleep' ? 0.42 : r.stance === 'cower' ? 0.78 : 1.02) * scale);
 export class Rig {
   a = new Float32Array(BONES * 3); t = new Float32Array(BONES * 3); y = 0; pitch = 0; tp = 0; roll = 0; phase = Math.random() * 6; time = Math.random() * 10; private odd = Math.random() * 6;
-  stance: Stance = 'move'; speed = 0; crouch = false; aim = 0; aimPitch = 0; weapon: WeaponId = 'fists'; punch = 0; punchSide = 1; recoil = 0; reload = 0; hit = 0; lean = 0; flail = 0; /** How far through a lift: 0 resting, 1 at full effort. */ effort = 0; carry = false; /** A phone in the right hand: 1 while reading it, 2 held out at arm's length. */ held: 0 | 1 | 2 = 0; /** The plate of food in the left hand, or what is in the pan while cooking. */ dish = ''; /** Eating from that plate. */ eating = false; /** Holding something huge overhead, from 0 to 1. */ hoist = 0; /** Running up a wall: the body leans back until the feet are on it. */ steep = 0; /** Looking through that phone right now, so it cannot be in its own picture. */ filming = false; /** Facing one way while walking another. */ strafe = false; /** Holding someone's hand: 1 with the left, -1 with the right. */ clasp: 0 | 1 | -1 = 0; /** Up on the toes, from 0 to 1, for a kiss from someone taller. */ tiptoe = 0; /** How to lean over for a kiss with someone, see kiss.ts, and how far into it they are, from 0 to 1. */ meet: Lean | null = null; close = 0; /** How long someone has been hugging or kissing on their feet, as a share of the first moment. */ near = 0; private leaning: Lean | null = null; /** Asleep in someone's arms, who lies to the left (above 0) or right: 1 on the back with an arm around them, 2 turned to them with the head on their shoulder, 3 face to face for a kiss. */ snug = 0; private snugged = 0; private ease = 5;
+  stance: Stance = 'move'; speed = 0; crouch = false; aim = 0; aimPitch = 0; weapon: WeaponId = 'fists'; punch = 0; punchSide = 1; recoil = 0; reload = 0; hit = 0; lean = 0; flail = 0; /** How far through a lift: 0 resting, 1 at full effort. */ effort = 0; /** The animal under their hand. */ pat: Pat = { up: 0.4, off: 0.75, side: 0 }; carry = false; /** A phone in the right hand: 1 while reading it, 2 held out at arm's length. */ held: 0 | 1 | 2 = 0; /** The plate of food in the left hand, or what is in the pan while cooking. */ dish = ''; /** Eating from that plate. */ eating = false; /** Holding something huge overhead, from 0 to 1. */ hoist = 0; /** Running up a wall: the body leans back until the feet are on it. */ steep = 0; /** Looking through that phone right now, so it cannot be in its own picture. */ filming = false; /** Facing one way while walking another. */ strafe = false; /** Holding someone's hand: 1 with the left, -1 with the right. */ clasp: 0 | 1 | -1 = 0; /** Up on the toes, from 0 to 1, for a kiss from someone taller. */ tiptoe = 0; /** How to lean over for a kiss with someone, see kiss.ts, and how far into it they are, from 0 to 1. */ meet: Lean | null = null; close = 0; /** How long someone has been hugging or kissing on their feet, as a share of the first moment. */ near = 0; private leaning: Lean | null = null; /** Asleep in someone's arms, who lies to the left (above 0) or right: 1 on the back with an arm around them, 2 turned to them with the head on their shoulder, 3 face to face for a kiss. */ snug = 0; private snugged = 0; private ease = 5;
   /** A hand-to-hand move playing over the usual pose, and how far a fighting stance has taken over. */ clip: Clip | null = null; ct = 0; guard = 0; turn = 0; tilt = 0; private pace = 1; private ready = 0; private left = 0;
   /** How high the hips are above the floor while sitting, so the feet can reach it. */ seat = 0.56; private sat = false; private calm = 0; /** Height of the hips above the ground, as last drawn. */ private over = 0;
   /** The vehicle someone sits in, or is getting into or out of. It decides where the hands and feet go. */ perch: Perch | null = null; /** Where in that vehicle the body is. */ place: Place = { x: 0, y: 0, z: 0, yaw: 0, door: 0, level: 1, fit: 1 }; private held2 = 0;
@@ -258,6 +258,7 @@ export class Rig {
       case 'feast': { const e = Math.sin(T * 5.3), q = Math.sin(T * 3.1); set(10, -1.75, 0, 0.18); set(11, 2.35); set(13, -0.75, 0, -0.16); set(14, 2.1); set(15, 0.7); set(1, 0.62 + q * 0.05, q * 0.1); set(2, 0.42 + e * 0.05, e * 0.14); set(3, 0.35 + Math.abs(e) * 0.22, q * 0.2, e * 0.12); set(4, -1.25 + e * 0.24, -0.1, 0.1); set(5, -0.75 - e * 0.35); set(7, -1.25 - e * 0.24, 0.1, -0.1); set(8, -0.75 + e * 0.35); break; }
       case 'cook': cooking(t, set, T, this.y); break;
       case 'reach': rummaging(t, set, T); break;
+      case 'pet': stroking(t, set, T, this.pat, this.y, this.a); rate = 9; break;
       case 'hug': hugging(t, set, T); rate = 7; break;
       case 'kiss': kissing(t, set, T); rate = 7; break;
       case 'squat': { const e = this.effort; set(10, -0.12 - e * 1.35, 0, 0.12); set(13, -0.12 - e * 1.35, 0, -0.12); set(11, 0.14 + e * 1.85); set(14, 0.14 + e * 1.85); set(0, e * 0.35); set(1, 0.1 + e * 0.12); set(3, -e * 0.3); set(4, -0.3, 0.8, 0.8); set(7, -0.3, -0.8, -0.8); set(5, -2.7); set(8, -2.7); rate = 20; break; }

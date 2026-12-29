@@ -5,7 +5,7 @@ import { quarterAt, riverDepth, roadGap, type Quarter } from './land';
 
 type Address = [id: string, type: PoiType, name: string, quarter: Quarter, kinds: HouseKind[], color: string];
 const TALL: HouseKind[] = ['podium'], FLATS: HouseKind[] = ['flats'], HOUSE: HouseKind[] = ['house'], SHOP: HouseKind[] = ['shop'];
-const HOME = '#3dffa2', EAT = '#ff5a36', SARI = '#ffd23d', WEAR = '#9b5cff', ARMS = '#ffb020', BED = '#6fd0f0', GYM = '#c8f04a', HAIR = '#ff5a6a';
+const HOME = '#3dffa2', EAT = '#ff5a36', SARI = '#ffd23d', WEAR = '#9b5cff', ARMS = '#ffb020', BED = '#6fd0f0', GYM = '#c8f04a', HAIR = '#ff5a6a', PET = '#ffb84a';
 /** Places with a door of their own in the wider city. The ids of homes and hotels are those of game/life.json. */
 const LIST: Address[] = [
   ['tondo1', 'home', "Aling Cora's Bedspace", 'Tondo', HOUSE, HOME], ['malabon1', 'home', 'Malabon Riverside Room', 'Malabon', HOUSE, HOME], ['diliman1', 'home', 'Maginhawa Dorm', 'Diliman', HOUSE, HOME], ['navotas1', 'home', 'Navotas Fishport Flats', 'Navotas', HOUSE, HOME], ['pasig1', 'home', 'Pasig Walk-up', 'Pasig', FLATS, HOME], ['cubao1', 'home', 'Cubao Walk-up', 'Cubao', FLATS, HOME],
@@ -19,6 +19,7 @@ const LIST: Address[] = [
   ['arms1', 'gun', 'Sandata Outfitters Caloocan', 'Caloocan', SHOP, ARMS], ['arms2', 'gun', 'Sandata Outfitters Pasig', 'Pasig', SHOP, ARMS], ['arms3', 'gun', 'Sandata Outfitters Parañaque', 'Parañaque', SHOP, ARMS], ['gym1', 'gym', 'Bakal Gym Diliman', 'Diliman', SHOP, GYM], ['gym2', 'gym', 'Bakal Gym Ortigas', 'Ortigas', SHOP, GYM],
   ...(['Tondo', 'Cubao', 'Diliman', 'Novaliches', 'Marikina', 'Pasig', 'Ortigas', 'Bonifacio', 'Alabang', 'Las Piñas', 'Malabon', 'Bay City'] as const).map((q, k): Address => ['bank' + k, 'atm', 'Bangko Perlas ATM', q, SHOP, '#9ad08a']),
   ['hair1', 'salon', 'Gupitan Barkada Cubao', 'Cubao', SHOP, HAIR], ['hair2', 'salon', 'Salon Marikit Tondo', 'Tondo', SHOP, HAIR], ['hair3', 'salon', 'Gupitan Barkada Diliman', 'Diliman', SHOP, HAIR], ['hair4', 'salon', 'Salon Marikit Bonifacio', 'Bonifacio', SHOP, HAIR], ['hair5', 'salon', 'Gupitan Barkada Pasig', 'Pasig', SHOP, HAIR], ['hair6', 'salon', 'Salon Marikit Cainta', 'Cainta', SHOP, HAIR], ['hair7', 'salon', 'Gupitan Barkada Alabang', 'Alabang', SHOP, HAIR], ['hair8', 'salon', 'Gupitan Barkada Caloocan', 'Caloocan', SHOP, HAIR], ['hair9', 'salon', 'Salon Marikit Las Piñas', 'Las Piñas', SHOP, HAIR], ['hair10', 'salon', 'Gupitan Barkada Valenzuela', 'Valenzuela', SHOP, HAIR],
+  ...(['Cubao', 'Tondo', 'Marikina', 'Bonifacio', 'Alabang', 'Diliman', 'Pasig', 'Las Piñas'] as const).map((q, k): Address => ['pets' + (k + 1), 'pets', 'Alaga Pet Shop ' + q, q, SHOP, PET]),
 ];
 /** Find a building for every address: one of the right kind, in the right quarter, whose front can be reached from the street. The same in every game. */
 export function addresses(all: readonly House[]): { pois: Poi[]; signs: SignDef[] } {

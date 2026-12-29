@@ -29,6 +29,8 @@ export class Fitting {
   turn(px: number) { this.yaw += px * 0.011; if (this.chair) this.yaw = clamp(this.yaw, -ROUND, ROUND); }
   /** The side the camera sees them from. */
   get front() { return this.way; }
+  /** How far they were turned by dragging. */
+  get spin() { return this.yaw; }
   /** How far round the head the camera has gone. */
   get round() { return this.chair ? -this.yaw : 0; }
   end() { if (!this.on) return; this.on = false; if (this.guise) { this.guise = null; this.g.mirror.forget(); } if (this.bare) { this.bare = null; this.trying = { }; } this.show(null); const g = this.g; g.player.heading = this.was.h; g.cam.first = this.was.first; g.cam.cam.clearViewOffset(); document.body.classList.remove('peeking'); g.cam.swap(); }

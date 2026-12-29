@@ -12,7 +12,7 @@ import { MARKS } from '../src/ui/marks';
 import { corners, face } from '../src/game/tv';
 import { furnish, walkable } from './rooms';
 
-const nap = (ms: number) => new Promise((r) => setTimeout(r, ms)), PLACES = ['store', 'gun', 'clothes', 'food', 'gym', 'kitchen', 'club', 'salon'];
+const nap = (ms: number) => new Promise((r) => setTimeout(r, ms)), PLACES = ['store', 'gun', 'clothes', 'food', 'gym', 'kitchen', 'club', 'salon', 'pets'];
 
 describe('a television on the wall of a shop', () => {
   let rooms: any, phys: any; beforeAll(async () => { ({ rooms, phys } = await furnish(PLACES as any)); }, 60000);

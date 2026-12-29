@@ -7,7 +7,7 @@ export function shadeUnder(s: VehicleSpec, wheels: number, up: number): { w: num
   const a = (s.kind === 'moto' ? 0.62 : 0.78) * clamp01(wheels / 4) * clamp01((up - 0.4) / 0.4); if (a < 0.02) return null; return { w: (s.kind === 'moto' ? 0.3 : s.wid) + 0.55, l: s.len + 0.6, x: 0, a };
 }
 
-/** Draws the patches under all vehicles in one go. */
+/** Draws the patches under all vehicles and animals in one go. */
 export class Shade {
   readonly mesh: THREE.InstancedMesh; private a: THREE.InstancedBufferAttribute; private n = 0; private M = new THREE.Matrix4(); private L = new THREE.Matrix4(); private one = new THREE.Vector3(1, 1, 1);
   constructor(private max: number) {
@@ -20,5 +20,7 @@ export class Shade {
   add(s: VehicleSpec, pos: THREE.Vector3, quat: THREE.Quaternion, wheels: number) {
     if (this.n >= this.max) return; const at = this.M.compose(pos, quat, this.one), q = shadeUnder(s, wheels, at.elements[5]); if (!q) return; const e = this.L.elements; e[0] = q.w; e[10] = q.l; e[12] = q.x; e[13] = 0.035; this.mesh.setMatrixAt(this.n, at.multiply(this.L)); this.a.setX(this.n++, q.a);
   }
+  /** The same under anything else that stands on the ground: `w` wide, `l` long, turned by `h`. */
+  under(x: number, y: number, z: number, h: number, w: number, l: number, a: number) { if (this.n >= this.max) return; const c = Math.cos(h), s = Math.sin(h), e = this.M.identity().elements; e[0] = c * w; e[2] = -s * w; e[8] = s * l; e[10] = c * l; e[12] = x; e[13] = y + 0.03; e[14] = z; this.mesh.setMatrixAt(this.n, this.M); this.a.setX(this.n++, a); }
   end() { this.mesh.count = this.n; this.mesh.visible = this.n > 0; if (this.n) this.mesh.instanceMatrix.needsUpdate = this.a.needsUpdate = true; }
 }

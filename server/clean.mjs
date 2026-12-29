@@ -1,6 +1,7 @@
 // Everything a client says about itself is rebuilt field by field, so nothing unexpected is stored or passed on.
 import fs from 'node:fs';
 import { stock } from './pantry.mjs';
+import { cleanPets } from './pets.mjs';
 import { cleanPlan } from './plan.mjs';
 export { cleanPlan };
 
@@ -41,7 +42,7 @@ export function cleanSave(s) {
   for (const [k, v] of entries(s.best, 12)) if (word(k)) best[word(k)] = num(v, 0, 1e5); for (const [k, v] of entries(s.stats, 24)) if (word(k)) stats[word(k)] = num(v, 0, 1e12);
   for (const [k, v] of entries(s.hiring)) if (BIZ.has(k)) hiring[k] = { on: v?.on === true, share: near(num(v?.share, 0, 1, 0.6)) };
   return {
-    started: true, health: num(s.health, 1, 100, 100), armor: num(s.armor, 0, 100), weapons, weapon: own(weapons, s.weapon) ? s.weapon : 'fists', look: cleanLook(s.look), outfits: words(s.outfits, 40), hiring, homes: cleanHomes(s.homes), stay: HOTELS.has(s.stay?.id) ? { id: s.stay.id, till: num(s.stay.till, 0, 3e7), ...(Number.isInteger(s.stay.no) && s.stay.no > 200 && s.stay.no < 9999 ? { no: s.stay.no } : {}), ...(s.stay.plus === true ? { plus: true } : {}) } : null, tickets: int(s.tickets, 0, 99), bag: stock(s.bag),
+    started: true, health: num(s.health, 1, 100, 100), armor: num(s.armor, 0, 100), weapons, weapon: own(weapons, s.weapon) ? s.weapon : 'fists', look: cleanLook(s.look), outfits: words(s.outfits, 40), hiring, homes: cleanHomes(s.homes), stay: HOTELS.has(s.stay?.id) ? { id: s.stay.id, till: num(s.stay.till, 0, 3e7), ...(Number.isInteger(s.stay.no) && s.stay.no > 200 && s.stay.no < 9999 ? { no: s.stay.no } : {}), ...(s.stay.plus === true ? { plus: true } : {}) } : null, tickets: int(s.tickets, 0, 99), pets: cleanPets(s.pets, cleanHomes(s.homes)), bag: stock(s.bag),
     fit: { power: num(f.power, 0, 100), stamina: num(f.stamina, 0, 100), grit: num(f.grit, 0, 100), focus: num(f.focus, 0, 100), sits: int(f.sits, 0, 99), sitDay: int(f.sitDay, 0, 1e6), walked: num(f.walked, 0, 1e9), walkDay: int(f.walkDay, 0, 1e6), sets: int(f.sets, 0, 99), day: int(f.day, 0, 1e6), member: f.member === true, pass: int(f.pass, 0, 1e6) },
     ledger: (Array.isArray(s.ledger) ? s.ledger : []).slice(0, 40).map((l) => ({ what: text(l?.what, 40), n: int(l?.n, -1e9, 1e9), day: int(l?.day, 0, 1e6), hour: num(l?.hour, 0, 24) })),
     garage: (Array.isArray(s.garage) ? s.garage : []).slice(0, 8).map((c) => ({ model: word(c?.model) || 'marlowe', color: HEX.test(c?.color) ? c.color : '#888888', engine: int(c?.engine, 0, 3), brakes: int(c?.brakes, 0, 3), armor: int(c?.armor, 0, 3) })), garageSlots: int(s.garageSlots, 2, 8, 2),

@@ -1,3 +1,5 @@
+import type { Pet } from '../../server/pets.mjs';
+import { told as petsTold } from '../game/petcare';
 import * as THREE from 'three';
 import { carried, served } from '../game/food';
 import { clock as cityClock } from '../core/forecast';
@@ -24,7 +26,7 @@ import { KEPT, spoken, type Said } from './chat';
 import { mine, outdated } from './version';
 
 export interface Biz { level: number; hiring: boolean; share: number; staff: number }
-export interface Person { id: string; name: string; look: Appearance; homes: Record<string, HomeState>; biz: Record<string, Biz>; on: boolean; /** Keeps out of fights with other players. */ calm?: boolean; /** The hotel they stay in, and the number of their room. */ stay?: { id: string; no: number } }
+export interface Person { id: string; name: string; look: Appearance; homes: Record<string, HomeState>; biz: Record<string, Biz>; on: boolean; /** Keeps out of fights with other players. */ calm?: boolean; /** The hotel they stay in, and the number of their room. */ stay?: { id: string; no: number }; /** The animals they look after. */ pets?: Pet[] }
 /** A key card for the hotel room of another player. */
 export interface RoomKey { owner: string; id: string; no: number; plus: boolean }
 export interface Contract { owner: string; biz: string; worker: string; share: number; jobs: number; earned: number; made: number; ownerName: string; workerName: string }
@@ -39,7 +41,7 @@ const blank = (): Book => ({ friends: [], asked: [], sent: [], blocked: [], unre
 type CarState = [string, string, number, number, number, number, number, number, number, number, number, number, number?];
 type State = [number, number, number, number, number, string, string, number, number, string, number, number, number, (CarState | null)?, (number | null)?, (string | null)?, Wire?];
 
-/** Everything another player can be seen doing. */ export const STANCES = new Set(['move', 'air', 'swim', 'sit', 'ride', 'dead', 'down', 'handsup', 'arrest', 'bench', 'squat', 'work', 'dance', 'lounge', 'recline', 'abed', 'asleep', 'reach', 'cook', 'hug', 'kiss', 'soar', 'swing', 'cling']); export const DELAY = 0.16; const qa = new THREE.Quaternion(), qb = new THREE.Quaternion(), clock = () => performance.now() / 1000;
+/** Everything another player can be seen doing. */ export const STANCES = new Set(['move', 'air', 'swim', 'sit', 'ride', 'dead', 'down', 'handsup', 'arrest', 'bench', 'squat', 'work', 'dance', 'lounge', 'recline', 'abed', 'asleep', 'reach', 'cook', 'hug', 'kiss', 'soar', 'swing', 'cling', 'pet']); export const DELAY = 0.16; const qa = new THREE.Quaternion(), qb = new THREE.Quaternion(), clock = () => performance.now() / 1000;
 /** The hand-to-hand move another player is making, if their pose names one we know. */
 const moveOf = (s: string) => (s === 'm:dodge' ? DODGE : s.startsWith('m:') && Object.hasOwn(MOVES, s.slice(2)) ? MOVES[s.slice(2)] : null);
 const mix = (a: number, b: number, k: number) => a + (b - a) * k;
@@ -110,7 +112,7 @@ export class Net {
   private open(): Promise<string> {
     return new Promise((res) => {
       let ws: WebSocket; try { ws = new WebSocket(this.url); } catch { return res('That address does not look right.'); } this.ws = ws; this.status = 'Connecting'; const again = this.tries > 0, slow = setTimeout(() => ws.close(), 7000);
-      ws.onopen = () => { const s = profile.getState(); this.told = ''; ws.send(JSON.stringify({ t: 'hello', v: LIFE.protocol, name: settings.getState().name, ...(account.on ? {} : { token: playerToken() }), ...(account.on && !again && !this.fresh ? {} : { look: s.look, homes: s.homes, biz: this.biz(), stay: this.g.hotel?.card ?? null }) })); };
+      ws.onopen = () => { const s = profile.getState(); this.told = ''; ws.send(JSON.stringify({ t: 'hello', v: LIFE.protocol, name: settings.getState().name, ...(account.on ? {} : { token: playerToken() }), ...(account.on && !again && !this.fresh ? {} : { look: s.look, homes: s.homes, biz: this.biz(), stay: this.g.hotel?.card ?? null, pets: petsTold() }) })); };
       ws.onmessage = (e) => { let m; try { m = JSON.parse(e.data); } catch { return; } if (this.ws !== ws || !m) return; if (m.t === 'welcome') { clearTimeout(slow); this.on = true; this.tries = 0; this.status = ''; if (m.acct) this.unpack(m, again); star.mine = m.star === true; { const was = profile.getState().look, look = comesAs(was, star.mine, !!m.acct); if (look !== was) { profile.setState({ look }); this.g.player.refreshLook(); } } this.handle(m); res(''); } else if (this.on) this.handle(m); };
       ws.onclose = (e) => { clearTimeout(slow); if (this.ws !== ws) return res('Stopped.'); this.ws = null; const was = this.on; this.clear(); if (!was && !this.tries) { this.status = ''; return res(e.reason || 'No answer. Check the address and that the server is running.'); } res('lost'); if (e.code >= 4000 && e.code < 5000) { this.status = ''; this.tries = 0; this.g.lostCity(e.reason || 'The city closed your connection.'); return; } if (this.tries++ >= 10) { this.status = ''; this.tries = 0; this.g.lostCity('The connection to the city was lost.'); return; } if (this.tries === 1) this.g.hud.toast('Connection lost. Trying to reconnect', 'warn'); this.status = 'Reconnecting'; this.retry = Math.min(12, 1.5 * 2 ** (this.tries - 1)); };
     });
@@ -186,7 +188,7 @@ export class Net {
   private idle = 0;
   update(dt: number) {
     if (!this.on) { if (this.retry > 0 && (this.retry -= dt) <= 0) void this.open(); return; }
-    teller.update(dt); if (this.held && clock() - this.keptAt > 2) this.flush(); if ((this.sendT -= dt) < 0) { this.sendT = 0.08; this.state(); } if ((this.meT -= dt) < 0) { this.meT = 0.5; const s = profile.getState(), m = { look: s.look, homes: s.homes, biz: this.biz(), stay: this.g.hotel?.card ?? null }, j = JSON.stringify(m); if (this.told && j !== this.told) this.send({ t: 'me', ...m }); this.told = j; }
+    teller.update(dt); if (this.held && clock() - this.keptAt > 2) this.flush(); if ((this.sendT -= dt) < 0) { this.sendT = 0.08; this.state(); } if ((this.meT -= dt) < 0) { this.meT = 0.5; const s = profile.getState(), m = { look: s.look, homes: s.homes, biz: this.biz(), stay: this.g.hotel?.card ?? null, pets: petsTold() }, j = JSON.stringify(m); if (this.told && j !== this.told) this.send({ t: 'me', ...m }); this.told = j; }
     for (const a of [...this.asks]) if ((a.left -= dt) < 0) this.asks.splice(this.asks.indexOf(a), 1); for (const r of this.remotes.values()) r.update(dt); this.g.streets.update(dt);
   }
   /** Everyone on foot in the same place as the player. */

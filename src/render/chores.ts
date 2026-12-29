@@ -1,4 +1,4 @@
-import { type Vec, grasp } from './limbs';
+import { type Vec, grasp, lay, nearest } from './limbs';
 
 /** Where the pan stands for someone at the stove: to their left, up, and ahead, measured from their feet. */
 export const PAN = { x: 0.06, y: 0.951, z: 0.605 };
@@ -17,6 +17,14 @@ export function cooking(t: Float32Array, set: Set, time: number, y: number) {
 export function rummaging(t: Float32Array, set: Set, time: number) {
   const k = 0.5 + 0.5 * Math.sin(time * 1.3), s = Math.sin(time * 0.7); set(1, 0.12, -0.06); set(2, 0.08, -0.06); set(3, 0.16 + s * 0.1, 0.05 + s * 0.12); set(10, -0.1, 0, 0.06); set(13, 0.06, 0, -0.06); set(11, 0.12); set(14, 0.06);
   grasp(t, 1, [-0.42, 0.24, 0.2], [-0.5, -1, -0.4], [-0.1, 0, 0]); grasp(t, 0, [0.13, 0.2 + s * 0.12, 0.3 + k * 0.14], [0.6, -1, -0.3], [-0.05, 0.6, 0]);
+}
+/** Where an animal is for a hand: how high its back, how far ahead and how far to the left. */
+export interface Pat { up: number; off: number; side: number }
+/** Down on one knee, one hand on the other knee and one going over its back. A tall one is petted standing. `y` is how far the hips are from their usual height. */
+export function stroking(t: Float32Array, set: Set, time: number, at: Pat, y: number, now: ArrayLike<number>) {
+  const k = Math.min(1, Math.max(0, (1 - at.up) / 0.3)), low = k * Math.min(1.5, Math.max(0, (0.75 - at.up) / 0.38)), s = Math.sin(time * 3.4), far = Math.min(0.76, Math.max(0.45, at.off)) - 0.12; set(0, 0.12 + 0.13 * k); set(1, 0.22 + 0.1 * k + 0.32 * low, -0.1); set(2, 0.1 + 0.05 * k + 0.25 * low, -0.12); set(3, 0.1 - 0.1 * k - 0.3 * low, Math.sin(time * 0.9) * 0.06 - at.side * 0.3); // down on the right knee
+  set(10, -0.14 - 1.64 * k, 0, 0.06 + 0.1 * k); set(11, 0.14 + 1.52 * k); set(13, 0.02 - 0.27 * k, 0, -0.06 - 0.02 * k); set(14, 0.1 + 1.78 * k); set(4, -0.35 - 0.25 * k, 0.1, 0.18); set(5, -0.5 - 0.75 * k);
+  grasp(t, 1, [at.side - 0.02, at.up + 0.075 + Math.max(0, -Math.cos(time * 3.4)) * 0.025 - HIP - y, far + s * 0.085], [-0.7, -0.2, -0.7]); lay(t, 1, [0.1, -0.12, 1], [0, -1, 0.1]); nearest(t, now, 7); nearest(t, now, 9);
 }
 /** One mouthful takes this long. */
 export const BITE = 1.7;

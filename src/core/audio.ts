@@ -107,6 +107,16 @@ export class GameAudio {
     else if (k === 'bell') { for (let i = 0; i < 6; i++) { const at = i * 0.24 + (i > 2 ? 0.25 : 0) + Math.random() * 0.02; for (const [f, q, d] of [[1975, 1, 0.5], [4210, 0.45, 0.24], [6120, 0.2, 0.12]]) this.tone(0.055 * v * q, d, 'sine', f * r, f * r * 0.998, p, at); } }
     else for (let i = 0, n = 2 + Math.floor(Math.random() * 3); i < n; i++) { const at = i * (0.27 + Math.random() * 0.08); this.tone(0.1 * v, 0.13, 'sawtooth', 390 * r, 210 * r, p, at, undefined, undefined, 0.012); this.burst(0.13 * v, 0.1, 'bandpass', 950, 480, p, 1.4, at); }
   }
+  /** An animal says something. A higher pitch is a smaller one. */
+  pet(voice: 'bark' | 'meow' | 'squeak' | 'crow' | 'moo', pitch: number, x: number, z: number) {
+    if (voice === 'crow') return this.call('rooster', x - this.lx, z - this.lz); const [v, p] = this.at(x, z, 9), r = pitch * (0.95 + Math.random() * 0.1); if (v < 0.01) return;
+    if (voice === 'bark') for (let i = 0, n = 1 + Math.floor(Math.random() * 3); i < n; i++) { const at = i * (0.24 + Math.random() * 0.07); this.tone(0.1 * v, 0.12, 'sawtooth', 400 * r, 205 * r, p, at, undefined, undefined, 0.012); this.tone(0.05 * v, 0.1, 'triangle', 640 * r, 330 * r, p, at, undefined, undefined, 0.01); this.burst(0.12 * v, 0.09, 'bandpass', 980 * r, 480 * r, p, 1.3, at); }
+    else if (voice === 'meow') { const long = 0.3 + Math.random() * 0.16; for (const [m, k] of [[1, 0.075], [2.01, 0.035], [3, 0.014]]) { this.tone(k * v, 0.17, 'triangle', 560 * r * m, 860 * r * m, p, 0, undefined, undefined, 0.04); this.tone(k * v, long, 'triangle', 860 * r * m, 500 * r * m, p, 0.14, undefined, undefined, 0.03); } }
+    else if (voice === 'squeak') { for (let i = 0; i < 2; i++) this.tone(0.035 * v, 0.06, 'sine', 1700 * r, 2250 * r, p, i * 0.11, undefined, undefined, 0.01); for (let i = 0; i < 5; i++) this.burst(0.03 * v, 0.04, 'highpass', 2600, 3300, p, 0.8, 0.25 + i * 0.11); }
+    else { this.tone(0.1 * v, 1.05, 'sawtooth', 138 * r, 104 * r, p, 0, undefined, undefined, 0.16); this.tone(0.09 * v, 1.05, 'triangle', 276 * r, 208 * r, p, 0, undefined, undefined, 0.16); this.burst(0.05 * v, 0.9, 'lowpass', 520, 300, p, 0.9, 0.05); }
+  }
+  /** A whistle with two fingers. */
+  whistle() { this.tone(0.07, 0.17, 'sine', 1450, 2350, 0, 0, undefined, undefined, 0.03); this.tone(0.075, 0.26, 'sine', 1900, 2700, 0, 0.21, undefined, undefined, 0.03); this.burst(0.02, 0.4, 'highpass', 3000, 4200, 0, 0.7, 0.02); }
   shutter() { this.burst(0.2, 0.035, 'highpass', 2600, 3400); this.burst(0.16, 0.05, 'bandpass', 1500, 900, 0, 1.2, 0.07); }
   /** Sheets and blankets being moved. */
   rustle(k = 1) { for (let i = 0; i < 3; i++) this.burst(0.07 * k * (1 - i * 0.2), 0.16 + i * 0.07, 'bandpass', 900 + Math.random() * 500, 1900 + Math.random() * 900, (Math.random() - 0.5) * 0.3, 0.7, i * 0.13); }

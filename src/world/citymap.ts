@@ -46,7 +46,7 @@ export interface Building {
 }
 export type PropType = 'lamp' | 'palm' | 'tree' | 'bush' | 'bench' | 'bin' | 'hydrant' | 'cone' | 'dumpster' | 'container' | 'tank' | 'pump' | 'barrel' | 'crate' | 'umbrella' | 'fence' | 'hedge' | 'barrier' | 'antenna' | 'watertower' | 'newsbox' | 'planter' | 'table' | 'lounger' | 'pole' | 'trafo' | 'drum' | 'cart' | 'monobloc' | 'laundry' | 'watertank' | 'atm';
 export interface Prop { type: PropType; x: number; y: number; z: number; rot: number; s: number; c?: string; len?: number; /** Stands in the wider city. */ out?: boolean }
-export type PoiType = 'hq' | 'gun' | 'clothes' | 'food' | 'store' | 'dealer' | 'garage' | 'police' | 'hospital' | 'property' | 'atm' | 'mission' | 'npc' | 'home' | 'hotel' | 'gym' | 'work' | 'court' | 'station' | 'salon' | 'event';
+export type PoiType = 'hq' | 'gun' | 'clothes' | 'food' | 'store' | 'dealer' | 'garage' | 'police' | 'hospital' | 'property' | 'atm' | 'mission' | 'npc' | 'home' | 'hotel' | 'gym' | 'work' | 'court' | 'station' | 'salon' | 'event' | 'pets';
 export interface Poi { id: string; type: PoiType; name: string; x: number; z: number; rot: number }
 export interface Slot { x: number; z: number; rot: number; pool: 'street' | 'lot' | 'work' | 'lux' | 'side' | 'toda' | 'motor' }
 export interface SignDef { text: string; x: number; y: number; z: number; rot: number; w: number; h: number; color: string; style: 'neon' | 'board' | 'road' | 'ad'; /** Hangs out over the pavement and is read from both sides. */ blade?: boolean; /** Drawn with a little less detail, to leave room for the others. */ small?: boolean }
@@ -474,6 +474,7 @@ export function generateCity(seed = 7741): CityData {
   shopfront('burger', 'food', 'Burger Barkada', 'BURGER BARKADA', 5, 5, 1, 4, '#ff5a36');
   shopfront('salon0', 'salon', 'Salon Marikit', 'SALON MARIKIT', 2, 5, 1, 26, '#ff7ab8');
   for (const [k, s] of signs.filter((q) => CUTS[q.text]).entries()) poi('salon' + (k + 1), 'salon', CUTS[s.text], s.x, s.z + Math.cos(s.rot) * (1.4 - PROUD), s.rot); // every front that says barber is one
+  shopfront('pets0', 'pets', 'Alaga Pet Shop', 'ALAGA PET SHOP', 5, 5, 1, -22, '#ffb84a');
   shopfront('club', 'property', 'Club Magdamag', 'CLUB MAGDAMAG', 0, 3, 1, 6, '#ff3d81');
   shopfront('noodle', 'property', 'Pancit Republic', 'PANCIT REPUBLIC', 6, 4, 1, 8, '#ff5a36');
   shopfront('arcade', 'property', 'Pixel Tambayan Arcade', 'PIXEL TAMBAYAN ARCADE', 1, 4, 1, -6, '#25e0ff');
