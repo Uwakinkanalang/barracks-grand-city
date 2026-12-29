@@ -3,6 +3,7 @@ import { profile, settings } from '../core/store';
 import { WIN } from '../../server/hoops.mjs';
 import { WEAPONS } from '../game/combat';
 import { cashName } from '../game/economy';
+import { foe, ranks, type Finish } from '../game/bulkan';
 import type { Game } from '../game/game';
 import { IDEAL, MAX, PERFECT } from '../game/hoops';
 import { districtAt } from '../world/citymap';
@@ -38,7 +39,15 @@ export class Hud {
   /** This page is older than the game that is out now. It stays on screen, because what was fixed since is not in here. */
   renew() { const e = el('renew cut', '', this.root); e.innerHTML = this.g.input.touch.on ? '<b>New version of the game</b><button class="btn cut">Update now</button>' : '<b>New version of the game</b><span>Press Esc and choose Update the game</span>'; const b = e.querySelector('button'); if (b) onTap(b, () => this.g.menus.renew()); }
   /** The strength of something big, for as long as it is around. */ private foe: HTMLElement | null = null;
-  private giant() { const g = this.g, b = g.giant.body, on = !!b && !g.player.interior && g.giant.near(g.player.x, g.player.z, 260); if (!on) { this.foe?.remove(); this.foe = null; return; } if (!this.foe) this.foe = el('foe', '<b>Kapre</b><div class="bar" role="meter" aria-label="Strength of the Kapre"><i></i></div>', this.root); (this.foe.querySelector('i') as HTMLElement).style.transform = `scaleX(${clamp01(b!.hp / b!.max)})`; }
+  private boss: HTMLElement | null = null; private end: HTMLElement | null = null;
+  /** Bulkan's strength, how angry it is and who hurts it most. It stays on screen for as long as the player is anywhere near. */
+  private bulkan() {
+    const g = this.g, b = g.bulkan.body, on = !!b && !g.player.interior && g.bulkan.near(g.player.x, g.player.z, 420); if (!on) { this.boss?.remove(); this.boss = null; return false; } const f = foe(b!, g.net.me); if (!this.boss) { this.boss = el('foe boss', `<b>Bulkan</b><span></span><div class="bar" role="meter" aria-label="Strength of Bulkan"><i></i>${f.marks.map((m) => `<s style="left:${m * 100}%"></s>`).join('')}</div><ol></ol>`, this.root); this.last.foeWord = this.last.foeTop = '-'; }
+    const e = this.boss; (e.querySelector('i') as HTMLElement).style.transform = `scaleX(${f.left})`; e.querySelector('.bar')!.setAttribute('aria-valuenow', String(Math.round(f.left * 100))); this.set('foeWord', e.querySelector('span')!, f.word); this.set('foeTop', e.querySelector('ol')!, f.top.map((t) => `<li${t.me ? ' class="me"' : ''}>${esc(t.name)} <em>${t.n.toLocaleString('en-US')}</em></li>`).join('')); return true;
+  }
+  /** Who beat it, and what the player gets for that. */
+  board(m: Finish) { this.end?.remove(); const r = ranks(m), e = (this.end = el('ended cut', '', this.root)); e.setAttribute('role', 'status'); e.innerHTML = `<b>${esc(r.title)}</b><p>${r.time}</p><ol>${r.rows.map((q) => `<li${q.me ? ' class="me"' : ''}><i>${q.place}</i><span>${esc(q.name)}</span><em>${q.share}</em></li>`).join('')}</ol>${r.pay ? `<p class="won">${r.pay}</p>` : ''}`; setTimeout(() => e.remove(), 15000); }
+  private giant() { const g = this.g, two = this.bulkan(), b = two ? null : g.giant.body, on = !!b && !g.player.interior && g.giant.near(g.player.x, g.player.z, 260); if (!on) { this.foe?.remove(); this.foe = null; return; } if (!this.foe) this.foe = el('foe', '<b>Kapre</b><div class="bar" role="meter" aria-label="Strength of the Kapre"><i></i></div>', this.root); (this.foe.querySelector('i') as HTMLElement).style.transform = `scaleX(${clamp01(b!.hp / b!.max)})`; }
   banner(a: string, b = '') { this.ban.innerHTML = '<b></b><span></span>'; this.ban.children[0].textContent = a; this.ban.children[1].textContent = b; this.banT = 3.4; }
   big(t: string) { this.bigEl.textContent = t; this.bigEl.classList.remove('go'); void this.bigEl.offsetWidth; this.bigEl.classList.add('go'); }
   say(who: string, text: string) { this.lines.push({ who, text, t: 1.7 + text.length * 0.052 }); if (this.lines.length > 6) this.lines.shift(); }
@@ -63,7 +72,7 @@ export class Hud {
     if (g.lastOwned && g.lastOwned !== p.vehicle) o(g.lastOwned, 'car', '#35c2b0', 7); for (const v of g.missions.active?.run.cars || []) if (v.brain) o(v, 'race', '#ff6a9a', 6.2);
     for (const r of g.net.remotes.values()) g.net.book.friends.includes(r.id) ? o(r.out, 'smile', '#5dff9a', 7.6, true) : o(r.out, 'person', '#5dff9a', 7, g.net.remotes.size < 9);
     for (const n of g.npcs) if (n.state !== 'dead' && (n.police && g.wanted.stars || (n.kind === 'gang' || n.kind === 'boss'))) n.police ? o(n, 'badge', '#5aa2ff', 5.6) : o(n, n.kind === 'boss' ? 'crown' : 'skull', '#ff5a36', n.kind === 'boss' ? 7.6 : 6); for (const v of g.vehicles) if (v.ghost && v.siren) o(v, 'siren', Math.sin(g.time * 9) > 0 ? '#ff5a5a' : '#5aa2ff', 5.4); for (const u of g.police.units) o(u.v, 'siren', Math.sin(g.time * 9) > 0 ? '#ff5a5a' : '#5aa2ff', 6.8); if (g.police.heli) o(g.police.heli, 'chopper', '#ffffff', 7.6);
-    if (g.giant.here) o(g.giant.here, 'foot', '#a5e05a', 10.5, true); const e = g.events.live?.at(); if (e) o(e, 'bolt', '#4fd6c0', 7.8, true); if (g.objective?.at && g.objective.at.x < 1500) o(g.objective.at, 'flag', '#ffd23a', 8.6, true); if (g.waypoint) o(g.waypoint, 'pin', '#ff4d8d', 8.4, true); return a;
+    if (g.giant.here) o(g.giant.here, 'foot', '#a5e05a', 10.5, true); if (g.bulkan.here) o(g.bulkan.here, 'foot', '#ff7a2a', 12, true); const e = g.events.live?.at(); if (e) o(e, 'bolt', '#4fd6c0', 7.8, true); if (g.objective?.at && g.objective.at.x < 1500) o(g.objective.at, 'flag', '#ffd23a', 8.6, true); if (g.waypoint) o(g.waypoint, 'pin', '#ff4d8d', 8.4, true); return a;
   }
   private drawMap() {
     const g = this.g, p = g.player, c = this.mctx, W = 432, H = 316, sp = p.vehicle ? Math.abs(p.vehicle.speed) : 0, k = p.interior ? 2 : 2.1 - clamp01(sp / 45) * 0.85, px = p.interior ? g.returnTo.x : p.pos.x, pz = p.interior ? g.returnTo.z : p.pos.z, yaw = g.cam.yaw, oy = H * 0.6; this.art.draw(c, W, H, px, pz, yaw, k, W / 2, oy); c.save(); c.translate(W / 2, oy);

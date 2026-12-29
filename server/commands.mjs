@@ -17,7 +17,7 @@ export const isHere = (req) => ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes
 /** A name as someone would type it: without signs, spaces and capitals. */
 const plain = (s) => String(s).normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
 
-export function createCommands({ online, D, send, note, all, show, pay, touch, log, real, admins, lull, giant, window, streets, strike, models }) {
+export function createCommands({ online, D, send, note, all, show, pay, touch, log, real, admins, lull, giant, bulkan, window, streets, strike, models }) {
   const world = { weather: null, gravity: 1, zombies: false }, bans = () => (D.banned ||= {}), nameOf = (id) => D.people[id]?.name || 'Someone'; let left = 0;
   /** `host` for whoever runs the city, `admin` for those they chose, and nothing for everyone else. */
   const rank = (id) => { const p = own(D.people, id), c = online.get(id); return !p ? '' : c?.here || (p.acct && admins.includes(p.acct)) ? 'host' : p.admin === true ? 'admin' : ''; };
@@ -49,6 +49,7 @@ export function createCommands({ online, D, send, note, all, show, pay, touch, l
     gravity(c, a) { const k = own(PULL, a.toLowerCase()); if (!k) return note(c.id, `Choose ${Object.keys(PULL).join(', ')}.`, 'warn'); world.gravity = k; tellWorld(); },
     zombies(c) { world.zombies = !world.zombies; tellWorld(); note(c.id, world.zombies ? 'Everyone in the streets is a zombie now. Type /zombies again to end it.' : 'Everyone is back to normal.', 'good'); },
     monster(c) { if (giant.here) { giant.leave(); return note(c.id, 'The Kapre goes back to its tree.', 'good'); } if (!c.state) return note(c.id, 'You are only just coming in.', 'warn'); if (!giant.come(c)) note(c.id, 'This one carries no money: the last one was beaten less than ten minutes ago.', 'warn'); else note(c.id, 'A Kapre is coming. Type /monster again to send it away.', 'good'); },
+    bulkan(c, a) { bulkan.cmd(c, a, { pick: find }); },
     say(c, a) { if (!a) return note(c.id, 'Write a message after /say.', 'warn'); all({ t: 'shout', text: a }); },
     money(c, a) { if (real) return note(c.id, 'This city pays in Bcash, the money of your Discord server. A command cannot make that.', 'warn'); const [n, who] = split(a), s = whole(n); if (!(s >= 1 && s <= MOST)) return note(c.id, `Say an amount up to ${MOST}.`, 'warn'); const l = crowd(c, who); for (const id of l) pay(id, s, 'gift', CITY); if (l.some((id) => id !== c.id)) note(c.id, `${names(l)}: ${s} each.`, 'good'); },
     freeze: pause(true), free: pause(false),
@@ -67,6 +68,6 @@ export function createCommands({ online, D, send, note, all, show, pay, touch, l
     },
     /** Nothing an admin did to everyone lasts long after the last of them has left. */
     gone(c) { if ([...online.keys()].some((id) => rank(id))) return; left = Date.now(); for (const [id, q] of online) if (q.frozen) { q.frozen = false; order(id, 'freeze', { on: false }); } },
-    sweep(now) { if (![world.weather, world.gravity !== 1, world.zombies, giant.here].some(Boolean) || [...online.keys()].some((id) => rank(id)) || now - left < lull) return; const plain = !world.weather && world.gravity === 1 && !world.zombies; world.weather = null; world.gravity = 1; world.zombies = false; if (!plain) tellWorld(); giant.leave(); },
+    sweep(now) { if (![world.weather, world.gravity !== 1, world.zombies, giant.here, bulkan.here].some(Boolean) || [...online.keys()].some((id) => rank(id)) || now - left < lull) return; const plain = !world.weather && world.gravity === 1 && !world.zombies; world.weather = null; world.gravity = 1; world.zombies = false; if (!plain) tellWorld(); giant.leave(); bulkan.leave(); },
   };
 }

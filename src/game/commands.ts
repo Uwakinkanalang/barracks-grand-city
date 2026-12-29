@@ -1,5 +1,6 @@
 import type { Poi } from '../world/citymap';
 import LIST from './commands.json';
+import BOSS from './bulkan.json';
 import FLASH from './flashlevels.json';
 
 export interface Command { id: string; args: string; what: string; /** Only for whoever runs the city. */ host?: boolean }
@@ -21,6 +22,8 @@ const TIMESFIVE = [1, 2, 3, 4, 5].map((n): [string, string] => [String(n), n > 1
 const PACES = FLASH.levels.map((l, i): [string, string] => [String(i + 1), l.name]);
 /** What can come after `/flash`. Those that end in a space need more. */
 const BOLT: [string, string][] = [['on', 'Run like lightning'], ['off', 'Run like everyone else again'], ['give ', 'Let a player use Flash'], ['remove ', 'Take Flash away from a player'], ['speed ', 'Set the level, for you or for a player'], ['status ', 'Whether a player has Flash, and uses it'], ['list', 'Everyone who may use Flash'], ['max ', 'The highest level anyone gets'], ['all ', 'Switch it off for everyone']], ALLS: [string, string][] = [['off', 'It ends for everyone, and they can start again'], ['stop', 'Nobody but admins can use it until you allow it again'], ['allow', 'Players who have it can use it again']];
+/** What can come after `/bulkan`. */
+const BOSSES: [string, string][] = [['spawn ', 'Here, next to a player, or at x and z'], ['despawn', 'It sinks back into the ground'], ['status', 'How the fight goes'], ['health ', 'A number, or auto'], ['height ', 'In metres'], ['damage ', 'In percent'], ['steam ', 'On, off or percent'], ['speed ', 'In percent'], ['difficulty ', 'How hard it hits'], ['reward ', 'For everyone who helps'], ['ability ', 'Switch one attack off or on'], ['freeze', 'It stands still'], ['unfreeze', 'It moves again'], ['heal', 'Back to full health'], ['hurt ', 'Take some of its health'], ['reset', 'All settings as at first']], ONOFF: [string, string][] = [['on', ''], ['off', '']];
 const ONE = new Set(['kick', 'ban', 'admin', 'unadmin']), MANY = new Set(['heal', 'armor', 'guns', 'bring', 'freeze', 'free']);
 
 /** Never done to whoever happens to be first on the list: these need a name that was typed or picked. */
@@ -42,6 +45,7 @@ function options(text: string, k: Known): Hint[] {
   if (word === 'flash') {
     const q = /^(\S+) (.*)$/.exec(rest); if (!q) list = BOLT; else { const what = q[1].toLowerCase(); front += what + ' '; rest = q[2]; const who = k.players.find((n) => rest.startsWith(n + ' ')); if (what === 'speed' && who) { front += who + ' '; rest = rest.slice(who.length + 1); list = PACES; } else list = what === 'speed' ? [...PACES, ...k.players.map((n): [string, string] => [n + ' ', 'In the city now'])] : what === 'max' ? PACES : what === 'all' ? ALLS : BOLT.some(([n]) => n.trim() === what) && what !== 'list' ? people(false) : []; }
   }
+  if (word === 'bulkan') { const q = /^(\S+) (.*)$/.exec(rest); if (!q) list = BOSSES; else { const what = q[1].toLowerCase(); front += what + ' '; rest = q[2]; const p = what === 'ability' && BOSS.powers.find((a) => rest.startsWith(a.id + ' ')); if (p) { front += p.id + ' '; rest = rest.slice(p.id.length + 1); list = ONOFF; } else list = what === 'spawn' ? people(false) : what === 'difficulty' ? Object.entries(BOSS.levels).map(([id, l]) => [id, l.name]) : what === 'ability' ? BOSS.powers.map((a) => [a.id + ' ', a.what]) : what === 'steam' ? ONOFF : what === 'health' ? [['auto', 'By the number of players']] : []; } }
   const number = /^(\d+)\s+(.*)$/.exec(rest); if ((word === 'wanted' || word === 'money') && number) { front += number[1] + ' '; rest = number[2]; list = people(true); }
   else if (word in CHOICES) list = CHOICES[word as keyof typeof CHOICES]; else if (word === 'speed') list = PACES; else if (word === 'jump') list = TIMESFIVE; else if (word === 'wanted') list = STARS; else if (word === 'car') list = k.cars.map((c) => [c.id, c.name]); else if (word === 'go') list = [...people(false), ...k.places.map((n): [string, string] => [n, 'A place'])]; else if (ONE.has(word) || MANY.has(word)) list = people(MANY.has(word));
   const w = plain(rest), starts = list.filter(([n]) => plain(n).startsWith(w)), more = word in CHOICES ? [] : list.filter((q) => !starts.includes(q) && (plain(q[0]).includes(w) || (word === 'car' && plain(q[1]).includes(w)))); return [...starts, ...more].map(([n, note]) => ({ fill: front + n, note }));

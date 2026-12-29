@@ -8,6 +8,8 @@ import type { Game } from './game';
 import type { Panel, Row } from './interact';
 import { curb } from './phone';
 import { HEROES } from './hero';
+import { BossMenu } from './bossmenu';
+import type { BossPage } from './bulkan';
 import { PowerMenu } from './powermenu';
 import type { Vehicle } from './vehicle';
 
@@ -23,7 +25,7 @@ interface Order { do: string; by?: string; n?: number; on?: boolean; id?: string
  */
 export class Admin {
   rank: 'host' | 'admin' | '' = ''; private ghost = false; private pull = 1; /** The last vehicle that came out of nowhere. */ private last: Vehicle | null = null;
-  constructor(private g: Game) { this.powers = new PowerMenu(g, this); }
+  constructor(private g: Game) { this.powers = new PowerMenu(g, this); this.bosses = new BossMenu(g, this); }
   get on() { return !!this.rank; }
   /** Nobody sees them, and nothing goes after them. */
   get unseen() { return this.ghost; }
@@ -67,6 +69,7 @@ export class Admin {
   private mend(v: Vehicle) { if (v.dead) return; v.hp = v.maxHp; v.damage = 0; v.fire = 0; }
   /** The page about superpowers, and what the city says for it. */
   readonly powers: PowerMenu; flashes(m: any) { this.powers.flashes(m); } heroes(m: any) { this.powers.heroes(m); }
+  /** The page about the monster boss, and what the city says for it. */ readonly bosses: BossMenu; boss(m: BossPage) { this.bosses.news(m); }
   // ------------------------------------------------------------ the library of heroes
   private waits = new Map<number, (r: Answer) => void>(); private asked = 0;
   /** Ask the city to change something in the library. It answers with what came of it, or with what has to be different. */
@@ -74,7 +77,7 @@ export class Admin {
   answered({ t: _t, n, ...r }: any) { this.waits.get(n)?.(r); }
   /** Send a 3D model to the city, which has a look at it and keeps it if it can be used. */
   async bring(file: Blob, about: { name: string; from: string; right: boolean }, fetcher: typeof fetch = fetch): Promise<Answer> { const t = await this.ask({ do: 'ticket', ...about, size: file.size }); if (!t.ticket) return t; try { return await (await fetcher(vault.root + '/api/model', { method: 'POST', headers: { 'content-type': 'application/octet-stream', 'x-ticket': t.ticket }, body: file })).json(); } catch { return { why: 'The model did not arrive. Check your connection and try again.' }; } }
-  update() { const g = this.g; this.powers.update(); if (g.god && g.player.wheel) this.mend(g.player.wheel); }
+  update() { const g = this.g; this.powers.update(); this.bosses.update(); if (g.god && g.player.wheel) this.mend(g.player.wheel); }
   /** Whatever the player is in the middle of ends. */
   private stop() { const g = this.g; if (g.menus.open) g.menus.close(); g.tasks.cancel(); g.company.loose(); }
   private go(to: string) {
@@ -88,6 +91,7 @@ export class Admin {
       if (p.ride) p.exit(true); if (p.interior) g.leaveRoom(true); g.fade(1, 0); const a = Math.random() * 6.28, r = own ? 0 : 1.6, s = { x: x + Math.sin(a) * r, z: z + Math.cos(a) * r }; if (groundHeight(s.x, s.z) < -0.3) { const c = curb(g.nav, s.x, s.z); Object.assign(s, { x: c.x, z: c.z }); h = c.h; } g.nav.pushOut(s, 0.5); p.place(s.x, s.z, h); g.cam.yaw = h; g.cam.snap(); g.reroute(true); this.say(why);
     });
   }
+  /** Go somewhere from a page of the menu. */ place(x: number, z: number, why: string) { this.put(x, z, why, true); }
   private car(what: string) {
     const g = this.g, p = g.player, w = plain(what), spec = VEHICLES.find((v) => v.id === w) || VEHICLES.find((v) => v.id.startsWith(w)) || VEHICLES.find((v) => plain(v.name).includes(w)); if (!w || !spec) return this.say(`There is no vehicle called ${what}. Try vanta or jeepney`, 'warn'); if (!p.alive) return; if (p.interior) return this.say('Go outside first', 'warn');
     this.stop(); const at = curb(g.nav, p.x, p.z), s = at.far < 14 ? at : { x: p.x, z: p.z, h: p.heading }; if (at.far >= 14) g.nav.pushOut(s, 2.4); if (p.ride) p.exit(true); if (this.last && g.vehicles.includes(this.last)) g.removeVehicle(this.last); for (const q of [...g.vehicles]) if (!q.remote && Math.hypot(q.x - s.x, q.z - s.z) < 5) g.removeVehicle(q);
@@ -116,7 +120,7 @@ export class Admin {
       open('Players', 'Go to them, bring them here, heal, freeze or remove them', () => this.players()), open('Get a vehicle', 'Any car, bike, jeepney or tricycle, right here', () => this.list('Get a vehicle', 'It appears at the side of the road with you in it.', () => VEHICLES.map((v) => this.do(v.name, v.id, 'car ' + v.id)))),
       this.do('Nothing can hurt you', 'Also protects what you drive', 'god', g.god), this.do('Fly', g.input.touch.on ? 'Jump goes up, crouch goes down' : 'Space goes up, C goes down, Shift is fast', 'fly', c.fly), this.do('Be invisible', 'Nobody can see you, or find you on the map', 'ghost', this.ghost), this.do('Jump higher', 'And land softly', 'jump', c.jump > 1), { label: 'Superpowers', note: 'Heroes and Flash: become one, choose who may, and see what happened', on: !!g.speedster.on || !!g.hero?.on, act: () => this.powers.show() },
       this.do('Heal yourself', 'Full health and stamina', 'heal'), this.do('Full armor', '', 'armor'), this.do('Every weapon', 'Fully loaded', 'guns'), this.do('Call the police off', 'No more stars', 'wanted 0'), this.do('Repair your vehicle', '', 'fix'), this.do('Go to your map marker', 'Tap or click the map to set one', 'go'),
-      open('Time of day', 'For everyone', pick('time', 'Time of day')), open('Weather', 'For everyone', pick('weather', 'Weather')), open('Gravity', 'For everyone', pick('gravity', 'Gravity')), this.do('Giant', 'A Kapre walks the city and drops money when it is hurt. Again sends it away', 'monster', !!g.giant.here), this.do('Zombies', 'Everyone in the streets wants to eat the players. Again ends it', 'zombies', g.undead.on), open('Message to everyone', 'Shown big on every screen', () => { g.menus.close(); g.hud.social.open('/say '); }), this.do('Who is banned', 'Type /unban and a name to let someone back in', 'unban'),
+      open('Time of day', 'For everyone', pick('time', 'Time of day')), open('Weather', 'For everyone', pick('weather', 'Weather')), open('Gravity', 'For everyone', pick('gravity', 'Gravity')), this.do('Giant', 'A Kapre walks the city and drops money when it is hurt. Again sends it away', 'monster', !!g.giant.here), { label: 'Monster boss', note: 'Bulkan, a volcano giant that everyone fights together: call it, and choose how hard it is', on: !!g.bulkan.here, act: () => this.bosses.show() }, this.do('Zombies', 'Everyone in the streets wants to eat the players. Again ends it', 'zombies', g.undead.on), open('Message to everyone', 'Shown big on every screen', () => { g.menus.close(); g.hud.social.open('/say '); }), this.do('Who is banned', 'Type /unban and a name to let someone back in', 'unban'),
     ] };
   }
   private players() { const g = this.g; this.list('Players', 'Choose who it is for.', () => { const l = g.net.others; return l.length ? [...l.map((p): Row => ({ label: p.name, note: g.net.remotes.has(p.id) ? 'In the city now' : 'Not in sight', act: () => g.menus.panel(this.person(p.id)) })), this.do('Bring everyone here', '', 'bring all'), this.do('Heal everyone', '', 'heal all'), this.do('Freeze everyone', 'Nobody can move, except admins', 'freeze all'), this.do('Let everyone move again', '', 'free all')] : [{ label: 'Nobody else is here right now', off: true }]; }); }

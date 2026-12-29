@@ -48,13 +48,15 @@ export function createTogether({ online, D, send, note, ask, blocks, show, truce
     for (const [id, k] of online) if (id !== c.id && k.state && !k.state[9] && far(k.state, b) < NEAR) send(id, o);
   };
   strike.spares = spares;
+  /** Something that is no player hurts somebody. Gives back how much of it counts, which is nothing for those who cannot be hurt or slip away. */
+  const maul = (q, n, at) => { const s = q?.state; if (!s || s[9] || !up(s) || q.tie?.startsWith('seat:') || steel(q) || Date.now() < (q.truce || 0) || dodge(q, { id: '', state: [at.x, at.y, at.z] })) return 0; return Math.min(BURST, Math.max(0, Math.round(n))); };
   // ---- food on its way from one to the other
   const gifts = new Map(), known = (k) => typeof k === 'string' && !!(own(FOODS, k) || own(DISHES, k)); let gift = 1;
   return {
     hit(c, m) {
       const w = m.w === 'super' ? fists(c) : own(BLOWS, m.w), q = online.get(m.to), a = c.state, b = q?.state; if (!w || !a || !b || far(a, b) > w.reach) return; strike(c, q, { w: m.w, d: num(m.d, 0, w.most), x: num(m.x, -1, 1), z: num(m.z, -1, 1), push: num(m.push, 0, 10), lift: num(m.lift, 0, 10), stun: num(m.stun, 0, 2) });
     },
-    strike,
+    strike, maul,
     /** Keep out of fights altogether: nobody can hit them, and they can hit nobody. */
     calm(c, m) { const on = m.on === true; if (!!c.calm === on) return; c.calm = on; show(c.id); },
     greet(c, m) {

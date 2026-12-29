@@ -8,9 +8,9 @@ import { LIFE, int, num, word } from './clean.mjs';
 const G = LIFE.giant, QUIET = 2500, SULK = 10000, FAR = 260, /** The most harm one player does in a second, and saves up for a big hit. */ FURY = 800, /** How far from the money somebody can stand and still pick it up. Every game moves it off the houses first. */ GRAB = 14, r1 = (v) => Math.round(v * 10) / 10;
 
 /** `pay` puts money into somebody's account, also when they are not playing. */
-export function createGiant({ online, send, all, awake = () => true, real = false, pay = () => {} }) {
+export function createGiant({ online, send, all, awake = () => true, real = false, pay = () => {}, /** When a giant last paid out, shared with Bulkan. */ till = { rich: -1e15 } }) {
   /** Money lying in the street, by its number. With `to` it is somebody's share, and only they are told about it. */ const piles = new Map(); let last = 0;
-  let b = null, count = 0, rich = -1e15; const tried = new Map(), told = (extra = {}) => ({ t: 'giant', id: b.id, hp: Math.ceil(b.hp), max: b.max, host: b.host, cash: b.cash, ...(b.cash ? { purse: b.purse } : {}), s: b.s, ...extra });
+  let b = null, count = 0; const tried = new Map(), told = (extra = {}) => ({ t: 'giant', id: b.id, hp: Math.ceil(b.hp), max: b.max, host: b.host, cash: b.cash, ...(b.cash ? { purse: b.purse } : {}), s: b.s, ...extra });
   /** Where a player is out in the city, or nothing if they are indoors. */
   const place = (id) => { const s = online.get(id)?.state; return s && !s[9] ? { x: s[0], z: s[2] } : null; }, gap = (id) => { const p = place(id); return p ? Math.hypot(p.x - b.s[0], p.z - b.s[1]) : 1e9; };
   const sulks = (id) => Date.now() - (tried.get(id) ?? -1e15) < SULK && !awake(id), pick = (but) => [...online.keys()].filter((id) => id !== but && place(id)).sort((p, q) => sulks(p) - sulks(q) || gap(p) - gap(q))[0];
@@ -19,11 +19,11 @@ export function createGiant({ online, send, all, awake = () => true, real = fals
   /** Money falls down next to it. */
   const drop = (n, r, to = '') => { const a = randomInt(6283) / 1000, k = r * (0.85 + randomInt(400) / 1000), p = { id: ++last, n, x: r1(b.s[0] + Math.sin(a) * k), z: r1(b.s[1] + Math.cos(a) * k), at: Date.now(), to }; piles.set(p.id, p); return p; };
   /** The street gets a part of what it carries, a little each time it has lost another piece of its strength. The rest is for those who beat it. */
-  const spill = () => { const each = Math.floor((b.purse * G.street) / G.piles), l = []; while (b.cash && b.spilt < Math.min(G.piles, Math.floor((1 - b.hp / b.max) * G.piles + 1e-9)) && b.hp > 0) { b.spilt++; b.left -= each; rich = Date.now(); l.push(shown(drop(each, 3.6))); } if (l.length) all({ t: 'giant', piles: l }); };
+  const spill = () => { const each = Math.floor((b.purse * G.street) / G.piles), l = []; while (b.cash && b.spilt < Math.min(G.piles, Math.floor((1 - b.hp / b.max) * G.piles + 1e-9)) && b.hp > 0) { b.spilt++; b.left -= each; till.rich = Date.now(); l.push(shown(drop(each, 3.6))); } if (l.length) all({ t: 'giant', piles: l }); };
   /** What each of those who beat it gets, by how much they did. Whoever did next to nothing gets nothing. */
   const shares = (by) => { const l = [...by].filter(([, n]) => n >= b.max * 0.01).sort((p, q) => q[1] - p[1]), sum = l.reduce((s, [, n]) => s + n, 0), out = new Map(l.map(([id, n]) => [id, Math.floor((b.left * n) / sum)])); if (l.length) out.set(l[0][0], out.get(l[0][0]) + b.left - [...out.values()].reduce((s, n) => s + n, 0)); return out; };
   const end = (gone) => {
-    const share = gone === 'fell' && b.cash ? shares(b.by.size ? b.by : []) : new Map(), id = b.id, own = new Map(); if (share.size) rich = Date.now();
+    const share = gone === 'fell' && b.cash ? shares(b.by.size ? b.by : []) : new Map(), id = b.id, own = new Map(); if (share.size) till.rich = Date.now();
     for (const [q, n] of share) if (!online.has(q)) pay(q, n); else { const k = Math.min(6, n), each = Math.floor(n / k), l = []; for (let i = 0; i < k; i++) l.push(shown(drop(i ? each : n - each * (k - 1), 4.6, q))); own.set(q, l); }
     b = null; tried.clear(); for (const q of online.keys()) { send(q, { t: 'giant', id, gone, pay: share.get(q) || 0 }); if (own.has(q)) send(q, { t: 'giant', piles: own.get(q) }); }
   };
@@ -35,7 +35,7 @@ export function createGiant({ online, send, all, awake = () => true, real = fals
     get here() { return !!b; },
     /** It comes to where this player is. Returns whether it has money on it. */
     come(c) {
-      const s = c.state, max = Math.min(G.most, G.hp + G.more * Math.max(0, online.size - 1)), now = Date.now(); b = { id: ++count, max, hp: max, host: c.id, s: [s[11], s[12], num(s[3], -7, 7), 0, 'walk', 0], at: now, born: now, seen: false, fresh: false, hurt: false, cash: !real || now - rich > G.rest * 1000, by: new Map(), fury: new Map(), purse: 0, left: 0, spilt: 0, healed: now, said: now }; b.purse = b.left = b.cash ? randomInt(G.purse[0] / 1000, G.purse[1] / 1000 + 1) * 1000 : 0; give(c.id); return b.cash;
+      const s = c.state, max = Math.min(G.most, G.hp + G.more * Math.max(0, online.size - 1)), now = Date.now(); b = { id: ++count, max, hp: max, host: c.id, s: [s[11], s[12], num(s[3], -7, 7), 0, 'walk', 0], at: now, born: now, seen: false, fresh: false, hurt: false, cash: !real || now - till.rich > G.rest * 1000, by: new Map(), fury: new Map(), purse: 0, left: 0, spilt: 0, healed: now, said: now }; b.purse = b.left = b.cash ? randomInt(G.purse[0] / 1000, G.purse[1] / 1000 + 1) * 1000 : 0; give(c.id); return b.cash;
     },
     leave: () => { if (b) end('left'); },
     /** Someone came into the city. */

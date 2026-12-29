@@ -19,6 +19,7 @@
   { "id": "gravity", "args": "<normal, low or moon>", "what": "Change the gravity for everyone" },
   { "id": "zombies", "args": "", "what": "Everyone in the streets turns into a zombie. Again ends it" },
   { "id": "monster", "args": "", "what": "A giant comes to you, with money on it. Again sends it away" },
+  { "id": "bulkan", "args": "[spawn, despawn, status, health, height, damage, steam, speed, difficulty, reward, ability, freeze, heal or hurt]", "what": "A volcano giant for everyone to fight together" },
   { "id": "say", "args": "<message>", "what": "Show a big message to everyone" },
   { "id": "money", "args": "<amount> [player or all]", "what": "Give game money. Not possible with Bcash" },
   { "id": "freeze", "args": "<player or all>", "what": "Nobody can move until you free them" },

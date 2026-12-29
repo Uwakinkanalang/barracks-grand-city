@@ -1,0 +1,32 @@
+{
+  "name": "Bulkan",
+  "about": "The volcano giant: stone on the outside, lava inside. Lengths are in metres for one of 13.65 metres and grow with it; seconds are divided by the pace.",
+  "pace": 0.7,
+  "start": { "height": 36, "health": 0, "damage": 100, "steam": 100, "speed": 100, "level": "normal", "reward": 1000000, "off": [] },
+  "limits": { "height": [20, 60], "health": [1000, 500000], "damage": [0, 300], "steam": [0, 300], "speed": [25, 250], "reward": [0, 1000000] },
+  "levels": { "easy": { "name": "Easy", "dmg": 0.6, "rest": 1.4 }, "normal": { "name": "Normal", "dmg": 1, "rest": 1 }, "hard": { "name": "Hard", "dmg": 1.4, "rest": 0.8 }, "nightmare": { "name": "Nightmare", "dmg": 1.9, "rest": 0.6 } },
+  "life": { "alone": 20000, "each": 9000, "most": 200000, "heal": 0.0025, "calm": 20, "stay": 1800 },
+  "phases": [{ "from": 1, "name": "Awake", "dmg": 1, "rest": 1, "speed": 1 }, { "from": 0.66, "name": "Burning", "dmg": 1.15, "rest": 0.85, "speed": 1.15 }, { "from": 0.33, "name": "Rage", "dmg": 1.35, "rest": 0.6, "speed": 1.4 }],
+  "walk": 6,
+  "fury": 800,
+  "powers": [
+    { "id": "steam", "name": "Steam", "what": "Hot steam bursts out of it and burns everyone close by" },
+    { "id": "stomp", "name": "Stomp", "what": "Its foot comes down and shakes the street" },
+    { "id": "punch", "name": "Punch", "what": "One fist, also against those who fly" },
+    { "id": "smash", "name": "Ground smash", "what": "Both fists into the street, the hardest blow" },
+    { "id": "throw", "name": "Lava rocks", "what": "Throws burning rocks at whoever is far away or up high" },
+    { "id": "roar", "name": "Roar", "what": "A warning that nobody misses. It hurts nobody" }
+  ],
+  "acts": {
+    "walk": { "dur": 0 },
+    "rise": { "dur": 6 },
+    "roar": { "dur": 2.6 },
+    "stomp": { "dur": 1.9, "t": 0.95, "x": -1.25, "z": 2.7, "r": 4.6, "dmg": 38 },
+    "punch": { "dur": 2, "t": 0.95, "x": -0.6, "z": 6.2, "r": 3.4, "dmg": 50 },
+    "jab": { "dur": 2, "t": 0.95, "x": -0.4, "z": 6.4, "r": 3.4, "dmg": 45 },
+    "smash": { "dur": 2.4, "t": 1.25, "x": 0, "z": 5.6, "r": 5.2, "dmg": 60 },
+    "steam": { "dur": 4.2, "t": 0.9, "to": 3.5, "r": 6.6, "dmg": 14 },
+    "throw": { "dur": 2.1, "t": 1.15, "r": 2.6, "dmg": 42 },
+    "fall": { "dur": 3.2 }
+  }
+}

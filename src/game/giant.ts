@@ -27,6 +27,14 @@ export interface Beast {
 }
 const TURN = new THREE.Quaternion(), /** Seconds until it lies on the ground. */ DOWN = 2.5, WALK = 4.7, HURRY = 6, SEES = 240, SHOVE = 1.7, ACT = Object.keys(ACTS) as Act[], NAME = 'Kapre';
 
+/** The ground shakes: it throws around the cars and people that this page looks after. */
+export function shock(g: Game, x: number, z: number, y: number, r: number, dmg: number, push: number) {
+  const near = (q: { x: number; y: number; z: number }, wide = 0) => { const dx = q.x - x, dz = q.z - z, d = Math.max(0.01, Math.hypot(dx, dz)); return d > r + wide || Math.abs(q.y - y) > 3.2 ? null : { dx: dx / d, dz: dz / d, k: 1 - 0.55 * Math.min(1, d / r) }; };
+  for (const v of g.vehicles as Vehicle[]) { if (v.remote) continue; const e = near(v, 0.6); if (!e) continue; v.hurt(dmg * 1.5 * e.k); const m = v.spec.mass * e.k * push; v.body.applyImpulse({ x: e.dx * m * 6, y: m * 4.5, z: e.dz * m * 6 }, true); }
+  for (const n of [...g.npcs]) { if (n.ghost || n.state === 'dead') continue; const e = near(n); if (e) n.fling(g, dmg * 0.7 * e.k, e.dx * 7 * push, 2.5 + 3 * push, e.dz * 7 * push, null); }
+  return near;
+}
+
 /**
  * The Kapre: a giant out of the old stories that comes down into the city. The city decides how strong it is, what money falls and who gets it; the game of
  * one player moves it, and every game works out for itself what its feet and fists do to its own player, cars and people.
@@ -114,9 +122,7 @@ export class Giant {
   private shake(x: number, z: number, k: number, far: number) { const p = this.g.player, d = Math.hypot(p.x - x, p.z - z); if (d < far && !p.interior) this.g.cam.shake(k * (1 - d / far) ** 1.5); }
   /** A blow on the ground: whoever is close is hurt and thrown, each game looking after its own. */
   private quake(x: number, z: number, y: number, r: number, dmg: number, push: number) {
-    const g = this.g, p = g.player, near = (q: { x: number; y: number; z: number }, wide = 0) => { const dx = q.x - x, dz = q.z - z, d = Math.max(0.01, Math.hypot(dx, dz)); return d > r + wide || Math.abs(q.y - y) > 3.2 ? null : { dx: dx / d, dz: dz / d, k: 1 - 0.55 * Math.min(1, d / r) }; };
-    for (const v of g.vehicles as Vehicle[]) { if (v.remote) continue; const e = near(v, 0.6); if (!e) continue; v.hurt(dmg * 1.5 * e.k); const m = v.spec.mass * e.k * push; v.body.applyImpulse({ x: e.dx * m * 6, y: m * 4.5, z: e.dz * m * 6 }, true); }
-    for (const n of [...g.npcs]) { if (n.ghost || n.state === 'dead') continue; const e = near(n); if (e) n.fling(g, dmg * 0.7 * e.k, e.dx * 7 * push, 2.5 + 3 * push, e.dz * 7 * push, null); }
+    const g = this.g, p = g.player, near = shock(g, x, z, y, r, dmg, push);
     if (!p.alive || p.interior || p.vehicle) return; const e = near(p); if (!e || g.fight.safe) return; g.doom = { by: `a ${NAME}`, t: g.time }; if (push > 0.6) p.knock(e.dx * 8, e.dz * 8, dmg * e.k); else p.hurt(dmg * e.k, x, z);
   }
   private toss(b: Beast) {
@@ -142,13 +148,13 @@ export class Giant {
 
   // ------------------------------------------------------------ hurting it
   /** The first part of it on a line, for shots and blows. */
-  ray(x: number, y: number, z: number, dx: number, dy: number, dz: number, far: number) { return this.here ? this.here.rig.ray(x, y, z, dx, dy, dz, far) : null; }
-  /** Something the player does hurts it. The city counts, so this only says how much. */
+  ray(x: number, y: number, z: number, dx: number, dy: number, dz: number, far: number) { const a = this.here ? this.here.rig.ray(x, y, z, dx, dy, dz, far) : null, b = this.g.bulkan?.ray(x, y, z, dx, dy, dz, far); return b && (!a || b.t < a.t) ? b : a; }
+  /** Something the player does hurts it, or Bulkan if that one is closer. The city counts, so this only says how much. */
   strike(n: number, x: number, y: number, z: number, head: boolean) {
-    const b = this.here, g = this.g; if (!b || !(n > 0)) return; this.hits += n; g.hud.hitmark(head); g.hud.strikes.number(x + rand(-0.4, 0.4), y + 0.4, z + rand(-0.4, 0.4), Math.max(1, Math.round(n)), head);
+    const b = this.here, g = this.g, o = g.bulkan; if (o?.here && (!b || o.gap(x, z) < Math.hypot(b.x - x, b.z - z))) return o.strike(n, x, y, z, head); if (!b || !(n > 0)) return; this.hits += n; g.hud.hitmark(head); g.hud.strikes.number(x + rand(-0.4, 0.4), y + 0.4, z + rand(-0.4, 0.4), Math.max(1, Math.round(n)), head);
   }
   /** An explosion next to it. */
-  blast(x: number, y: number, z: number, r: number, most: number) { const b = this.here; if (!b) return; const d = Math.max(0, Math.hypot(b.x - x, b.z - z, Math.max(0, y - b.y - 9)) - 1.8); if (d < r) this.strike(most * (1 - d / r), x, y + 1, z, false); }
+  blast(x: number, y: number, z: number, r: number, most: number) { this.g.bulkan?.blast(x, y, z, r, most); const b = this.here; if (!b) return; const d = Math.max(0, Math.hypot(b.x - x, b.z - z, Math.max(0, y - b.y - 9)) - 1.8); if (d < r) this.strike(most * (1 - d / r), x, y + 1, z, false); }
   private lie(b: Beast, dt: number) {
     const g = this.g, was = b.fallen; b.fallen += dt; b.rig.speed = 0; b.rig.update(dt); const past = (t: number) => was < t && b.fallen >= t; const s = Math.sin(b.h), c = Math.cos(b.h);
     if (past(2.1)) { const x = b.x - s * 6, z = b.z - c * 6; g.audio.giant('fall', x, z); this.shake(x, z, 1, 90); for (let i = 0; i < 6; i++) g.fx.dust(b.x - s * i * 2, b.y + 0.4, b.z - c * i * 2, 9, [0.6, 0.55, 0.48], 6, 1.8); this.quake(x, z, b.y, 5, 30, 1); }

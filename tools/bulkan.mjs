@@ -1,0 +1,63 @@
+// Sculpts Bulkan, the volcano giant, and bakes src/assets/bulkan.bin: node tools/bulkan.mjs
+// Plates of dark rock over lava, with a crater on its back. An original figure. It uses the joints of the Kapre, so both share their movements.
+import { MeshoptSimplifier } from 'meshoptimizer';
+import { BONES } from './giant.mjs';
+import { box, clamp, compact, el, join, mesh, mix, noise, occlusion, pack, rc, save, smax, smin, smooth, squeeze, tidy } from './sdf.mjs';
+const { sqrt, abs, max, min, exp, floor, imul } = Math, len = (a, b, c = 0) => sqrt(a * a + b * b + c * c);
+
+const hash = (x, y, z, k) => { let h = (imul(x, 374761393) + imul(y, 668265263) + imul(z, 1274126177) + imul(k, 974634777)) | 0; h = imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
+/** Broken stone: how far it is to the next crack, and a number for the piece a point belongs to. */
+const V = [0, 0];
+const stones = (x, y, z, size) => { x /= size; y /= size; z /= size; const i = floor(x), j = floor(y), k = floor(z); let a = 9, b = 9, id = 0; for (let u = -1; u < 2; u++) for (let v = -1; v < 2; v++) for (let w = -1; w < 2; w++) { const X = i + u, Y = j + v, Z = k + w, d = len(X + 0.12 + 0.76 * hash(X, Y, Z, 1) - x, Y + 0.12 + 0.76 * hash(X, Y, Z, 2) - y, Z + 0.12 + 0.76 * hash(X, Y, Z, 3) - z); if (d < a) { b = a; a = d; id = hash(X, Y, Z, 4); } else if (d < b) b = d; } V[0] = (b - a) * size; V[1] = id; return V; };
+
+const trunk = (a, y, z) => { let d = box(a, y, z, 0, 0.86, -0.005, 0.15, 0.085, 0.115, 0.06); d = smin(d, el(a, y, z, 0, 1.01, 0.01, 0.18, 0.14, 0.145), 0.07); d = smin(d, box(a, y, z, 0, 1.235, 0.0, 0.245, 0.135, 0.155, 0.1), 0.08); d = smin(d, box(a, y, z, 0.115, 1.27, 0.125, 0.1, 0.075, 0.06, 0.05), 0.025); d = smin(d, box(a, y, z, 0.07, 1.07, 0.115, 0.052, 0.05, 0.035, 0.03), 0.02); d = smin(d, el(a, y, z, 0.335, 1.385, -0.02, 0.15, 0.13, 0.15), 0.045); return smin(d, rc(a, y, z, 0, 1.38, 0, 0, 1.52, 0.05, 0.14, 0.09), 0.06); };
+/** The mountain on its back, open at the top. */
+const cone = (x, y, z) => { let d = rc(x, y, z, 0, 1.2, -0.1, 0, 1.8, -0.2, 0.25, 0.115); d = smax(d, y - 1.86 + 0.05 * noise(x * 14, 3, z * 14), 0.02); return smax(d, -el(x, y, z, 0, 1.9, -0.205, 0.085, 0.15, 0.085), 0.02); };
+const arm = (a, y, z) => { let d = rc(a, y, z, 0.33, 1.36, -0.015, 0.43, 1.03, -0.02, 0.115, 0.09); d = smin(d, rc(a, y, z, 0.432, 1.0, -0.02, 0.47, 0.7, 0.025, 0.094, 0.132), 0.03); return smin(d, box(a, y, z, 0.51, 0.84, 0.0, 0.065, 0.13, 0.1, 0.035), 0.03); };
+const fist = (a, y, z) => { let d = box(a, y, z, 0.48, 0.565, 0.045, 0.086, 0.08, 0.102, 0.035); for (let i = 0; i < 4; i++) d = smin(d, box(a, y, z, 0.48, 0.488, 0.123 - i * 0.052, 0.088, 0.05, 0.024, 0.018), 0.006); return smin(d, box(a, y, z, 0.4, 0.545, 0.12, 0.034, 0.055, 0.03, 0.018), 0.01); };
+const leg = (a, y, z) => { let d = rc(a, y, z, 0.13, 0.84, 0, 0.155, 0.5, 0.03, 0.135, 0.11); d = smin(d, box(a, y, z, 0.158, 0.48, 0.095, 0.06, 0.065, 0.045, 0.025), 0.03); return smin(d, rc(a, y, z, 0.157, 0.44, 0.02, 0.165, 0.13, -0.005, 0.104, 0.134), 0.03); };
+const foot = (a, y, z) => { let d = smin(box(a, y, z, 0.165, 0.055, 0.05, 0.095, 0.055, 0.14, 0.035), rc(a, y, z, 0.16, 0.12, -0.02, 0.16, 0.07, -0.02, 0.1, 0.11), 0.03); for (let i = 0; i < 3; i++) d = smin(d, box(a, y, z, 0.105 + i * 0.06, 0.036, 0.19, 0.025, 0.036, 0.045, 0.018), 0.008); return smax(d, -y, 0.01); };
+/** A low head between the shoulders: a slab for a brow, a wide jaw, and fire behind it. */
+const skull = (a, y, z) => { let d = box(a, y, z, 0, 1.595, 0.12, 0.092, 0.075, 0.105, 0.045); d = smin(d, box(a, y - (z - 0.2) * 0.25, z, 0, 1.625, 0.205, 0.098, 0.021, 0.04, 0.014), 0.012); d = smin(d, box(a, y, z, 0, 1.487, 0.15, 0.084, 0.036, 0.098, 0.025), 0.014); d = smin(d, box(a, y, z, 0.075, 1.54, 0.165, 0.026, 0.055, 0.05, 0.018), 0.014); d = smin(d, rc(a, y, z, 0.075, 1.655, 0.09, 0.135, 1.78, 0.03, 0.034, 0.01), 0.02); return smin(d, box(a, y, z, 0, 1.565, 0.222, 0.017, 0.032, 0.02, 0.01), 0.01); };
+const eyes = (a, y, z) => box(a, y - (a - 0.05) * 0.35, z, 0.048, 1.587, 0.2, 0.025, 0.0105, 0.022, 0.006), mouth = (a, y, z) => box(a, y + a * 0.12, z, 0, 1.529, 0.22, 0.062, 0.0085, 0.05, 0.005);
+/** Splinters of rock that stick out of its shoulders, its arms and its back. */
+const SPLIT = [[0.36, 1.45, -0.04, 0.45, 1.62, -0.09, 0.062, 0.012], [0.43, 1.41, -0.02, 0.56, 1.51, -0.05, 0.052, 0.01], [0.27, 1.46, -0.07, 0.31, 1.62, -0.13, 0.055, 0.012], [0.5, 0.93, -0.03, 0.575, 1.04, -0.085, 0.045, 0.008], [0.53, 0.82, -0.03, 0.61, 0.9, -0.08, 0.04, 0.008], [0.17, 1.3, -0.2, 0.22, 1.45, -0.32, 0.055, 0.01], [0.16, 0.5, 0.11, 0.17, 0.575, 0.165, 0.036, 0.008]];
+const splinters = (a, y, z) => { let d = 1; for (const s of SPLIT) d = min(d, rc(a, y, z, ...s)); return d; };
+const solid = (x, y, z) => { const a = abs(x); let d = smin(trunk(a, y, z), arm(a, y, z), 0.035); d = smin(d, leg(a, y, z), 0.035); if (y > 1.05) d = smin(d, cone(x, y, z), 0.05); d = smin(d, splinters(a, y, z), 0.012); if (y > 1.36 && z > -0.08) d = smin(d, skull(a, y, z), 0.016); if (a > 0.33 && y < 0.72) d = smin(d, fist(a, y, z), 0.016); if (y < 0.26) d = smin(d, foot(a, y, z), 0.02); return d; };
+const face = (a, y, z) => smooth(0.16, 0.12, a) * smooth(1.42, 1.46, y) * smooth(0.06, 0.12, z), palm = (a, y) => smooth(0.34, 0.38, a) * smooth(0.66, 0.6, y);
+/** The rock breaks into slabs, each a little higher or lower than the next, with gaps in between. */
+export const bulkan = (x, y, z) => {
+  const a = abs(x), d = solid(x, y, z); if (d > 0.09) return d - 0.03; const s = 1 - 0.75 * max(face(a, y, z), palm(a, y)), [c, id] = stones(x + noise(x * 9, y * 9, z * 9) * 0.03, y, z, 0.105); let e = d + (id - 0.5) * 0.026 * s + smooth(0.017, 0.002, c) * 0.02 * s; const [c2, id2] = stones(x, y + 7, z, 0.036); e += ((id2 - 0.5) * 0.007 + smooth(0.006, 0.001, c2) * 0.0035) * (0.4 + 0.6 * s) + (noise(x * 70, y * 70, z * 70) - 0.5) * 0.003;
+  if (y > 1.44 && z > 0.1) { e = smax(e, -eyes(a, y, z), 0.004); e = smax(e, -mouth(a, y, z), 0.004); } return e;
+};
+
+const hex = (s) => [1, 3, 5].map((i) => parseInt(s.slice(i, i + 2), 16) / 255), blend = (a, b, t) => a.map((v, i) => mix(v, b[i], t)), C = Object.fromEntries(Object.entries({ coal: '#221e1f', rock: '#4a4341', dust: '#7c706a', rust: '#5f3d30', deep: '#e03a08', lava: '#ff7a18', core: '#ffd35a' }).map(([k, v]) => [k, hex(v)]));
+/** Where lava shows between the slabs: down the chest and the back, in the arms and the knees, less towards the feet. */
+const vein = (x, y, z) => { const a = abs(x); return clamp(0.25 + 0.75 * smooth(0.45, 0.62, noise(x * 5 + 4, y * 4, z * 5)) + 0.5 * smooth(0.2, 0.05, a) * smooth(0.95, 1.1, y) + 0.4 * smooth(0.36, 0.42, a) * smooth(1.05, 0.95, y) - 0.9 * smooth(0.3, 0.1, y)); };
+/** Colour of a point, and in the fourth number how much it glows. */
+export function paint(x, y, z) {
+  const a = abs(x), hole = y > 1.44 && z > 0.1 ? min(eyes(a, y, z), mouth(a, y, z)) : 1, pit = y > 1.7 ? el(x, y, z, 0, 1.9, -0.205, 0.085, 0.15, 0.085) : 1; if (hole < 0.0035) return [...C.core, 1]; if (pit < 0.012) { const t = smooth(1.86, 1.78, y); return [...blend(C.deep, C.core, t), 0.55 + 0.45 * t]; }
+  const s = 1 - 0.75 * max(face(a, y, z), palm(a, y)), [c, id] = stones(x + noise(x * 9, y * 9, z * 9) * 0.03, y, z, 0.105), n = noise(x * 22, y * 22, z * 22), f = noise(x * 90, y * 90, z * 90), hot = smooth(0.0115, 0.002, c) * vein(x, y, z) * s, stream = y > 1.35 && z < -0.05 ? smooth(0.6, 0.72, noise(x * 16, y * 3, z * 9)) * smooth(1.4, 1.6, y) * 0.8 : 0, g = max(hot, stream);
+  const stone = blend(blend(blend(C.coal, C.rock, 0.25 + 0.75 * id), C.dust, smooth(0.55, 0.85, n) * 0.55 + (f - 0.5) * 0.25), C.rust, smooth(0.6, 0.8, noise(x * 7, y * 7 + 9, z * 7)) * 0.4); return g > 0.04 ? [...blend(stone, blend(C.deep, C.lava, smooth(0.4, 1, g)), smooth(0.04, 0.45, g)), g] : [...stone, 0];
+}
+
+const LIMBS = [[0, 0, 0.87, 0, 0, 0.93, 0, 0.15], [1, 0, 1.02, 0.02, 0, 1.08, 0.02, 0.15], [2, 0, 1.2, 0, 0, 1.8, -0.18, 0.2], [2, -0.2, 1.36, -0.03, 0.2, 1.36, -0.03, 0.15], [3, 0, 1.52, 0.11, 0, 1.68, 0.11, 0.095], ...[1, -1].flatMap((s) => { const b = s > 0 ? 0 : 3; return [[4 + b, s * 0.36, 1.36, -0.02, s * 0.425, 1.05, -0.02, 0.1], [5 + b, s * 0.435, 0.98, -0.02, s * 0.475, 0.72, 0.02, 0.095], [6 + b, s * 0.478, 0.58, 0.045, s * 0.478, 0.48, 0.05, 0.075], [10 + b, s * 0.135, 0.76, 0.005, s * 0.153, 0.53, 0.03, 0.11], [11 + b, s * 0.156, 0.43, 0.02, s * 0.16, 0.19, -0.005, 0.1], [12 + b, s * 0.162, 0.05, -0.02, s * 0.165, 0.04, 0.17, 0.07]]; })];
+/** Which bones carry a point. Stone does not bend, so they fade into each other over a short way only. */
+export function weights(x, y, z) {
+  const near = new Map(), top = y > 1.4 && z > -0.06 && abs(x) < 0.17 && skull(abs(x), y, z) < 0.02; for (const [b, ...c] of LIMBS) { if ((b === 3 && !top) || (b > 9 && y > 0.98)) continue; const d = rc(x, y, z, ...c); if (d < (near.get(b) ?? 1e9)) near.set(b, d); }
+  const least = min(...near.values()), l = [...near].map(([b, d]) => [b, exp(-(d - least) / 0.016)]).sort((p, q) => q[1] - p[1]).slice(0, 4).filter((q) => q[1] > 0.02);
+  if (top) { const a = abs(x), j = smooth(1.531 - a * 0.12, 1.526 - a * 0.12, y) * smooth(0.02, 0.08, z) * smooth(1.42, 1.45, y) * smooth(0.11, 0.095, a); if (j > 0.985) return [[16, 1]]; if (j > 0.01) { for (const q of l) q[1] *= 1 - j; l.push([16, (j / (1 - j)) * l.reduce((s, q) => s + q[1], 0)]); } }
+  l.sort((p, q) => q[1] - p[1]); l.length = min(4, l.length); const t = l.reduce((s, q) => s + q[1], 0); return l.map(([b, w]) => [b, w / t]);
+}
+/** Only the largest piece: chips that hang in the air next to it are left out. */
+function whole(m) { const n = m.pos.length / 3, up = Int32Array.from({ length: n }, (_, i) => i), root = (i) => { while (up[i] !== i) i = up[i] = up[up[i]]; return i; }; for (let i = 0; i < m.idx.length; i += 3) for (const k of [1, 2]) up[root(m.idx[i + k])] = root(m.idx[i]); const size = new Map(); for (let i = 0; i < n; i++) { const r = root(i); size.set(r, (size.get(r) || 0) + 1); } const big = [...size].sort((a, b) => b[1] - a[1])[0][0], idx = []; for (let i = 0; i < m.idx.length; i += 3) if (root(m.idx[i]) === big) idx.push(m.idx[i], m.idx[i + 1], m.idx[i + 2]); return compact({ ...m, idx: new Uint32Array(idx) }); }
+async function fewer(m, tris, error) { await MeshoptSimplifier.ready; if (m.idx.length <= tris * 3) return m; const n = m.pos.length / 3, A = new Float32Array(n * 7); for (let v = 0; v < n; v++) { A.set(m.nor.subarray(v * 3, v * 3 + 3), v * 7); A.set(m.col.subarray(v * 4, v * 4 + 4), v * 7 + 3); } const [idx] = MeshoptSimplifier.simplifyWithAttributes(m.idx, m.pos, 3, A, 7, [0.35, 0.35, 0.35, 0.4, 0.4, 0.4, 0.7], null, Math.floor(tris) * 3, error, ['LockBorder']); return compact({ ...m, idx: new Uint32Array(idx) }); }
+function level(m) {
+  const n = m.pos.length / 3, p = new Int16Array(n * 4), q = new Int8Array(n * 4), c = new Uint8Array(n * 4), b = new Uint8Array(n * 4), w = new Uint8Array(n * 4); for (let v = 0; v < n; v++) {
+    const x = m.pos[v * 3], y = m.pos[v * 3 + 1], z = m.pos[v * 3 + 2], k = m.col.subarray(v * 4, v * 4 + 4), shade = mix(0.3 + 0.7 * m.ao[v], 1, k[3]); p.set([x * 15000, y * 15000, z * 15000, 0], v * 4); q.set([m.nor[v * 3] * 127, m.nor[v * 3 + 1] * 127, m.nor[v * 3 + 2] * 127, 0], v * 4); c.set([k[0] * shade * 255, k[1] * shade * 255, k[2] * shade * 255, k[3] * 255], v * 4); const l = weights(x, y, z); let left = 255; l.forEach(([bone, s], i) => { const u = i === l.length - 1 ? left : min(left, Math.round(s * 255)); left -= u; b[v * 4 + i] = bone; w[v * 4 + i] = u; });
+  } return { count: n, idx: m.idx, attrs: { p, q, c, b, h: w } };
+}
+if (process.argv[1]?.endsWith('bulkan.mjs')) {
+  const t0 = performance.now(), took = () => ((performance.now() - t0) / 1000).toFixed(1) + 's', m = whole(mesh(bulkan, [-0.72, -0.02, -0.42], [0.72, 1.92, 0.34], Number(process.argv[2]) || 0.0062)); console.log('clay', m.idx.length / 3, took()); m.ao = occlusion(m, bulkan, 0.1); m.col = new Float32Array((m.pos.length / 3) * 4); for (let v = 0; v < m.ao.length; v++) m.col.set(paint(m.pos[v * 3], m.pos[v * 3 + 1], m.pos[v * 3 + 2]), v * 4); console.log('painted', took());
+  const lods = []; let k = m; for (const [n, err] of [[52000, 0.02], [17000, 0.05], [4600, 0.2]]) { k = await fewer(k, n, err); lods.push(await tidy(level(k))); } const out = await squeeze(pack({ bulkan: lods }, { bones: BONES })); save(new URL('../src/assets/bulkan.bin', import.meta.url), out); console.log('bulkan.bin', (out.length / 1024).toFixed(0) + ' KB', lods.map((l) => l.idx.length / 3).join(' '), took());
+}

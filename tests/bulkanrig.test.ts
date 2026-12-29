@@ -1,0 +1,21 @@
+import * as THREE from 'three';
+import { describe, expect, it } from 'vitest';
+import BOSS from '../src/game/bulkan.json';
+import { ACTS, BONES, GiantRig, TALL, type Act } from '../src/render/giantRig';
+
+const K = 36 / 13.65, P = BOSS.pace, stand = (k = K) => { const rig = new GiantRig(k, P), at = (b: number, v = new THREE.Vector3()) => rig.where(b, v); return { rig, at, run(s: number, each?: (dt: number) => void, dt = 1 / 60) { for (let t = 0; t < s - 1e-6; t += dt) { rig.update(dt); each?.(dt); } } }; };
+describe('the volcano giant on its feet', () => {
+  it('grows with its height', () => { const s = stand(); s.run(1); expect(s.at(3).y).toBeGreaterThan(9 * K); expect(s.at(3).y).toBeLessThan(11 * K); s.rig.size = 2; s.run(0.1); expect(s.at(3).y).toBeLessThan(22); expect(s.at(3).y).toBeGreaterThan(18); });
+  it('does not slide along the street, however big it is', () => { for (const k of [1.6, K, 4.2]) { const s = stand(k); s.rig.speed = 6; s.run(3); let z = 0, slid = 0, n = 0, prev: number[] | null = null; const low = BONES[12][2] * TALL * k; s.run(6, (dt) => { z += 6 * dt; const f = [12, 15].map((b) => { const v = s.at(b); return { y: v.y - low, z: z + v.z }; }), on = f[0].y < f[1].y ? 0 : 1; if (prev && f[on].y < 0.05 * k) { slid += Math.abs(f[on].z - prev[on]); n += dt; } prev = f.map((q) => q.z); }); expect(slid / n, `${k}`).toBeLessThan(1.3); } });
+  it('can be hit from far away, and more so on the head', () => { const s = stand(); s.run(0.5); const head = s.at(3), aim = (x: number, y: number, z: number, to: THREE.Vector3) => { const d = to.clone().sub(new THREE.Vector3(x, y, z)), l = d.length(); return s.rig.ray(x, y, z, d.x / l, d.y / l, d.z / l, 250); }; expect(aim(5, 1.5, 120, new THREE.Vector3(0, 7.5 * K, 0))!.head).toBe(false); expect(aim(9, 1.5, 90, head.clone().add(new THREE.Vector3(0, 0.12 * TALL * K, 0.1)))!.head).toBe(true); expect(aim(0, 1.5, 120, new THREE.Vector3(30, 20, 0))).toBeNull(); });
+});
+describe('what the volcano giant does looks like what the city says', () => {
+  const list = Object.entries(BOSS.acts) as [Act, { dur: number; t?: number; x?: number; z?: number; dmg?: number; to?: number }][];
+  it('has a movement of the same length for everything', () => { for (const [k, a] of list) expect(ACTS[k]?.dur, k).toBe(a.dur); });
+  it('brings its foot and its fists down when and where it hurts', () => { const where: [Act, number, number, number][] = [['stomp', 15, 1.1, 2.6], ['punch', 9, 2.6, 3], ['smash', 9, 2.6, 3], ['smash', 6, 2.6, 3]]; for (const [k, bone, y, off] of where) { const a = BOSS.acts[k as 'stomp'], s = stand(); s.run(0.6); s.rig.play(k); s.run(a.t / P); const v = s.at(bone).divideScalar(K); expect(v.y, k).toBeLessThan(y); expect(Math.hypot(v.x - a.x, v.z - a.z), k).toBeLessThan(off); } });
+  it('punches as high as whoever flies there', () => { for (const h of [14, 24, 32]) { const s = stand(); s.run(0.6); s.rig.play('jab'); s.rig.high = h; s.run(BOSS.acts.jab.t / P); const v = s.at(9); expect(Math.abs(v.y - h), `${h}`).toBeLessThan(7); expect(v.z).toBeGreaterThan(3.6 * K); } });
+  it('draws back first, so that everybody can see it coming', () => { for (const k of ['punch', 'jab', 'smash'] as const) { const s = stand(); s.run(0.6); s.rig.play(k); let back = 9; s.run((BOSS.acts[k].t / P) * 0.7, () => (back = Math.min(back, s.at(9).z / K))); expect(back, k).toBeLessThan(0.4); } });
+  it('opens its mouth and spreads its arms while steam pours out', () => { const s = stand(); s.run(0.6); const jaw = s.rig.bones[16].rotation.x; s.rig.play('steam'); s.run((BOSS.acts.steam.t + 1) / P); expect(s.rig.bones[16].rotation.x - jaw).toBeGreaterThan(0.3); expect(s.at(6).x - s.at(9).x).toBeGreaterThan(9 * K); });
+  it('climbs out of the ground: all of it is below the street at first, and it stands in the end', () => { const s = stand(); s.rig.play('rise'); s.run(0.05); expect(s.rig.sunk).toBeGreaterThan(13.6 * K); let was = 1e9; s.run(BOSS.acts.rise.dur / P + 0.1, () => { expect(s.rig.sunk).toBeLessThanOrEqual(was + 1e-6); was = s.rig.sunk; }); expect(s.rig.sunk).toBe(0); expect(s.rig.busy).toBe(false); });
+  it('picks up in the middle of something for whoever comes in late', () => { const s = stand(); s.rig.play('smash', 1); expect(s.rig.at).toBeCloseTo(P); });
+});
