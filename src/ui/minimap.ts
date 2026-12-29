@@ -5,7 +5,7 @@ import { BEDS, GRID, PLAZA, STAGE } from '../world/plaza';
 import { BLOCK_HALF, ISLAND, blockX, blockZ, NX, NZ, type CityData } from '../world/citymap';
 
 /** Something shown on a map: a symbol on a badge `size` pixels in radius. With `edge` it stays visible at the rim of the minimap. */
-export interface Blip extends Sign { x: number; z: number; size: number; edge?: boolean }
+export interface Blip extends Sign { x: number; z: number; size: number; edge?: boolean; /** One of many alike, so the big map shows it only up close, and the small one not while it is `away`. */ quiet?: boolean; away?: boolean }
 const S = 1.1, X0 = -1230, Z0 = -1190, W = 2460, H = 1980;
 const TINT: Record<string, string> = { H: '#4f6b4c', A: '#54684f', D: '#5b6470', C: '#6a5d63', I: '#66645b', P: '#3f7a48', B: '#77705c', PD: '#4a6288', HO: '#7a5a5a', DL: '#5a6a74', GS: '#666a5e', PK: '#565a5e', GR: '#6e5c50', HQ: '#7d6a34', PL: '#74705f', SP: '#5a6a78' };
 

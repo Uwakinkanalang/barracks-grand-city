@@ -11,7 +11,7 @@ export const signKey = (s: SignDef) => s.text + s.color + s.style;
 /** Give every different sign a place on the sheet: tall ones first, and each on the first shelf that has room. `k` is how large it is drawn. */
 export function pack(defs: readonly SignDef[]) {
   const cells = new Map<string, { x: number; y: number; w: number; h: number; k: number }>(), shelves: { y: number; h: number; x: number }[] = [], own = new Map<string, { h: number; w: number; k: number }>(); let height = 0;
-  for (const s of defs) { const key = signKey(s); if (own.has(key)) continue; const k = s.small ? 0.79 : 1, ph = s.style === 'ad' ? 220 : s.style === 'road' ? 110 : 76; own.set(key, { h: Math.ceil(ph * k), w: Math.ceil(Math.min(512, (ph * s.w) / s.h) * k), k }); }
+  for (const s of defs) { const key = signKey(s); if (own.has(key)) continue; const k = s.style === 'plate' ? 0.5 : s.small ? 0.79 : 1, ph = s.style === 'ad' ? 220 : s.style === 'road' ? 110 : 76; own.set(key, { h: Math.ceil(ph * k), w: Math.ceil(Math.min(512, (ph * s.w) / s.h) * k), k }); }
   for (const [key, o] of [...own].sort(([, a], [, b]) => b.h - a.h || b.w - a.w)) { let r = shelves.find((q) => q.h === o.h && q.x + o.w + 4 <= SHEET.w); if (!r) { r = { y: height, h: o.h, x: 0 }; shelves.push(r); height += o.h + 4; } cells.set(key, { x: r.x, y: r.y, ...o }); r.x += o.w + 4; }
   return { cells, height };
 }
@@ -32,6 +32,8 @@ export function buildSigns(defs: SignDef[]): THREE.Mesh {
         // Glass tubes on a dark board: pale by day, and by night a white-hot core in a coloured halo.
         fit(s.text, 54, font); g.lineJoin = 'round'; g.strokeStyle = 'rgba(0,0,0,.55)'; g.lineWidth = 9; g.strokeText(s.text, pw / 2 + 2, ph / 2 + 6); g.fillStyle = s.color; g.globalAlpha = 0.8; g.fillText(s.text, pw / 2, ph / 2 + 3); g.globalAlpha = 1; g.strokeStyle = '#d9d6d0'; g.lineWidth = 2.2; g.strokeText(s.text, pw / 2, ph / 2 + 3); g.lineWidth = 2; g.strokeRect(5, 5, pw - 10, ph - 10);
         L.font = g.font; L.lineJoin = 'round'; L.shadowColor = s.color; L.strokeStyle = s.color; L.fillStyle = s.color; L.shadowBlur = 16; L.lineWidth = 6; L.strokeText(s.text, pw / 2, ph / 2 + 3); L.globalAlpha = 0.4; L.fillText(s.text, pw / 2, ph / 2 + 3); L.globalAlpha = 1; L.shadowBlur = 9; L.lineWidth = 3.5; L.beginPath(); L.roundRect(5, 5, pw - 10, ph - 10, 7); L.stroke(); L.shadowBlur = 0; L.strokeStyle = 'rgba(255,255,255,.75)'; L.lineWidth = 1.7; L.strokeText(s.text, pw / 2, ph / 2 + 3); L.lineWidth = 1.1; L.stroke();
+      } else if (s.style === 'plate') { // painted wood beside a front door
+        g.fillStyle = '#4a3322'; g.fillRect(0, 0, pw, ph); g.fillStyle = s.color; g.fillRect(5, 5, pw - 10, ph - 10); g.fillStyle = '#2c2018'; fit(s.text, 56, '"Barlow Condensed"', 700); g.fillText(s.text, pw / 2, ph / 2 + 4); L.globalAlpha = 0.4; L.drawImage(c, x, y, cw, ch, 0, 0, pw, ph);
       } else if (s.style === 'road') {
         g.fillStyle = s.color; g.fillRect(0, 0, pw, ph); g.strokeStyle = '#f4f7f2'; g.lineWidth = 4; g.strokeRect(6, 6, pw - 12, ph - 12); g.fillStyle = '#f4f7f2';
         lines.forEach((t, i) => { fit(t, 40, '"Barlow Condensed"', 600); g.fillText(t, pw / 2, (ph * (i + 0.5)) / lines.length + 2); });
