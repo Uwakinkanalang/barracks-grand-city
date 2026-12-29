@@ -74,7 +74,7 @@ export class Pets {
     g.tasks.start({ label: `Petting ${c.pet.name}`, secs: 2.6, pin: { x: ok ? x : p.x, z: ok ? z : p.z, h: Math.atan2(dx, dz), stance: 'pet' }, done: () => {} }); }
   /** Whistle: the pet that is along goes home, and one that is at home comes. */
   whistle() {
-    const g = this.g, l = list(), f = follower(); if (!l.length) { g.audio.ui('bad'); g.hud.toast('You have no pet yet. Look for the pet shop on your map', 'warn'); return; } g.audio.whistle(); if (f) { sendHome(f.id); g.hud.toast(`${f.name}: ${sayWhere(list().find((q) => q.id === f.id)!).toLowerCase()}`); saveGame(); } else if (l.length === 1) this.come(l[0].id); else g.menus.panel(this.choose());
+    const g = this.g, l = list(), f = follower(); if (!l.length) { g.audio.ui('bad'); g.hud.toast('You have no pet yet. Look for the pet shop on your map', 'warn'); return; } g.audio.whistle(); if (f) { sendHome(f.id); g.hud.toast(`${f.name}: ${sayWhere(list().find((q) => q.id === f.id)!).replace(/^./, (c) => c.toLowerCase())}`); saveGame(); } else if (l.length === 1) this.come(l[0].id); else g.menus.panel(this.choose());
   }
   /** Have one come along. */
   come(id: string) { const g = this.g; if (!call(id)) return; const p = g.player, f = follower()!; g.audio.whistle(); g.hud.toast(p.vehicle || p.ride || p.aloft || g.rail.ride ? `${f.name} joins you when you are on your feet` : `${f.name} is coming`, 'good'); saveGame(); }
