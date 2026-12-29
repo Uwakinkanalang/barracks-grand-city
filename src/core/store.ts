@@ -79,7 +79,7 @@ export interface Settings {
   sens: number;
   invertY: boolean;
   touch: 'auto' | 'on' | 'off';
-  fps: boolean;
+  fps: boolean; /** Show heroes which of their powers are ready. */ kit: boolean;
   shake: boolean;
   /** Name shown to other players online. */
   name: string;
@@ -103,7 +103,7 @@ export const newProfile = (): Profile => ({
   stats: { distance: 0, stolen: 0, knockouts: 0, evaded: 0, busted: 0, downed: 0, fares: 0, jobs: 0, wages: 0, walked: 0 },
 });
 export const defaultSettings = (): Settings => ({
-  quality: 'medium', auto: true, card: '', autoScale: true, master: 0.8, music: 0.6, sfx: 0.9, sens: 1, invertY: false, touch: 'auto', fps: false, shake: true, tags: true, blood: true, calm: false, blur: true, assist: true, view: 0, name: '', server: '',
+  quality: 'medium', auto: true, card: '', autoScale: true, master: 0.8, music: 0.6, sfx: 0.9, sens: 1, invertY: false, touch: 'auto', fps: false, kit: true, shake: true, tags: true, blood: true, calm: false, blur: true, assist: true, view: 0, name: '', server: '',
   phone: { wall: 0, photo: '', ring: 0, quiet: false, plugins: { weather: true, nearby: true, fitness: false, torch: true, alerts: true, large: false } },
   photos: true, tv: { volume: 0.7, guests: true, recent: [] },
 });

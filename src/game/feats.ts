@@ -58,12 +58,14 @@ export class Feats {
   guards(_n: number, x?: number, z?: number, blow = false) {
     const h = this.g.hero; if (!h.now) return false; if (h.tough || this.domes.has('')) { if (x !== undefined && this.domes.has('')) this.ripple(''); return true; } if (blow || x === undefined || z === undefined || !this.free || !h.ready('sense')) return false; if (!h.spend('sense', { x, y: this.g.player.y + 1, z })) return false; this.warned(x, z); return true;
   }
+  /** Whether this power is going on right now. */
+  doing(id: string) { return id === 'xray' ? this.seeing > 0 : id === 'dome' ? this.domes.has('') : id === 'twins' ? this.twins.has('') : id === 'lift' ? !!this.load : HOLD.has(id) ? this.beam.on && this.beam.p === id : this.casts.some((c) => !c.id && !c.on && c.p.id === id); }
   /** Danger, and where it came from. */
   warned(x: number, z: number) { const g = this.g; if (this.time - this.warnedAt < 0.4) return; this.warnedAt = this.time; g.hud.warn(x, z); g.audio.ui('check'); g.player.rig.play(CASTS.sense); g.slow(0.45, 0.35); }
   /** The buttons, once for every picture. */
   press(dt: number, play: boolean) {
     const g = this.g, i = g.input, h = g.hero, p = g.player, on = play && this.free; if (this.load && (!h.has('lift') || !on)) this.release(0, 0, 0); this.asked -= dt; this.facing -= dt; if (this.facing > 0 && on) p.heading = dampAngle(p.heading, g.cam.yaw, 22, dt);
-    if (this.seeing > 0 && ((this.seeing -= dt) <= 0 || !h.has('xray') || !p.alive)) this.seeing = 0; this.hold(dt, on); if (!on) return; if (this.load && i.hit('fire')) return this.grab(false); const bare = this.bare && !this.load;
+    if (this.seeing > 0 && ((this.seeing -= dt) <= 0 || !h.has('xray') || !p.alive)) this.seeing = 0; this.hold(dt, on); if (!on) return; if (this.load && i.hit('fire')) return this.grab(false); if (this.load && !p.aloft && i.hit('crouch')) return this.grab(true); const bare = this.bare && !this.load;
     for (const key of ['fire', 'aim', 'reload', 'power', 'sight', 'grab'] as const) {
       const id = h.slot(key); if (!id || HOLD.has(id) || STEPS.has(id)) continue; if (id === 'bolt') { if (this.shoots && i.down('fire') && (i.hit('fire') || !h.rest(id))) this.cast(id); continue; } if (!i.hit(key)) continue;
       if (id === 'lift') this.grab(i.down('crouch')); else if (id === 'xray') { if (this.seeing > 0) this.seeing = 0; else if (h.spend(id)) { this.seeing = POWERS.get(id)!.lasts!; g.audio.ui('star'); } } else if (key === 'power' || bare) this.cast(id);

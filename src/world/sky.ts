@@ -3,6 +3,7 @@ import { weatherNow, type Weather } from '../core/forecast';
 import { clamp01, damp, lerp, smooth } from '../core/math';
 import { U } from '../render/shared';
 import { WATER_Y } from './citymap';
+import { Relight } from './relight';
 
 export type { Weather };
 const LOOK: Record<Weather, { cloud: number; rain: number; fog: number; dim: number }> = {
@@ -29,7 +30,7 @@ export class Sky {
   private dome: THREE.Mesh<THREE.SphereGeometry, THREE.ShaderMaterial>;
   private rainMesh: THREE.LineSegments<THREE.InstancedBufferGeometry, THREE.ShaderMaterial>;
   private water: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshStandardMaterial>;
-  private pmrem: THREE.PMREMGenerator; private envScene = new THREE.Scene(); private envRT: THREE.WebGLRenderTarget | null = null; private envAge = 1e9; private envHour = -1;
+  private pmrem: THREE.PMREMGenerator; private envScene = new THREE.Scene(); private envRT: THREE.WebGLRenderTarget | null = null; private relight = new Relight();
   private z = new THREE.Color(); private h = new THREE.Color(); private s = new THREE.Color();
   onThunder: () => void = () => {};
   constructor(private renderer: THREE.WebGLRenderer, private scene: THREE.Scene, noise: THREE.Texture) {
@@ -94,11 +95,11 @@ float inland=1.-smoothstep(330.,350.,vW.z); float shore=(1.-inland)*smoothstep(3
     this.fog.color.copy(this.h).multiplyScalar(lerp(0.35, 1, this.dim) * 0.95); const u = this.dome.material.uniforms; u.cloud.value = this.cloud; u.dim.value = this.dim; u.flash.value = this.flash * 0.35;
     const n = Math.floor(this.rain * 2600); this.rainMesh.geometry.instanceCount = n; this.rainMesh.visible = n > 20 && cam.x < 1500; this.rainMesh.material.uniforms.c.value.copy(cam); this.rainMesh.material.uniforms.a.value = 0.34 * this.rain;
     this.scene.environmentIntensity = lerp(a[5], b[5], t) * lerp(0.62, 1, this.dim); this.moon.intensity = U.night.value * 0.62; this.bounce.intensity = U.day.value * lerp(0.75, 0.95, this.dim) * (U.gi.value ? 0.4 : 1); U.sunDir.value.copy(this.sunDir); U.sunC.value.copy(this.sun.color).multiplyScalar(this.sun.intensity);
-    if ((this.envAge += dt) > 9 || Math.abs(hour - this.envHour) > 0.25) { this.envAge = 0; this.envHour = hour; this.bakeEnv(); } // sleeping or waking up elsewhere must not keep the old light
+    const { z, h: low, s, sunDir: d } = this; if (this.relight.due(dt, hour, [z.r, z.g, z.b, low.r, low.g, low.b, s.r, s.g, s.b, d.x * 0.16, d.y * 0.16, d.z * 0.16, U.night.value, this.dim * 0.65, this.cloud * 0.6])) this.bakeEnv(); // sleeping or waking up elsewhere must not keep the old light
   }
   bakeEnv() {
-    this.envRing.color.copy(this.h).multiplyScalar(0.36).lerp(new THREE.Color('#8a6a3c'), U.night.value * 0.22); this.envFloor.material.color.copy(this.h).multiplyScalar(0.3); this.dome.material.uniforms.disc.value = 0;
+    this.envRing.color.copy(this.h).multiplyScalar(0.36).lerp(new THREE.Color('#8a6a3c'), U.night.value * 0.22); this.envFloor.material.color.copy(this.h).multiplyScalar(0.3); const u = this.dome.material.uniforms, flash = u.flash.value; u.disc.value = 0; u.flash.value = 0; /* lightning must not stay in it */
     const tm = this.renderer.toneMapping; this.renderer.toneMapping = THREE.NoToneMapping; const rt = this.pmrem.fromScene(this.envScene, 0.02, 0.1, 100, { size: 64 }); this.renderer.toneMapping = tm;
-    this.dome.material.uniforms.disc.value = 1; this.scene.environment = rt.texture; this.envRT?.dispose(); this.envRT = rt;
+    u.disc.value = 1; u.flash.value = flash; this.scene.environment = rt.texture; this.envRT?.dispose(); this.envRT = rt;
   }
 }
