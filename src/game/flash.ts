@@ -10,6 +10,8 @@ export const DASH = 0.16, REST = 0.7;
 /** From this speed on, water carries someone. */
 export const SKIM = 8;
 
+/** Someone can run with Flash and be a hero who runs: the quicker legs count. */
+export const quicker = (a?: Level | null, b?: Level | null): Level | null => (a && b ? (b.run > a.run ? b : a) : a || b || null);
 /** Speed up, slow down and turn like someone who runs on lightning: hard on the gas and the brakes, but always along a curve and never at once. */
 export function surge(v: { x: number; z: number }, tx: number, tz: number, L: Pick<Level, 'push' | 'brake'>, dt: number) {
   const s = Math.hypot(v.x, v.z), t = Math.hypot(tx, tz); if (t < 0.05) { const k = s > 1e-4 ? Math.max(0, s - L.brake * dt) / s : 0; v.x *= k; v.z *= k; return; } if (s < 2) { const n = Math.min(t, s + L.push * dt); v.x = (tx / t) * n; v.z = (tz / t) * n; return; }

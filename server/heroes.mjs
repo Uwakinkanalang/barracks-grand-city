@@ -12,7 +12,7 @@ const TICKET = 120000;
  * Turning somebody into a hero and back. Who may become whom, and what they can do then, is only decided here; a page just hears how things stand.
  * Nothing about the player themselves changes, so their name, money, things and own looks are all there when it ends.
  */
-export function createHeroes({ online, D, send, note, rank, nameOf, touch, log, streets, strike, models = null, began = () => {} }) {
+export function createHeroes({ online, D, send, note, rank, nameOf, touch, log, streets, strike, models = null }) {
   /* `made` are heroes of the admins' own, and `hidden` the ones that are switched off for everyone */
   const F = (D.heroes = { off: [], shut: {}, locked: false, log: [], made: [], hidden: [], ...D.heroes, tune: { ...BOOK.tune, ...D.heroes?.tune } }), team = () => [...BOOK.heroes, ...F.made], heroOf = (id) => team().find((h) => h.id === id), live = (id) => !!heroOf(id) && !F.hidden.includes(id), formOf = (h, id) => h.forms.find((f) => f.id === id) || h.forms[0], powerOf = (s) => BOOK.powers.find((p) => p.id === plain(s) || plain(p.name) === plain(s));
   const file = (id) => own(own(D.people, id) || {}, 'heroes'), given = (id) => (file(id)?.may || []).filter(live), may = (id) => (rank(id) ? team().map((h) => h.id).filter(live) : given(id)), nowOf = (c) => c?.hero || null, keep = (id) => (D.people[id].heroes ||= { may: [], off: [] });
@@ -28,7 +28,7 @@ export function createHeroes({ online, D, send, note, rank, nameOf, touch, log, 
   const show = (c) => { const n = seen(c), w = word(n); if (w === (c.heroShown || '')) return; c.heroShown = w; for (const id of online.keys()) if (id !== c.id) teach(id, [n?.id]), send(id, { t: 'hero', id: c.id, on: n?.id || '', form: n?.form || '' }); };
   /** The heroes that look like this model. */ const users = (model) => F.made.filter((h) => h.forms.some((f) => f.model?.id === model)).map((h) => h.name);
   const page = () => ({ t: 'heroes', off: F.off, shut: F.shut, locked: F.locked, tune: F.tune, hidden: F.hidden, made: F.made.map((h) => ({ id: h.id, by: h.by, at: h.at })), models: Object.entries(models?.list || {}).map(([id, m]) => ({ id, name: m.name, from: m.from, by: nameOf(m.by), tris: m.tris, size: m.size, at: m.at, bones: m.bones, used: users(id) })), log: F.log.slice(-60), people: Object.keys(D.people).filter((id) => online.has(id) || given(id).length).map((id) => ({ id, name: nameOf(id), here: online.has(id), admin: !!rank(id), may: given(id), on: nowOf(online.get(id))?.id || '', form: nowOf(online.get(id))?.form || '', off: file(id)?.off || [], tough: file(id)?.tough === true })) }), fresh = () => { const m = page(); for (const [id, c] of online) if (c.heroPage && rank(id)) send(id, m); };
-  const put = (id, n, by) => { const c = online.get(id); if (!c || word(nowOf(c)) === word(n)) return false; const was = nowOf(c); c.hero = n; if (n?.id !== was?.id) P.ended(c); write(by, n ? word(n) : 'off', id); if (n && !was) began(id, by); tell(id); show(c); return true; };
+  const put = (id, n, by) => { const c = online.get(id); if (!c || word(nowOf(c)) === word(n)) return false; const was = nowOf(c); c.hero = n; if (n?.id !== was?.id) P.ended(c); write(by, n ? word(n) : 'off', id); tell(id); show(c); return true; };
   const why = (c, s) => { note(c.id, s, 'warn'); return false; };
   /** A hero at the end of what was typed, with a form if one is named, and the words before it. */
   const tail = (words) => { for (let i = 0; i < words.length; i++) { const s = plain(words.slice(i).join('')); for (const [w, h] of team().flatMap((q) => [[q.id, q], [plain(q.name), q]]).sort((a, b) => b[0].length - a[0].length)) { if (!s.startsWith(w)) continue; const r = s.slice(w.length), f = r ? h.forms.find((k) => k.id === r || plain(k.name) === r) : h.forms[0]; if (f) return { n: { id: h.id, form: f.id }, h, f, rest: words.slice(0, i).join(' ') }; } } return null; };
@@ -98,8 +98,6 @@ export function createHeroes({ online, D, send, note, rank, nameOf, touch, log, 
       if (rank(id)) return note(c.id, `${n} is an admin and always has every hero.`); const k = keep(id), has = k.may.includes(t.h.id); if (what === 'give' ? has : !has) return why(c, what === 'give' ? `${n} has ${t.h.name} already.` : `${n} does not have ${t.h.name}.`);
       if (what === 'give') k.may.push(t.h.id); else k.may = k.may.filter((h) => h !== t.h.id); write(c.id, `${what} ${t.h.id}`, id); if (what === 'give' || nowOf(online.get(id))?.id !== t.h.id || !put(id, null, c.id)) tell(id); note(c.id, `${n} may ${what === 'give' ? 'be' : 'no longer be'} ${t.h.name}${what === 'give' ? ' now' : ''}.`, 'good'); fresh();
     },
-    /** Something else takes its place. */
-    halt(id, by) { if (put(id, null, by)) fresh(); },
     /** Somebody became an admin, or stopped being one. */
     ranked(id, by) { const n = nowOf(online.get(id)); if (n && !may(id).includes(n.id)) put(id, null, by); tell(id); fresh(); },
     /** An admin opened the page about it, or closed it. */

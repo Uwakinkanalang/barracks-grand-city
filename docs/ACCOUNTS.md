@@ -157,6 +157,8 @@ Run up to 280 km/h, up walls and over water, with a dash and a high jump. Admins
 | `/flash all off` | Off for everyone; they can start again |
 | `/flash all stop` `/flash all allow` | Emergency: only admins can use it until you allow it again |
 
+Flash goes together with a hero: whoever is one keeps the costume and the powers.
+
 On a computer, hold **Shift** to run, **R** to dash and **Space** to jump. On a phone, push the stick all the way out and use the lightning button. The speeds are in `src/game/flashlevels.json`.
 
 The server decides who may use it, keeps the list and the last 300 changes with its other data, and watches how fast everyone moves: a page that runs faster than it may is put back where it was.

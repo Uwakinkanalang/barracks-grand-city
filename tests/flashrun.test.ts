@@ -2,7 +2,7 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import RAPIER from '@dimforge/rapier3d-compat';
 import { newProfile, profile } from '../src/core/store';
 import { suggest, press } from '../src/game/commands';
-import { Flash, LEVELS, surge } from '../src/game/flash';
+import { Flash, LEVELS, quicker, surge } from '../src/game/flash';
 import { Physics } from '../src/game/physics';
 import { Player } from '../src/game/player';
 import { WATER_Y, generateCity, groundHeight } from '../src/world/citymap';
@@ -26,6 +26,10 @@ describe('speeding up with lightning in the legs', () => {
   it('slows down quickly but smoothly', () => { for (const L of LEVELS) { const v = { x: 0, z: L.run }; let t = 0, was = v.z; while (v.z > 0.01 && t < 5) { surge(v, 0, 0, L, 1 / 60); expect(was - v.z).toBeLessThan(L.brake / 60 + 1e-6); was = v.z; t += 1 / 60; } expect(t, L.name).toBeLessThan(1); expect(t).toBeGreaterThan(0.3); } });
   it('takes a corner in a curve and keeps most of its speed', () => { for (const L of LEVELS) { const v = { x: 0, z: L.run }; let t = 0, low = 99; while (Math.atan2(v.x, v.z) < 1.5 && t < 4) { surge(v, L.run, 0, L, 1 / 60); low = Math.min(low, Math.hypot(v.x, v.z)); t += 1 / 60; } expect(t, L.name).toBeGreaterThan(0.12); expect(t).toBeLessThan(1); expect(low / L.run).toBeGreaterThan(0.45); } const v = { x: 0, z: 30 }; for (let i = 0; i < 120; i++) surge(v, 0, -30, LEVELS[2], 1 / 60); expect(v.z, 'and turns back').toBeLessThan(-20); });
 });
+describe('Flash and a hero at the same time', () => {
+  it('runs with whichever legs are quicker, and with the ones there are if there is only one pair', () => { const slow = { ...LEVELS[0], run: 5 }, fast = { ...LEVELS[0], run: 500 }; expect(quicker(LEVELS[0], fast)).toBe(fast); expect(quicker(LEVELS[0], slow)).toBe(LEVELS[0]); expect(quicker(null, slow)).toBe(slow); expect(quicker(LEVELS[2], null)).toBe(LEVELS[2]); expect(quicker(undefined, null)).toBe(null); });
+});
+
 describe('running with Flash', () => {
   it('reaches the speed of its level without getting tired', () => { let far = 0; LEVELS.forEach((L, i) => { const s = body(i + 1); s.go(); const r = s.run(2.5); expect(r.fast, L.name).toBeGreaterThan(L.run * 0.97); expect(r.fast).toBeLessThanOrEqual(L.run + 0.01); expect(r.far).toBeGreaterThan(far * 1.2); far = r.far; expect(s.p.stamina).toBe(100); }); });
   it('leaves everyone else as they were', () => { const o = yard(), s = body(0, o, 300); s.go(); const r = s.run(2); expect(r.fast).toBeCloseTo(7.2, 1); expect(s.p.stamina).toBeLessThan(90); });

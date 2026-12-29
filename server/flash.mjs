@@ -10,7 +10,7 @@ const LEGS = 14, /** Farther than this in one go is a door, a train or a hospita
  * The power to run like lightning. Who has it, who uses it and how fast is all decided here.
  * Admins have it, and so does everyone they gave it to. A page only hears how things stand.
  */
-export function createFlash({ online, D, send, note, rank, nameOf, touch, log, window = 1500, /** Something else that makes somebody fast: how fast, or nothing. */ swift = () => null, began = () => {} }) {
+export function createFlash({ online, D, send, note, rank, nameOf, touch, log, window = 1500, /** Something else that makes somebody fast: how fast, or nothing. */ swift = () => null }) {
   const F = (D.flash = { max: FLASH.most, locked: false, log: [], ...D.flash }), levels = FLASH.levels.length;
   const given = (id) => own(own(D.people, id) || {}, 'flash'), may = (id) => !!rank(id) || !!given(id), levelOf = (id) => Math.min(F.max, given(id)?.level || online.get(id)?.pick || FLASH.usual), nowOf = (c) => c?.flash || 0;
   const view = (id) => ({ may: may(id), on: nowOf(online.get(id)), level: levelOf(id), max: F.max }), seen = (c) => (c.ghost ? 0 : nowOf(c));
@@ -19,7 +19,7 @@ export function createFlash({ online, D, send, note, rank, nameOf, touch, log, w
   const tell = (id) => { if (online.has(id)) send(id, { t: 'flash', ...view(id) }); }, show = (c) => { const n = seen(c); if (n === (c.shown || 0)) return; c.shown = n; for (const id of online.keys()) if (id !== c.id) send(id, { t: 'flash', id: c.id, on: n }); };
   /** Admins who look at the page about it are kept up to date. */
   const page = () => ({ t: 'flashes', max: F.max, locked: F.locked, log: F.log.slice(-60), people: Object.keys(D.people).filter((id) => online.has(id) || given(id)).map((id) => ({ id, name: nameOf(id), here: online.has(id), admin: !!rank(id), may: may(id), on: nowOf(online.get(id)), level: levelOf(id) })) }), fresh = () => { const m = page(); for (const [id, c] of online) if (c.reads && rank(id)) send(id, m); };
-  const put = (id, n, by) => { const c = online.get(id); if (!c || nowOf(c) === n) return false; const was = nowOf(c); c.flash = n; write(by, !n ? 'off' : was ? 'level' : 'on', id, n || undefined); if (n && !was) began(id, by); tell(id); show(c); return true; };
+  const put = (id, n, by) => { const c = online.get(id); if (!c || nowOf(c) === n) return false; const was = nowOf(c); c.flash = n; write(by, !n ? 'off' : was ? 'level' : 'on', id, n || undefined); tell(id); show(c); return true; };
   const why = (c, s) => { note(c.id, s, 'warn'); return false; }, whole = (s) => (/^[1-9]$/.test(s) && +s <= levels ? +s : 0);
   const start = (c, id) => { if (F.locked && !rank(id)) return why(c, 'Flash is switched off for everyone right now.'); return put(id, levelOf(id), c.id); };
   /** Choose a level. Whoever is running changes speed at once. */
@@ -44,8 +44,6 @@ export function createFlash({ online, D, send, note, rank, nameOf, touch, log, w
       if (what === 'give' || what === 'remove') { if (rank(id)) return note(c.id, `${n} is an admin and always has it.`); const P = D.people[id]; if (what === 'give') { if (P.flash) return note(c.id, `${n} has it already.`); P.flash = { level: Math.min(F.max, FLASH.usual) }; write(c.id, 'give', id); tell(id); note(c.id, `${n} may use Flash now.`, 'good'); } else { if (!P.flash) return why(c, `${n} does not have it.`); put(id, 0, c.id); delete P.flash; write(c.id, 'remove', id); tell(id); note(c.id, `${n} may no longer use Flash.`, 'good'); } return fresh(); }
       if (id !== c.id && !above(c, id)) return; if (!may(id)) return why(c, `Give ${n} Flash first.`); if (what === 'on' ? start(c, id) : put(id, 0, c.id)) note(c.id, `${n}: Flash is ${what}.`, 'good'); fresh();
     },
-    /** Something else takes its place. */
-    halt(id, by) { if (put(id, 0, by)) fresh(); },
     /** Somebody became an admin, or stopped being one. */
     ranked(id, by) { if (!may(id)) put(id, 0, by); tell(id); fresh(); },
     /** An admin opened the page about it, or closed it. */
