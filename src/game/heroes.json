@@ -5,10 +5,10 @@
   "pace": { "fly": 32, "flies": 16, "run": 38, "runs": 16, "flat": 45, "up": 40 },
   "limits": { "own": 40, "forms": 5, "powers": 10, "tune": { "speed": [50, 150], "damage": [50, 200], "guard": [40, 100] }, "high": [1.2, 2.6] },
   "pieces": [
-    { "id": "boots", "name": "Boots" }, { "id": "bandana", "name": "Scarf" }, { "id": "visor", "name": "Visor" }, { "id": "crest", "name": "Crest" }, { "id": "cowl", "name": "Hood" }, { "id": "mantle", "name": "Collar" }, { "id": "tabard", "name": "Sash" }, { "id": "cape", "name": "Cape" }, { "id": "fins", "name": "Fins" }, { "id": "halo", "name": "Halo" }, { "id": "limbs", "name": "Extra arms" }, { "id": "armor", "name": "Armor" }, { "id": "jets", "name": "Jets" }, { "id": "racks", "name": "Launchers" }, { "id": "casque", "name": "Helmet" }
+    { "id": "boots", "name": "Boots" }, { "id": "bandana", "name": "Scarf" }, { "id": "visor", "name": "Visor" }, { "id": "crest", "name": "Crest" }, { "id": "cowl", "name": "Hood" }, { "id": "mantle", "name": "Collar" }, { "id": "tabard", "name": "Sash" }, { "id": "cape", "name": "Cape" }, { "id": "fins", "name": "Fins" }, { "id": "halo", "name": "Halo" }, { "id": "limbs", "name": "Extra arms" }, { "id": "armor", "name": "Armor" }, { "id": "jets", "name": "Jets" }, { "id": "racks", "name": "Launchers" }, { "id": "crow", "name": "Crow hood" }, { "id": "plumes", "name": "Feather ruff" }, { "id": "wings", "name": "Moving wings" }, { "id": "casque", "name": "Helmet" }
   ],
   "shows": [
-    { "id": "wind", "name": "Whirlwind" }, { "id": "spark", "name": "Lightning" }, { "id": "rope", "name": "Whirling lines" }, { "id": "steel", "name": "Piece by piece" }, { "id": "sun", "name": "Rising light" }, { "id": "smoke", "name": "Dark smoke" }, { "id": "water", "name": "Water" }
+    { "id": "wind", "name": "Whirlwind" }, { "id": "spark", "name": "Lightning" }, { "id": "rope", "name": "Whirling lines" }, { "id": "steel", "name": "Piece by piece" }, { "id": "sun", "name": "Rising light" }, { "id": "smoke", "name": "Dark smoke" }, { "id": "water", "name": "Water" }, { "id": "feathers", "name": "Whirl of feathers" }
   ],
   "powers": [
     { "id": "fly", "key": "jump", "name": "Flight", "what": "Fly in any direction and hover", "cost": 0, "wait": 0 },
@@ -25,6 +25,7 @@
     { "id": "orb", "key": "power", "name": "Falling star", "what": "Gather a huge ball of light and throw it", "cost": 70, "wait": 20, "after": 1.4, "goes": 28, "dmg": 120, "reach": 80, "wide": 9 },
     { "id": "disc", "key": "aim", "name": "Spinning disc", "what": "Throw a whirling disc that bursts", "cost": 30, "wait": 6, "after": 0.45, "goes": 34, "dmg": 60, "reach": 70, "wide": 5 },
     { "id": "rocket", "key": "reload", "name": "Homing rockets", "what": "Rockets that follow whoever is aimed at", "cost": 35, "wait": 8, "goes": 26, "dmg": 45, "reach": 100, "wide": 4 },
+    { "id": "gust", "key": "aim", "name": "Wing storm", "what": "One mighty beat of the wings throws everything in front back", "cost": 22, "wait": 4, "after": 0.4, "dmg": 26, "reach": 14 },
     { "id": "palms", "key": "aim", "name": "Palm storm", "what": "Many quick strikes close by", "cost": 25, "wait": 5, "dmg": 60, "reach": 4 },
     { "id": "dome", "key": "power", "name": "Shield dome", "what": "A ball of light that stops harm for a while", "cost": 40, "wait": 14, "lasts": 5 },
     { "id": "twins", "key": "power", "name": "Shadow twins", "what": "Shadows that fight at your side", "cost": 45, "wait": 18, "lasts": 14, "count": 3 },
@@ -58,6 +59,9 @@
       { "id": "deep", "name": "Deep Shade", "suit": "#0d1512", "second": "#5b2436", "trim": "#e5647f", "aura": "#c23a5c", "might": 2, "wear": { "parts": ["suit", "boots", "cowl", "bandana", "tabard", "cape", "fins"], "print": 15, "kind": 1, "cape": "#160f16", "eyes": true } } ] },
     { "id": "perlas", "name": "Perlas", "about": "Diver with the calm and force of the sea", "change": "water", "tags": ["pearl", "sea", "shield"], "powers": ["xray", "palms", "dome", "dash", "jump"], "forms": [
       { "id": "reef", "name": "Reef", "suit": "#f1ece6", "second": "#e5745f", "trim": "#2c6f86", "aura": "#ffc4b8", "might": 1, "wear": { "parts": ["suit", "boots", "crest", "tabard"], "print": 16, "kind": 0 } },
-      { "id": "abyss", "name": "Abyss", "suit": "#10394a", "second": "#f1ece6", "trim": "#58e0cf", "aura": "#7ff0e4", "might": 1.8, "wear": { "parts": ["suit", "boots", "crest", "tabard", "mantle", "cape"], "print": 16, "kind": 1, "cape": "#0d2c3a", "eyes": true } } ] }
+      { "id": "abyss", "name": "Abyss", "suit": "#10394a", "second": "#f1ece6", "trim": "#58e0cf", "aura": "#7ff0e4", "might": 1.8, "wear": { "parts": ["suit", "boots", "crest", "tabard", "mantle", "cape"], "print": 16, "kind": 1, "cape": "#0d2c3a", "eyes": true } } ] },
+    { "id": "uwak", "name": "Uwak", "about": "The crow of the city, with great black wings of his own", "change": "feathers", "tags": ["crow", "bird", "wings", "feathers"], "powers": ["fly", "jump", "dash", "bolt", "gust", "xray", "sense"], "forms": [
+      { "id": "dusk", "name": "Dusk", "suit": "#101119", "second": "#1a1b28", "trim": "#7b819c", "aura": "#8f7bff", "might": 1.4, "wear": { "parts": ["suit", "boots", "plumes", "crow", "wings"], "print": 17, "kind": 0, "cape": "#0f0f18", "eyes": true } },
+      { "id": "gale", "name": "Storm Flock", "suit": "#090a11", "second": "#141622", "trim": "#cdd9f5", "aura": "#8fd0ff", "might": 2.2, "adds": ["twins"], "wear": { "parts": ["suit", "boots", "plumes", "crow", "wings"], "print": 17, "kind": 1, "cape": "#0a0b14", "eyes": true } } ] }
   ]
 }

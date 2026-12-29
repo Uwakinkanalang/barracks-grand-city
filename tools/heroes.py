@@ -9,7 +9,7 @@ from mathutils import Matrix, Vector
 from mathutils.bvhtree import BVHTree
 A = sys.argv[sys.argv.index('--') + 1:]; DIR = A[0]; ONLY = A[1].split(',') if len(A) > 1 and not A[1].startswith('--') else None; LOOK = A[A.index('--look') + 1] if '--look' in A else None
 # What a surface is made of. The numbers are the regions of tools/people.mjs and src/render/people.ts.
-CLOTH, SECOND, STEEL, STEEL2, TRIM, PEARL, RUBBER, DRAPE, GLOW = 2, 3, 5, 6, 8, 9, 10, 11, 12
+CLOTH, SECOND, STEEL, STEEL2, TRIM, PEARL, RUBBER, DRAPE, GLOW, FEATHER = 2, 3, 5, 6, 8, 9, 10, 11, 12, 13
 ARM, LEG, SH, HP = 0.73, 0.1, (0.185, 1.43), (0.095, 0.93)
 sin, cos, pi = math.sin, math.cos, math.pi
 def G(x, y, z): return Vector((x, -z, y))  # the game has y up and z ahead
@@ -220,7 +220,85 @@ def tabard():
         for j in range(nv - 1):
             for i in range(nu - 1): a = j * nu + i; q = (a, a + nu, a + nu + 1, a + 1); faces.append(q if side > 0 else q[::-1])
         me = bpy.data.meshes.new(p); me.from_pydata(pos, [], faces); o = new(p, me); m = o.modifiers.new('s', 'SMOOTH'); m.factor = 0.5; m.iterations = 3; r = baked(o); r['hem'] = hem; give(p, r, SECOND, smooth=180)
-MAKE = {f.__name__: f for f in (armor, casque, jets, racks, limbs, halo, crest, mantle, visor, fins, cape, tabard)}
+# ---- Uwak: a hood with a beak, a ruff over the shoulders and the place where his wings leave the back, all covered in feathers.
+# Feathers can not be simplified afterwards, so these pieces are built once for every level of detail: fewer, larger and plainer ones each time.
+LEVELS, CUTS, SPREAD = ('', '@1', '@2', '@3'), (((0, 0.28, 0.58, 0.8, 0.93, 1), (-1, 0, 1)), ((0, 0.5, 0.88, 1), (-1, 0, 1)), ((0, 0.6, 1), (-1, 1)), ((0, 0.6, 1), (-1, 1))), (1, 1.18, 1.9, 3.4)
+def smin(a, b, k): h = max(0.0, k - abs(a - b)) / k; return min(a, b) - h * h * k / 4
+def egg(p, c, r): q = [(p[i] - c[i]) / r[i] for i in range(3)]; return (math.sqrt(q[0] ** 2 + q[1] ** 2 + q[2] ** 2) - 1) * min(r)
+def surface(v, f): return BVHTree.FromPolygons([Vector(p) for p in v], [tuple(q) for q in f])
+def scatter(v, f, ok, space, grow, seed):
+    """Spots spread evenly over a surface, about `space` apart, never in rows."""
+    rng = np.random.default_rng(seed); T = np.array(v)[np.array(f)]; T = T[[bool(ok(t.mean(axis=0))) for t in T]]; w = np.linalg.norm(np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0]), axis=1); n = int(26000 / grow); k = rng.choice(len(T), n, p=w / w.sum()); a, b = rng.random(n), rng.random(n); m = a + b > 1; a[m], b[m] = 1 - a[m], 1 - b[m]
+    q = T[k, 0] + (T[k, 1] - T[k, 0]) * a[:, None] + (T[k, 2] - T[k, 0]) * b[:, None]; kept = np.zeros((0, 3))
+    for p in q:
+        if ok(p) and (not len(kept) or np.min(np.sum((kept - p) ** 2, axis=1)) > (space(p) * grow) ** 2): kept = np.vstack([kept, p])
+    return kept, rng
+def plumage(piece, tree, v, f, ok, space, size, flow, lift, seed, hug=0.8, levels=range(4)):
+    """Cover part of a surface with feathers that all lie the way `flow` says, each one's tip over the roots of the next. Past the hem they hang free."""
+    for lv in levels:
+        rows, across = CUTS[lv]; spots, rng = scatter(v, f, ok, space, SPREAD[lv], seed); pos, hem, tone, faces = [], [], [], []
+        for p in spots:
+            _, n, _, _ = tree.find_nearest(Vector(p)); d = Vector(flow(p)); d = (d - n * d.dot(n)).normalized(); d = (Matrix.Rotation(rng.uniform(-0.17, 0.17), 3, n) @ d).normalized(); L, W = size(p); grow = SPREAD[lv] ** 0.9; L *= rng.uniform(0.88, 1.12) * (1 + (grow - 1) * 0.6); W *= grow * rng.uniform(0.9, 1.1); g0, g1 = lift(p); g1 *= rng.uniform(0.7, 1.3); base = len(pos); t = rng.uniform(0.74, 1.0); c = Vector(p)
+            for y in rows:
+                q = c + d * L * y; at, m, _, _ = tree.find_nearest(q); up = g0 + g1 * y ** 1.4; off = q - at; k = hug * max(0.0, 1 - (off - m * off.dot(m)).length / 0.012); q = (q + n * up) * (1 - k) + (at + m * up) * k; m = (m * k + n * (1 - k)).normalized(); e = (q - c).normalized() if y > 0 else d; s = d.cross(m).normalized(); w = W / 2 * min(1, 0.45 + 1.6 * y) * math.sqrt(max(0.0, 1 - max(0.0, (y - 0.55) / 0.45) ** 2.2))
+                for u in across: pos.append(tuple(G(*(q + s * (u * w) - m * (abs(u) * w * 0.3 if lv < 2 else 0))))); hem.append(0.05 * abs(u) if lv < 2 else 0.03); tone.append(t * (0.62 + 0.38 * min(1, y * 1.7)))
+            k = len(across)
+            for i in range(len(rows) - 1):
+                for j in range(k - 1): a = base + i * k + j; faces.append((a, a + 1, a + k + 1, a + k))
+        me = bpy.data.meshes.new(piece); me.from_pydata(pos, [], faces); me['hem'] = hem; me['tone'] = tone; give(piece + LEVELS[lv], me, FEATHER, smooth=180); print(f'{piece}{LEVELS[lv]}: {len(spots)} feathers', flush=True)
+def hooded(p): return smin(egg((abs(p[0]), p[1], p[2]), (0.083, 1.668, -0.012), (0.026, 0.048, 0.043)), skull(p), 0.03) # room for the ears
+def skull(p): return smin(egg(p, (0, 1.71, -0.016), (0.109, 0.131, 0.134)), egg(p, (0, 1.585, -0.022), (0.089, 0.078, 0.097)), 0.05)
+def hood(nu, nv):
+    """The hood under the feathers: found by looking in from all around, with an opening for the face."""
+    C = np.array((0, 1.69, -0.012)); v, f = [], []
+    def out(d):
+        r = 0.32
+        for _ in range(60): r -= max(0.0004, hooded(C + d * r) * 0.8)
+        return C + d * r
+    for j in range(nv + 1):
+        for i in range(nu): t, a = 2 * pi * i / nu, math.radians(0.5 + 151 * j / nv); v.append(out(np.array((sin(a) * sin(t), cos(a), sin(a) * cos(t)))))
+    rim = lambda p: math.hypot(p[0] / 0.0775, (p[1] - 1.664) / 0.103) if p[2] > 0 else 9
+    for j in range(nv):
+        for i in range(nu):
+            q = (j * nu + i, (j + 1) * nu + i, (j + 1) * nu + (i + 1) % nu, j * nu + (i + 1) % nu)
+            if rim(sum(v[k] for k in q) / 4) > 1: f.append(q)
+    n = {}
+    for q in f:
+        for a, b in zip(q, q[1:] + q[:1]): e = (min(a, b), max(a, b)); n[e] = n.get(e, 0) + 1
+    for k in {k for e, c in n.items() if c == 1 for k in e}:
+        p = v[k]
+        if p[2] > 0 and p[1] > 1.565: r = rim(p); d = np.array((p[0] / r, 1.664 + (p[1] - 1.664) / r, p[2])) - C; v[k] = out(d / np.linalg.norm(d))
+    return v, f
+def bill(points, wide, high, low, k):
+    """Half of a beak: a ridge on top, full cheeks and a flat side, along a curve."""
+    def make(bm):
+        rows = []
+        for (y, z), w, h, l in zip(points, wide, high, low): rows.append([bm.verts.new((w * (abs(cos(q)) ** 0.8) * (1 if cos(q) >= 0 else -1), y + (h * sin(q) ** 1.35 if sin(q) > 0 else -l * abs(sin(q)) ** 0.6), z)) for q in (2 * pi * j / k for j in range(k))])
+        for a, b in zip(rows, rows[1:]): [bm.faces.new((a[j], b[j], b[(j + 1) % k], a[(j + 1) % k])) for j in range(k)]
+        bm.faces.new(rows[0]); bm.faces.new(rows[-1])
+    return make
+def crow():
+    """The head of a crow, worn like a hood: its beak above the brow, its eyes at the temples, and his own face beneath."""
+    p = 'crow'; v, f = hood(72, 46); tri = [(q[0], q[a], q[b]) for q in f for a, b in ((1, 2), (2, 3))]; tree = surface(v, tri); brow = np.array((0, 1.792, 0.09))
+    for lv, (nu, nv) in enumerate(((44, 28), (28, 18), (16, 11), (10, 7))):
+        a, b = hood(nu, nv); me = bpy.data.meshes.new(p); me.from_pydata([G(*q) for q in a], [], b); o = new(p, me); m = o.modifiers.new('t', 'SOLIDIFY'); m.thickness = 0.005; m.offset = -1; m = baked(o); m['hem'] = [0.05] * len(m.vertices); m['tone'] = [0.5] * len(m.vertices); give(p + LEVELS[lv], m, FEATHER, smooth=70)
+        k = (18, 12, 7, 5)[lv]; at = range(9) if lv < 1 else (0, 2, 4, 6, 8) if lv < 2 else (0, 4, 8)
+        for y, z, w, h, l in (((1.796, 1.7985, 1.799, 1.7975, 1.794, 1.788, 1.779, 1.768, 1.757), (0.072, 0.091, 0.11, 0.13, 0.149, 0.167, 0.183, 0.195, 0.202), (0.0375, 0.0355, 0.0318, 0.0275, 0.0228, 0.0176, 0.0121, 0.0068, 0.001), (0.032, 0.0305, 0.0278, 0.0245, 0.0206, 0.0161, 0.011, 0.0058, 0.001), (0.0085, 0.0085, 0.0081, 0.0076, 0.0069, 0.006, 0.005, 0.0036, 0.001)), ((1.7805, 1.7825, 1.783, 1.7825, 1.781, 1.7785, 1.775, 1.7705, 1.766), (0.072, 0.09, 0.108, 0.125, 0.141, 0.156, 0.169, 0.18, 0.187), (0.0338, 0.032, 0.0285, 0.0243, 0.0197, 0.0148, 0.01, 0.0053, 0.001), (0.004, 0.004, 0.0038, 0.0035, 0.0031, 0.0026, 0.002, 0.0012, 0.0005), (0.0168, 0.0162, 0.015, 0.0132, 0.011, 0.0084, 0.0057, 0.003, 0.0005))): pick = lambda s: [s[i] for i in at]; shape(p + LEVELS[lv], RUBBER, bill(list(zip(pick(y), pick(z))), pick(w), pick(h), pick(l), k), smooth=62)
+        if lv < 3:
+            for s in (1, -1): q, n, _, _ = tree.find_nearest(Vector((s * 0.085, 1.783, 0.058))); q = q + n * 0.006; ball_ = ball(*((16, 10), (10, 7), (6, 4))[lv]); shape(p + LEVELS[lv], RUBBER, ball_, tuple(q - n * 0.0045), (0, 0, 0), (0.0165,) * 3); shape(p + LEVELS[lv], GLOW, ball_, tuple(q + n * 0.0018), (0, 0, 0), (0.0117,) * 3)
+    def flow(q): away = np.array(q) - brow; away = away / (np.linalg.norm(away) + 1e-6); k = min(1, max(0, (1.77 - q[1]) / 0.1)); return tuple(away * (1 - k) + np.array((q[0] * 1.2, -1, -0.12 if q[2] < 0.03 else 0.0)) * k)
+    face = lambda q: q[2] > 0 and math.hypot(q[0] / 0.0775, (q[1] - 1.664) / 0.103) < 1.02; big = lambda q: min(1, max(0, np.linalg.norm(np.array(q) - brow) / 0.24)); eye = lambda q: math.dist((abs(q[0]), q[1], q[2]), (0.0925, 1.79, 0.064)) < 0.013
+    plumage(p, tree, v, tri, lambda q: not face(q) and not eye(q), lambda q: 0.0088 + 0.0085 * big(q), lambda q: (0.03 + 0.047 * big(q), 0.0175 + 0.0185 * big(q)), flow, lambda q: (0.0015, 0.007 + 0.013 * big(q) ** 2), 11)
+    # Bristles that lie forward over the root of the beak.
+    top = lambda q: q[2] > 0.05 and q[1] > 1.79 and abs(q[0]) < 0.038; plumage(p, tree, v, tri, top, lambda q: 0.0062, lambda q: (0.034, 0.0088), lambda q: (q[0] * 2, -0.1, 1), lambda q: (0.006, 0.008), 5, hug=0.0, levels=range(2))
+BODYG = BVHTree.FromPolygons([Vector(v) for v in P], I.tolist())
+def plumes():
+    """A ruff of feathers from the neck over the shoulders, longest at its edge."""
+    far = lambda q: math.sqrt((q[0] / 0.242) ** 2 + ((q[1] - 1.475) / (0.128 if q[2] > 0 else 0.2)) ** 2 + ((q[2] + 0.01) / 0.24) ** 2); k = lambda q: min(1, max(0, (far(q) - 0.3) / 0.6)); plumage('plumes', BODYG, P, I, lambda q: q[1] < 1.548 and far(q) < 0.93, lambda q: 0.0135 + 0.0125 * k(q), lambda q: (0.058 + 0.088 * k(q), 0.029 + 0.021 * k(q)), lambda q: (q[0] * 1.5, -0.06 - 0.12 * k(q), (q[2] + 0.012) * 1.4), lambda q: (0.007, 0.018 + 0.012 * k(q)), 7, hug=0.72)
+def wings():
+    """Where the wings leave the back: feathers that hide the joint. The wings themselves move, and are drawn by src/render/wings.ts."""
+    plumage('wings', BODYG, P, I, lambda q: q[2] < -0.03 and math.hypot(abs(q[0]) - 0.078, (q[1] - 1.35) * 0.8) < 0.052, lambda q: 0.0125, lambda q: (0.085, 0.034), lambda q: ((1 if q[0] > 0 else -1) * 0.75, -0.8, -0.2), lambda q: (0.01, 0.03), 3, hug=0.5)
+MAKE = {f.__name__: f for f in (armor, casque, jets, racks, limbs, halo, crest, mantle, visor, fins, cape, tabard, crow, plumes, wings)}
 def shaded(pos, nor, idx):
     """How much light reaches every corner: the share of a fan of rays that gets away from the body and from the piece itself."""
     n = len(pos) // 3; p = np.array(pos).reshape(-1, 3); m = np.array(nor).reshape(-1, 3); own = BVHTree.FromPolygons([Vector(v) for v in p], np.array(idx).reshape(-1, 3).tolist()); skin = BVHTree.FromPolygons([Vector(unG(G(*v))) for v in P], I.tolist()); fan = []
@@ -237,24 +315,24 @@ def shaded(pos, nor, idx):
     return out
 def collect(parts):
     """One list of corners per piece. Corners are shared where the surface is smooth and doubled where it has an edge."""
-    pos, nor, reg, idx, far, seen = [], [], [], [], [], {}
+    pos, nor, reg, idx, far, tone, seen = [], [], [], [], [], [], {}
     for k, (me, r, s, smooth) in enumerate(parts):
         if not me.get('ready'): me.shade_smooth(); me.set_sharp_from_angle(angle=math.radians(smooth)); me.calc_loop_triangles(); me['ready'] = 1
-        L = me.loops; V = me.vertices; CN = me.corner_normals; H = me.get('hem')
+        L = me.loops; V = me.vertices; CN = me.corner_normals; H = me.get('hem'); Q = me.get('tone')
         for t in me.loop_triangles:
             c = []
             for l in t.loops:
                 x, y, z = unG(V[L[l].vertex_index].co); a, b, e = unG(CN[l].vector); key = (k, round(x * s, 5), round(y, 5), round(z, 5), round(a * s, 2), round(b, 2), round(e, 2)); i = seen.get(key)
-                if i is None: i = seen[key] = len(reg); pos.extend((round(x * s, 5), round(y, 5), round(z, 5))); nor.extend((round(a * s, 4), round(b, 4), round(e, 4))); reg.append(r); far.append(round(H[L[l].vertex_index], 4) if H else 0.05)
+                if i is None: i = seen[key] = len(reg); pos.extend((round(x * s, 5), round(y, 5), round(z, 5))); nor.extend((round(a * s, 4), round(b, 4), round(e, 4))); reg.append(r); far.append(round(H[L[l].vertex_index], 4) if H else 0.05); tone.append(Q[L[l].vertex_index] if Q else 1.0)
                 c.append(i)
             if len(set(c)) == 3: idx.extend(c if s > 0 else c[::-1])
-    return {'pos': pos, 'nor': nor, 'reg': reg, 'idx': idx, 'hem': far, 'ao': shaded(pos, nor, idx)}
+    return {'pos': pos, 'nor': nor, 'reg': reg, 'idx': idx, 'hem': far, 'ao': [round(a * t, 3) for a, t in zip(shaded(pos, nor, idx), tone)]}
 bpy.ops.wm.read_factory_settings(use_empty=True)
 for name, make in MAKE.items():
     if ONLY and name not in ONLY: continue
-    make(); out = collect(pieces[name]); json.dump(out, open(f'{DIR}/{name}.json', 'w')); print(f'{name}: {len(out["reg"])} corners, {len(out["idx"]) // 3} triangles', flush=True)
+    make(); out = [collect(pieces[name + e]) for e in LEVELS if name + e in pieces]; json.dump(out[0] if len(out) == 1 else {'levels': out}, open(f'{DIR}/{name}.json', 'w')); print(f'{name}: {len(out[0]["reg"])} corners,', ' '.join(str(len(o['idx']) // 3) for o in out), 'triangles', flush=True)
 if LOOK:
-    s = bpy.context.scene; tint = {11: (0.5, 0.42, 0.3), 2: (0.05, 0.3, 0.3), 3: (0.8, 0.3, 0.25), 5: (0.55, 0.58, 0.62), 6: (0.05, 0.28, 0.34), 8: (0.75, 0.45, 0.12), 9: (0.9, 0.86, 0.82), 10: (0.02, 0.02, 0.025), 12: (0.3, 0.95, 1.0)}; mats = {}
+    s = bpy.context.scene; tint = {11: (0.5, 0.42, 0.3), 2: (0.05, 0.3, 0.3), 3: (0.8, 0.3, 0.25), 5: (0.55, 0.58, 0.62), 6: (0.05, 0.28, 0.34), 8: (0.75, 0.45, 0.12), 9: (0.9, 0.86, 0.82), 10: (0.02, 0.02, 0.025), 12: (0.3, 0.95, 1.0), 13: (0.018, 0.018, 0.03)}; mats = {}
     for r, c in tint.items(): m = mats[r] = bpy.data.materials.new(str(r)); m.use_nodes = True; b = m.node_tree.nodes['Principled BSDF']; b.inputs['Base Color'].default_value = (*c, 1); b.inputs['Metallic'].default_value = 0.9 if r in (5, 6, 8) else 0; b.inputs['Roughness'].default_value = 0.28; b.inputs['Emission Color'].default_value = (*c, 1); b.inputs['Emission Strength'].default_value = 2.5 if r == 12 else 0
     body = bpy.data.meshes.new('body'); body.from_pydata([G(*v) for v in P], [], I.tolist()); body.shade_smooth(); skin = bpy.data.materials.new('b'); skin.use_nodes = True; skin.node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value = (0.12, 0.13, 0.15, 1); body.materials.append(skin); names = [n for n in MAKE if n in pieces]
     head = bpy.data.meshes.new('h'); bm = bmesh.new(); bmesh.ops.create_uvsphere(bm, u_segments=24, v_segments=16, radius=1, matrix=Matrix.Translation(G(0, 1.7, 0)) @ Matrix.Diagonal((0.076, 0.095, 0.112, 1))); bm.to_mesh(head); bm.free(); head.shade_smooth(); head.materials.append(skin)

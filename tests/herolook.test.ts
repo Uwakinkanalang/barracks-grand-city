@@ -37,7 +37,7 @@ describe('the pieces of the heroes', () => {
     for (const g of all) { const n = names(heroLook(lookFrom(base), g)); for (const [k, most] of [[0, 115000], [1, 50000], [3, 3600]]) expect(n.reduce((s, p) => s + items[p][k].i / 3, 0), `${g.form.id} at level ${k}`).toBeLessThan(most); }
   });
 });
-describe('nobody sits on a cape', () => { it('capes and back arms are put aside in a seat', () => { for (const n of ['cape', 'limbs', 'halo', 'jets', 'tabard']) expect(BLADES.has(PARTS.indexOf(n as never)), n).toBe(true); });
+describe('nobody sits on a cape', () => { it('capes and back arms are put aside in a seat', () => { for (const n of ['cape', 'limbs', 'halo', 'jets', 'tabard', 'wings']) expect(BLADES.has(PARTS.indexOf(n as never)), n).toBe(true); });
   it('a cape flies up when running and hangs when standing still', () => { const r = new Rig(); r.speed = 14; for (let i = 0; i < 90; i++) r.update(1 / 60); expect(r.wind).toBeGreaterThan(0.6); r.speed = 0; for (let i = 0; i < 180; i++) r.update(1 / 60); expect(r.wind).toBeLessThan(0.02); r.charge = 1; r.update(0.5); expect(r.charge).toBeLessThan(0.6); }); });
 describe('who is seen as a hero', () => {
   const game = () => { const g: any = { hud: { toast() {} }, audio: { zap() {}, ui() {} }, menus: {}, input: { touch: {} }, admin: {}, net: { remotes: new Map() }, vehicles: [], crew: null, setCrew(_: unknown, l: Look) { g.crew = l; } }; return g; };
