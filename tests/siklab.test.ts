@@ -4,7 +4,7 @@ import BOOK from '../src/game/heroes.json';
 import { newProfile, profile } from '../src/core/store';
 import { Feats } from '../src/game/feats';
 import { Flash } from '../src/game/flash';
-import { Heroes, POWERS } from '../src/game/hero';
+import { HEROES, Heroes, POWERS } from '../src/game/hero';
 import { Physics } from '../src/game/physics';
 import { Player } from '../src/game/player';
 import { Rig } from '../src/render/characters';
@@ -14,7 +14,8 @@ import { ART } from '../src/ui/powerart';
 import { BOUNDS, generateCity } from '../src/world/citymap';
 
 beforeEach(() => profile.setState({ ...newProfile() }, true));
-const siklab = BOOK.heroes.find((h) => h.id === 'siklab')! as any, rush = POWERS.get('rush')!, charge = POWERS.get('charge')! as any;
+HEROES.push(...(BOOK.drafts as any[])); // he is not in the game yet
+const siklab = BOOK.drafts.find((h) => h.id === 'siklab')! as any, rush = POWERS.get('rush')!, charge = POWERS.get('charge')! as any;
 const person = (x: number, z: number, y = 0) => { const n: any = { kind: 'gang', tag: 'p' + x + z, x, y, z, state: 'fight', hostile: true, angry: true, got: [] as number[], push: [] as number[][], stiff: 0 }; n.hurt = (_: any, d: number) => n.got.push(d); n.fling = (_: any, d: number, vx: number, vy: number, vz: number) => { n.got.push(d); n.push.push([vx, vy, vz]); }; n.scare = vi.fn(); return n; };
 const car = (x: number, z: number) => { const v: any = { tag: 'c' + x + z, x, y: 0, z, vx: 0, vz: 0, heading: 0, spec: { id: 'marlowe', mass: 1400, len: 4.4, wid: 1.8, ht: 1.4 }, driver: 'none', got: [] as number[], solid: true }; v.hurt = (d: number) => v.got.push(d); v.touch = (px: number, pz: number, r: number) => (Math.abs(px - x) < 0.9 + r && Math.abs(pz - z) < 2.2 + r ? { l: 0, f: 0 } : null); v.body = { applyImpulse: vi.fn() }; return v; };
 /** A page with him on it, who moves the way a rush moves him, without walls or ground. */

@@ -25,6 +25,9 @@ const crowd = async (...names) => { await boot(); const l = [new Player('Boss', 
 const book = async (p) => { p.log = p.log.filter((m) => m.t !== 'supers'); p.send({ t: 'supers' }); return p.get('supers'); };
 const Q = [0, 0, 0, 1], car = (id, x, z, spec = 'marlowe', keep = 0) => [id, x, 0.5, z, ...Q, 0, 0, 0, 100, spec, '#ff0000', '', keep], man = (id, x, z) => [id, x, 0, z, 0, 0, 'walk', 'move', 'fists', 0, 0, 0, 100, 'ped', 'ped:12', 0];
 
+describe('a hero who is not finished yet', () => {
+  it('cannot be found, given or played, not even by an admin', async () => { const [a] = await crowd('Kai'), id = BOOK.drafts[0].id; a.cmd('/hero ' + id); await a.none('hero', (m) => m.on === id, 250); const w = await a.join(); expect(w.cast.may).toEqual(BOOK.heroes.map((h) => h.id)); });
+});
 describe('heroes belong to admins and to whoever they give one to', () => {
   it('cannot be had by anyone else, whatever they send', async () => {
     const [a, b] = await crowd('Kai'); for (const s of ['bantay', 'give Kai bantay', 'make Kai sinag', 'all off', 'power all fly on']) b.cmd('/hero ' + s); for (const m of [{ t: 'hero', on: 'bantay' }, { t: 'hero', id: b.id, may: ['bantay'] }, { t: 'heroes' }, { t: 'save', d: { heroes: { may: ['bantay'] } } }]) b.send(m);

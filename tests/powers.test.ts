@@ -11,7 +11,7 @@ import { VEHICLES } from '../src/render/vehicleSpecs';
 import LIFE from '../src/game/life.json';
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms)); let dir, srv;
-const boot = async (k = {}) => { srv = await startServer({ port: 0, host: '127.0.0.1', data: dir, dist: dir, quiet: true, owner: true, truce: 0, ...k }); };
+const boot = async (k = {}) => { srv = await startServer({ port: 0, host: '127.0.0.1', data: dir, dist: dir, quiet: true, owner: true, truce: 0, drafts: true, ...k }); };
 beforeEach(() => { dir = fs.mkdtempSync(path.join(os.tmpdir(), 'barracks-power-')); }); afterEach(async () => { await srv?.stop(); srv = null; fs.rmSync(dir, { recursive: true, force: true }); });
 class Player {
   log = []; closed = ''; constructor(name, host = 'friend.test') { this.name = name; this.host = host; }

@@ -65,7 +65,9 @@
       { "id": "abyss", "name": "Abyss", "suit": "#10394a", "second": "#f1ece6", "trim": "#58e0cf", "aura": "#7ff0e4", "might": 1.8, "wear": { "parts": ["suit", "boots", "crest", "tabard", "mantle", "cape"], "print": 16, "kind": 1, "cape": "#0d2c3a", "eyes": true } } ] },
     { "id": "uwak", "name": "Uwak", "about": "The crow of the city, with great black wings of his own", "change": "feathers", "tags": ["crow", "bird", "wings", "feathers"], "powers": ["fly", "jump", "dash", "bolt", "gust", "xray", "sense"], "free": { "dash": 0.15, "bolt": 0.1, "gust": 0.2 }, "forms": [
       { "id": "dusk", "name": "Dusk", "suit": "#101119", "second": "#1a1b28", "trim": "#7b819c", "aura": "#8f7bff", "might": 1.4, "wear": { "parts": ["suit", "boots", "plumes", "crow", "wings"], "print": 17, "kind": 0, "cape": "#060608", "eyes": true } },
-      { "id": "gale", "name": "Storm Flock", "suit": "#090a11", "second": "#141622", "trim": "#cdd9f5", "aura": "#8fd0ff", "might": 2.2, "adds": ["twins"], "wear": { "parts": ["suit", "boots", "plumes", "crow", "wings"], "print": 17, "kind": 1, "cape": "#040406", "eyes": true } } ] },
+      { "id": "gale", "name": "Storm Flock", "suit": "#090a11", "second": "#141622", "trim": "#cdd9f5", "aura": "#8fd0ff", "might": 2.2, "adds": ["twins"], "wear": { "parts": ["suit", "boots", "plumes", "crow", "wings"], "print": 17, "kind": 1, "cape": "#040406", "eyes": true } } ] }
+  ],
+  "drafts": [
     { "id": "siklab", "name": "Siklab", "about": "Street fighter who caught a falling star", "change": "star", "tags": ["energy", "fighter", "forms"], "powers": ["fly", "run", "jump", "bolt", "ray", "orb", "blink", "rush", "charge", "brawn"],
       "forms": [
         { "id": "ember", "name": "Ember", "suit": "#1b2036", "second": "#59617f", "trim": "#d98a5b", "aura": "#ff9d6b", "might": 1, "wear": {"parts":["suit","boots"],"print":18,"kind":0,"hair":"#2b2a38"} },

@@ -17,7 +17,7 @@ export const isHere = (req) => ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes
 /** A name as someone would type it: without signs, spaces and capitals. */
 const plain = (s) => String(s).normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
 
-export function createCommands({ online, D, send, note, all, show, pay, touch, log, real, admins, lull, giant, bulkan, window, streets, strike, models }) {
+export function createCommands({ online, D, send, note, all, show, pay, touch, log, real, admins, lull, giant, bulkan, window, streets, strike, models, drafts }) {
   const world = { weather: null, gravity: 1, zombies: false }, bans = () => (D.banned ||= {}), nameOf = (id) => D.people[id]?.name || 'Someone'; let left = 0;
   /** `host` for whoever runs the city, `admin` for those they chose, and nothing for everyone else. */
   const rank = (id) => { const p = own(D.people, id), c = online.get(id); return !p ? '' : c?.here || (p.acct && admins.includes(p.acct)) ? 'host' : p.admin === true ? 'admin' : ''; };
@@ -35,7 +35,7 @@ export function createCommands({ online, D, send, note, all, show, pay, touch, l
   const pause = (on) => (c, a) => { if (!a) return note(c.id, 'Which player?', 'warn'); const l = on ? others(c, a, true) : others(c, a); for (const id of l) { online.get(id).frozen = on; order(id, 'freeze', { on, ...by(c, id) }); } if (l.length) note(c.id, `${names(l)} ${on ? 'cannot move' : 'can move again'}.`, 'good'); };
   const out = (c, a, code, why) => { if (!a || a.toLowerCase() === 'all') return note(c.id, 'Name one player.', 'warn'); const [id] = others(c, a, true); if (!id) return ''; note(c.id, `${nameOf(id)} is out of the city.`, 'good'); return { id, go: () => online.get(id)?.ws.close(code, why) }; };
   /* one at a time: whoever switches one on, switches the other off */
-  const flash = createFlash({ online, D, send, note, rank, nameOf, touch, log, window, swift: (c) => cast.pace(c) }), cast = createHeroes({ online, D, send, note, rank, nameOf, touch, log, streets, strike, models });
+  const flash = createFlash({ online, D, send, note, rank, nameOf, touch, log, window, swift: (c) => cast.pace(c) }), cast = createHeroes({ online, D, send, note, rank, nameOf, touch, log, streets, strike, models, drafts });
   const does = {
     flash(c, a) { flash.cmd(c, a, { pick: find, above }); }, speed: flash.speed, hero(c, a) { cast.cmd(c, a, { pick: find, above }); },
     god: mine('god'), fly: mine('fly'), fix: mine('fix'), jump: times('jump'), heal: each('heal', 'full health'), armor: each('armor', 'full armor'), guns: each('guns', 'every weapon'),
