@@ -9,7 +9,7 @@ describe('the library of heroes', () => {
     for (const p of BOOK.powers) { expect(p.id).toMatch(WORD); expect(p.name.length).toBeGreaterThan(2); expect(p.what.length).toBeGreaterThan(8); expect(p.cost, p.id).toBeGreaterThanOrEqual(0); expect(p.cost, p.id).toBeLessThanOrEqual(100); expect(p.wait, p.id).toBeGreaterThanOrEqual(0); }
   });
   it('has the whole team, each with a name and a word of its own', () => {
-    expect(BOOK.heroes.map((h) => h.id)).toEqual(['bantay', 'kidlat', 'lambat', 'bakal', 'sinag', 'anino', 'perlas', 'uwak']);
+    expect(BOOK.heroes.map((h) => h.id)).toEqual(['bantay', 'kidlat', 'lambat', 'bakal', 'sinag', 'anino', 'perlas', 'uwak', 'siklab']);
     expect(new Set(BOOK.heroes.map((h) => h.name)).size).toBe(BOOK.heroes.length);
   });
   it('gives every hero powers that exist and at least one form that can be drawn', () => {

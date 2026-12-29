@@ -187,6 +187,8 @@ export class Rig {
   /** Where someone stands and faces, so their legs can follow the way they really move. */
   stand(x: number, z: number, h: number) { const s = this.spot; s.x = x; s.z = z; s.h = h; s.on = true; }
   play(c: Clip, pace = 1) { this.left = wrapAngle(this.turn); this.clip = c; this.ct = 0; this.pace = pace; }
+  /** Let go of a pose that is held, if it is still that one. */
+  hush(c: Clip) { if (this.clip === c) this.ct = Math.max(this.ct, c.dur - 0.12); }
   /** How far the eyes are shut. */ lids = 0; private blink = 1 + Math.random() * 4;
   /** How much of a zombie someone is, from 0 to 1, how far into a bite, and how bloody they are. */ undead = 0; maul = 0; blood = 0;
   /** How far a cape is lifted by the air, from 0 to 1, and how brightly a hero's suit is flaring up. */ wind = 0; charge = 0;

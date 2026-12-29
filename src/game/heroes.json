@@ -8,18 +8,21 @@
     { "id": "boots", "name": "Boots" }, { "id": "bandana", "name": "Scarf" }, { "id": "visor", "name": "Visor" }, { "id": "crest", "name": "Crest" }, { "id": "cowl", "name": "Hood" }, { "id": "mantle", "name": "Collar" }, { "id": "tabard", "name": "Sash" }, { "id": "cape", "name": "Cape" }, { "id": "fins", "name": "Fins" }, { "id": "halo", "name": "Halo" }, { "id": "limbs", "name": "Extra arms" }, { "id": "armor", "name": "Armor" }, { "id": "jets", "name": "Jets" }, { "id": "racks", "name": "Launchers" }, { "id": "crow", "name": "Crow mask" }, { "id": "plumes", "name": "Feather ruff" }, { "id": "wings", "name": "Moving wings" }, { "id": "casque", "name": "Helmet" }
   ],
   "shows": [
-    { "id": "wind", "name": "Whirlwind" }, { "id": "spark", "name": "Lightning" }, { "id": "rope", "name": "Whirling lines" }, { "id": "steel", "name": "Piece by piece" }, { "id": "sun", "name": "Rising light" }, { "id": "smoke", "name": "Dark smoke" }, { "id": "water", "name": "Water" }, { "id": "feathers", "name": "Whirl of feathers" }
+    { "id": "wind", "name": "Whirlwind" }, { "id": "spark", "name": "Lightning" }, { "id": "rope", "name": "Whirling lines" }, { "id": "steel", "name": "Piece by piece" }, { "id": "sun", "name": "Rising light" }, { "id": "smoke", "name": "Dark smoke" }, { "id": "water", "name": "Water" }, { "id": "feathers", "name": "Whirl of feathers" }, { "id": "star", "name": "Falling star" }
   ],
   "powers": [
     { "id": "fly", "key": "jump", "name": "Flight", "what": "Fly in any direction and hover", "cost": 0, "wait": 0 },
     { "id": "run", "key": "sprint", "name": "Lightning speed", "what": "Run faster than any car", "cost": 0, "wait": 0 },
     { "id": "jump", "key": "jump", "name": "Super jump", "what": "Leap over houses and land safely", "cost": 0, "wait": 0.4 },
     { "id": "lift", "key": "grab", "name": "Super strength", "what": "Lift and throw cars, and hit harder", "cost": 0, "wait": 0 },
+    { "id": "brawn", "key": "", "name": "Strong fists", "what": "Punches that send people flying", "cost": 0, "wait": 0 },
     { "id": "heat", "key": "aim", "name": "Eye beams", "what": "Hot beams that follow the camera", "cost": 0, "wait": 0, "drain": 17 },
     { "id": "ice", "key": "reload", "name": "Freezing breath", "what": "Freeze cars and people for a while", "cost": 0, "wait": 0, "drain": 20 },
     { "id": "xray", "key": "sight", "name": "Far sight", "what": "See cars and people behind walls for a while", "cost": 12, "wait": 6, "lasts": 12, "wide": 70 },
     { "id": "dash", "key": "reload", "name": "Dash", "what": "A burst forward that knocks people over", "cost": 10, "wait": 1.2, "dmg": 8, "reach": 14 },
+    { "id": "rush", "key": "reload", "name": "Comet rush", "what": "Shoot forward and hit everyone in the way with your whole body", "cost": 28, "wait": 5, "after": 0.22, "goes": 52, "dmg": 55, "reach": 24 },
     { "id": "blink", "key": "sight", "name": "Blink", "what": "Vanish and appear where the camera points", "cost": 22, "wait": 3, "reach": 40 },
+    { "id": "charge", "key": "grab", "name": "Gather energy", "what": "Stand still and hold the button to fill your energy fast", "cost": 0, "wait": 0, "more": 28 },
     { "id": "bolt", "key": "fire", "name": "Energy bolts", "what": "Quick shots from the hands", "cost": 6, "wait": 0.25, "goes": 90, "dmg": 14, "reach": 90 },
     { "id": "ray", "key": "aim", "name": "Great ray", "what": "Charge up and fire one wide ray", "cost": 45, "wait": 9, "after": 0.7, "dmg": 80, "reach": 120 },
     { "id": "orb", "key": "power", "name": "Falling star", "what": "Gather a huge ball of light and throw it", "cost": 70, "wait": 20, "after": 1.4, "goes": 28, "dmg": 120, "reach": 80, "wide": 9 },
@@ -62,6 +65,16 @@
       { "id": "abyss", "name": "Abyss", "suit": "#10394a", "second": "#f1ece6", "trim": "#58e0cf", "aura": "#7ff0e4", "might": 1.8, "wear": { "parts": ["suit", "boots", "crest", "tabard", "mantle", "cape"], "print": 16, "kind": 1, "cape": "#0d2c3a", "eyes": true } } ] },
     { "id": "uwak", "name": "Uwak", "about": "The crow of the city, with great black wings of his own", "change": "feathers", "tags": ["crow", "bird", "wings", "feathers"], "powers": ["fly", "jump", "dash", "bolt", "gust", "xray", "sense"], "forms": [
       { "id": "dusk", "name": "Dusk", "suit": "#101119", "second": "#1a1b28", "trim": "#7b819c", "aura": "#8f7bff", "might": 1.4, "wear": { "parts": ["suit", "boots", "plumes", "crow", "wings"], "print": 17, "kind": 0, "cape": "#0f0f18", "eyes": true } },
-      { "id": "gale", "name": "Storm Flock", "suit": "#090a11", "second": "#141622", "trim": "#cdd9f5", "aura": "#8fd0ff", "might": 2.2, "adds": ["twins"], "wear": { "parts": ["suit", "boots", "plumes", "crow", "wings"], "print": 17, "kind": 1, "cape": "#0a0b14", "eyes": true } } ] }
+      { "id": "gale", "name": "Storm Flock", "suit": "#090a11", "second": "#141622", "trim": "#cdd9f5", "aura": "#8fd0ff", "might": 2.2, "adds": ["twins"], "wear": { "parts": ["suit", "boots", "plumes", "crow", "wings"], "print": 17, "kind": 1, "cape": "#0a0b14", "eyes": true } } ] },
+    { "id": "siklab", "name": "Siklab", "about": "Street fighter who caught a falling star", "change": "star", "tags": ["energy", "fighter", "forms"], "powers": ["fly", "run", "jump", "bolt", "ray", "orb", "blink", "rush", "charge", "brawn"],
+      "forms": [
+        { "id": "ember", "name": "Ember", "suit": "#1b2036", "second": "#59617f", "trim": "#d98a5b", "aura": "#ff9d6b", "might": 1, "wear": {"parts":["suit","boots"],"print":18,"kind":0,"hair":"#2b2a38"} },
+        { "id": "lantern", "name": "Lantern", "suit": "#1d1a3a", "second": "#a3395c", "trim": "#f0c987", "aura": "#ff7f9c", "might": 1.3, "wear": {"parts":["suit","boots"],"print":18,"kind":1,"hair":"#4a2f55","eyes":true} },
+        { "id": "tala", "name": "Tala", "suit": "#122a38", "second": "#2f8f8a", "trim": "#cdeee2", "aura": "#6ff0d8", "might": 1.6, "wear": {"parts":["suit","boots"],"print":18,"kind":2,"hair":"#2f7f86","eyes":true} },
+        { "id": "comet", "name": "Comet", "suit": "#17275a", "second": "#7fb6e6", "trim": "#eaf4ff", "aura": "#8cc8ff", "might": 1.9, "wear": {"parts":["suit","boots"],"print":18,"kind":3,"hair":"#a9cdf0","eyes":true} },
+        { "id": "aurora", "name": "Aurora", "suit": "#1c1440", "second": "#3fae86", "trim": "#c9a5ff", "aura": "#a8ff9e", "might": 2.2, "wear": {"parts":["suit","boots"],"print":18,"kind":4,"hair":"#7be0b4","eyes":true} },
+        { "id": "nova", "name": "Nova", "suit": "#3a1030", "second": "#f1e4ee", "trim": "#ff5f8f", "aura": "#ff6fb0", "might": 2.6, "wear": {"parts":["suit","boots"],"print":18,"kind":5,"hair":"#ffc4d8","eyes":true} },
+        { "id": "kalawakan", "name": "Kalawakan", "suit": "#0b0a16", "second": "#6a4fd0", "trim": "#f4f1ff", "aura": "#c9b8ff", "might": 3, "adds": ["sense"], "wear": {"parts":["suit","boots"],"print":18,"kind":6,"hair":"#e9e4ff","eyes":true} }
+      ] }
   ]
 }

@@ -6,7 +6,7 @@ import type { Game } from './game';
 export interface Shape { id: string; high: number; bones: Record<string, number> }
 export type Form = Omit<(typeof BOOK.heroes)[number]['forms'][number], 'wear'> & { wear: { parts: string[]; print: number; kind: number; cape?: string; hair?: string; eyes?: boolean }; adds?: string[]; model?: Shape };
 export type Hero = Omit<(typeof BOOK.heroes)[number], 'forms'> & { forms: Form[]; /** How quick they are, how hard they hit and how much of a blow gets through, in percent. */ tune?: { speed: number; damage: number; guard: number }; /** An admin's own, and which version of it. */ made?: boolean; rev?: number };
-export type Power = (typeof BOOK.powers)[number] & { dmg?: number; reach?: number; wide?: number; lasts?: number; count?: number; drain?: number; after?: number; goes?: number };
+export type Power = (typeof BOOK.powers)[number] & { dmg?: number; reach?: number; wide?: number; lasts?: number; count?: number; drain?: number; after?: number; goes?: number; /** Energy that comes in per second while it is gathered. */ more?: number };
 /** Somebody who is a hero right now. */
 export interface Guise { hero: Hero; form: Form }
 export const HEROES = [...BOOK.heroes] as Hero[], POWERS = new Map((BOOK.powers as Power[]).map((p) => [p.id, p])), PACE = BOOK.pace;
@@ -29,12 +29,12 @@ export class Heroes {
   /** The word for who the player is right now, or nothing. */
   get on() { return this.now?.hero.id || ''; }
   has(power: string) { return this.can.has(power); }
-  /** What is left of their energy, as far as this side knows. The city has the last word. */ energy = BOOK.most.energy; private rests = new Map<string, number>();
+  /** What is left of their energy, as far as this side knows. The city has the last word. */ energy = BOOK.most.energy; /** What comes in on top of that right now, per second. */ extra = 0; private rests = new Map<string, number>();
   /** The power on this button, or nothing. */
   slot(key: string) { for (const p of this.can) if (POWERS.get(p)!.key === key) return p; return ''; }
   /** Seconds until this power can be used again. */ rest(power: string) { return Math.max(0, this.rests.get(power) || 0); }
   ready(power: string) { return this.has(power) && !this.rest(power) && this.energy >= POWERS.get(power)!.cost; }
-  tick(dt: number) { this.energy = Math.min(BOOK.most.energy, this.energy + BOOK.refill * (this.tune.energy / 100) * dt); for (const [p, s] of this.rests) if (s <= dt) this.rests.delete(p); else this.rests.set(p, s - dt); }
+  tick(dt: number) { this.energy = Math.min(BOOK.most.energy, this.energy + (BOOK.refill + this.extra) * (this.tune.energy / 100) * dt); for (const [p, s] of this.rests) if (s <= dt) this.rests.delete(p); else this.rests.set(p, s - dt); }
   /** Use a power, here, towards a spot or at another player. Gives back whether there was enough energy for it. The city checks the same thing. */
   spend(power: string, at?: { x: number; y: number; z: number }, to?: string) {
     if (!this.has(power) || this.rest(power)) return false; const g = this.g, q = POWERS.get(power)!; if (this.energy < q.cost) { if (!this.rest('')) { this.rests.set('', 2.5); g.hud.toast('Not enough energy yet'); g.audio.dry(); } return false; }
@@ -53,7 +53,7 @@ export class Heroes {
   get guard() { return (this.now?.hero.tune?.guard ?? 100) / 100; }
   /** Legs like lightning, for the ones who run. */
   get legs(): Level | null { const v = this.sprint; return v ? { name: this.now!.form.name, run: v, jog: v * 0.36, push: v * 0.95, brake: v * 1.7, jump: 2, dash: 14 } : null; }
-  /** Whether a fall does them no harm. */ get safe() { return ['jump', 'fly', 'run', 'line', 'climb', 'blink'].some((p) => this.can.has(p)); }
+  /** Whether a fall does them no harm. */ get safe() { return ['jump', 'fly', 'run', 'rush', 'line', 'climb', 'blink'].some((p) => this.can.has(p)); }
   /** Who another player is. */
   of(id: string) { return this.others.get(id) || null; }
   private take(m: any) { const was = this.now?.hero.id; this.tough = m?.tough === true; this.tune = { ...BOOK.tune, ...m?.tune }; this.may = (Array.isArray(m?.may) ? m.may : []).filter((h: unknown) => HEROES.some((k) => k.id === h)); this.now = guise(m?.on, m?.form); this.can = new Set(this.now && Array.isArray(m?.can) ? m.can.filter((p: string) => POWERS.has(p)) : []); if (!this.now) { this.energy = BOOK.most.energy; this.rests.clear(); } else if (this.now.hero.id !== was) this.g.player?.select?.('fists'); /* powers need free hands */ }

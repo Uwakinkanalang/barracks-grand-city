@@ -1,10 +1,15 @@
 import fs from 'node:fs';
 import { own } from './clean.mjs';
+import { BOOK } from './library.mjs';
 
 /** How far, how strong and how heavy. The game and the city read the same file, so a page cannot make up its own numbers. */
 export const SUPER = JSON.parse(fs.readFileSync(new URL('../src/game/superpowers.json', import.meta.url), 'utf8'));
 /** How far away it can still be seen, how high eyes and hands are, and how close to the line of a beam somebody has to stand. */
 const SIGHT = 230, EYES = 1.6, HANDS = 1.3, WIDE = 0.75, /** The longest time one message counts for, in seconds. */ BEAT = 0.25, /** A fight is over this long after the last blow, in milliseconds. */ GRUDGE = 8000;
+/** Somebody who gathers energy says so again and again. After this many milliseconds without a word it is over. */
+export const SILENT = 700;
+/** How far they may drift meanwhile, in metres, and how long a blow keeps them from it, in milliseconds. */
+const DRIFT = 1.2, SORE = 400, GATHER = BOOK.powers.find((p) => p.id === 'charge');
 const r2 = (v) => Math.round(v * 100) / 100, real = (v) => typeof v === 'number' && Number.isFinite(v);
 
 /**
@@ -37,6 +42,14 @@ export function createPowers({ online, send, note, streets, strike, hero }) {
     for (const t of streets.around(o[0], o[2], SUPER.reach.ice)) if (!t.keep && inside(t.x, t.y + (t.man ? 1 : 0.4), t.z)) chill(t.id, SUPER.ice.hold, t.x, t.z, now, secs);
     for (const q of online.values()) if (q !== c && q.state?.[13] && !q.state[9] && inside(q.state[0], q.state[1] + 0.6, q.state[2]) && !strike.spares(c, q)) chill('@' + q.id, SUPER.ice.driver, q.state[0], q.state[2], now, secs); if (frozen.size > 300) for (const [k, t] of frozen) if (t < now) frozen.delete(k); if (cold.size > 300) for (const [k, q] of cold) if (now - q.at > 2000) cold.delete(k);
   };
+  // ---- gathering energy
+  const others = (c, m) => { const s = c.state; if (s && !c.ghost) for (const [id, q] of online) if (id !== c.id && q.state && !q.state[9] && Math.hypot(q.state[0] - s[0], q.state[2] - s[2]) < SIGHT) send(id, m); };
+  /** It is over: what came in until now is theirs. */
+  const calm = (c) => { if (!c.gather) return; hero.energy(c); c.gather = null; others(c, { t: 'charge', id: c.id, off: true }); };
+  const charge = (c, m) => {
+    if (m.on !== true || !ready(c, 'charge')) return calm(c); const now = Date.now(), s = c.state, hit = c.by?.at || 0; if (c.gather && now - c.gather.at > SILENT) calm(c); if (now - hit < SORE || (c.gather && hit >= c.gather.from)) { calm(c); return send(c.id, { t: 'used', p: 'charge', ok: false, why: 'hit', e: r2(hero.energy(c).n) }); }
+    if (c.gather && now - c.gather.at < 60) return; hero.energy(c, now); if (c.gather) c.gather.at = now; else c.gather = { from: now, at: now, x: s[0], y: s[1], z: s[2], more: GATHER.more }; others(c, { t: 'charge', id: c.id });
+  };
   const drop = (c) => { if (!c.lifts) return; streets.free(c.lifts); c.lifts = ''; };
   const lift = (c, m) => {
     if (!ready(c, 'lift') || typeof m.id !== 'string') return; const no = (s) => { note(c.id, s, 'warn'); send(c.id, { t: 'lifted', id: m.id, ok: false }); }; if (c.lifts) return no('Put down what you hold first.'); const s = c.state, t = streets.around(s[0], s[2], SUPER.reach.lift).find((k) => k.id === m.id); if (!t || t.man || (t.keep && t.host !== c.id) || t.held || Math.abs(t.y - s[1]) > SUPER.reach.lift) return no('You cannot lift that.');
@@ -59,16 +72,18 @@ export function createPowers({ online, send, note, streets, strike, hero }) {
     twins(c, p) { const end = (c.twins = Date.now() + p.lasts * 1000), again = () => later(c, 0.9, () => { if (c.twins !== end || Date.now() > end) return; if (up(c)) { const s = c.state, q = [...online.values()].filter((k) => k !== c && up(k) && foe(c, k) && Math.hypot(k.state[0] - s[0], k.state[2] - s[2]) < 9).sort((a, b) => Math.hypot(a.state[0] - s[0], a.state[2] - s[2]) - Math.hypot(b.state[0] - s[0], b.state[2] - s[2]))[0]; if (q) blow(c, q, 'twins', 3 * p.count * scale(c), q.state[0] - s[0] || 0.01, q.state[2] - s[2], 1, 0, 0.2); } again(); }); again(); },
     snare(c, p, to) { later(c, aim(from(c), to).l / p.goes, () => { const at = (x, y, z) => Math.hypot(x - to.x, (y - to.y) * 0.5, z - to.z), l = [...online.values()].filter((q) => q !== c && up(q) && !strike.spares(c, q)).map((q) => ({ id: '@' + q.id, l: at(q.state[0], q.state[1] + 1, q.state[2]) })).concat(streets.around(to.x, to.z, 3).filter((t) => t.man && !t.keep).map((t) => ({ id: t.id, l: at(t.x, t.y + 1, t.z) }))).filter((t) => t.l < 1.8).sort((a, b) => a.l - b.l)[0]; if (l) near(to.x, to.z, { t: 'iced', id: l.id, s: p.lasts, k: 'net' }); }); },
     dash(c, p, to) { const o = from(c, 1), { d, l } = aim(o, { ...to, y: o[1] }); for (const { q } of along(c, o, d, l + 1, 1.5)) blow(c, q, 'dash', force(c, p), d[0], d[2], 5, 3.2, 0.6); },
+    /** They shoot past, and whoever is there when they do is hit, once. */
+    rush(c, p, to) { const o = from(c, 1), { d, l } = aim(o, to), hit = new Set(), long = p.goes * 0.06; for (let i = 0; i * long < l; i++) later(c, p.after + i * 0.06, () => { for (const { q, t } of along(c, o, d, Math.min(l + 1, (i + 1) * long + 0.5), 1.5)) { if (hit.has(q.id) || t < i * long - 0.5) continue; hit.add(q.id); blow(c, q, 'rush', force(c, p), d[0], d[2] || 0.01, 9, 4.5, 0.9); } }); },
   };
   return {
-    SUPER, on: { beam, lift, toss, power(c, m) { const u = hero.spend(c, m); if (u && own(ACTS, u.p.id)) ACTS[u.p.id](c, u.p, u.to, typeof m.to === 'string' ? m.to : ''); } },
+    SUPER, on: { beam, charge, lift, toss, power(c, m) { const u = hero.spend(c, m); if (u) calm(c); if (u && own(ACTS, u.p.id)) ACTS[u.p.id](c, u.p, u.to, typeof m.to === 'string' ? m.to : ''); } },
     /** Whether nothing can hurt them right now. */ steel: (c) => !!hero.now(c) && (hero.tough(c.id) || (c.domed || 0) > Date.now()),
     /** Somebody is about to be hit. Gives back whether they slipped away. */
     dodge(q, a) { return hero.free(q) && hero.can(q.id).includes('sense') && !!hero.spend(q, { p: 'sense', x: a.state[0], y: a.state[1], z: a.state[2] }, true); },
-    /** How hard their fists are, or nothing for everyone else. */ fists: (c) => (ready(c, 'lift') ? { most: Math.round(SUPER.damage[level(c) - 1].punch * scale(c)), reach: SUPER.reach.punch } : null),
+    /** How hard their fists are, or nothing for everyone else. */ fists: (c) => (ready(c, 'lift') || ready(c, 'brawn') ? { most: Math.round(SUPER.damage[level(c) - 1].punch * scale(c)), reach: SUPER.reach.punch } : null),
     /** Nobody carries a car through a door, into another one, or once they are down. */
-    moved(c) { if (c.lifts && !ready(c, 'lift')) drop(c); if (c.beam && !hero.free(c)) still(c); if (c.domed && !hero.can(c.id).includes('dome')) c.domed = 0; if (c.twins && !hero.can(c.id).includes('twins')) c.twins = 0; },
+    moved(c) { const G = c.gather, s = c.state; if (G && (!ready(c, 'charge') || Math.hypot(s[0] - G.x, s[1] - G.y, s[2] - G.z) > DRIFT)) calm(c); if (c.lifts && !ready(c, 'lift')) drop(c); if (c.beam && !hero.free(c)) still(c); if (c.domed && !hero.can(c.id).includes('dome')) c.domed = 0; if (c.twins && !hero.can(c.id).includes('twins')) c.twins = 0; },
     /** They are themselves again, or somebody else. */
-    ended(c) { drop(c); still(c); c.domed = c.twins = 0; },
+    ended(c) { drop(c); still(c); calm(c); c.domed = c.twins = 0; },
   };
 }

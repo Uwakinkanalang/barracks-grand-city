@@ -8,6 +8,7 @@ import type { Game } from './game';
 import { POWERS, type Guise, type Power } from './hero';
 import type { Npc } from './npc';
 import { groundHeight } from '../world/citymap';
+import BOOK from './heroes.json';
 import SUPER from './superpowers.json';
 import type { Vehicle } from './vehicle';
 
@@ -16,28 +17,30 @@ interface Spot { x: number; y: number; z: number }
 export interface Sighted extends Spot { dx: number; dy: number; dz: number; hit: { npc?: Npc; other?: Remote; vehicle?: Vehicle } | null }
 type Prey = { npc: Npc } | { car: Vehicle } | { giant: { x: number; y: number; z: number; head: boolean } };
 /** A power on its way, from this player (`id` is empty) or from somebody else. */
-export interface Cast { p: Power; id: string; g: Guise; t: number; on: boolean; to: Spot; from: Spot; at: Spot; d: [number, number, number]; l: number; gone: number; prey: Npc | Remote | null; n: number; puff: number }
+export interface Cast { p: Power; id: string; g: Guise; t: number; on: boolean; to: Spot; from: Spot; at: Spot; d: [number, number, number]; l: number; gone: number; prey: Npc | Remote | null; n: number; puff: number; /** Everything a rush has hit already. */ hit?: Set<unknown> }
 interface Beam { id: string; ice: boolean; o: Spot; e: Spot; quiet: number; c: Tint }
 interface Held { id: string; left: number; net: boolean; c: Tint }
 interface Twins { left: number; all: number; next: number; n: number; dash: number; to: Spot | null; g: Guise }
 
 const HAND = 1.35, EYES = 1.62, FAR = 230, NEAR = 2.4, /** Seconds between two words to the city about a beam. */ TELL = 0.06, /** How often a beam bites. */ BITE = 0.16;
+/** Gathering energy: seconds between two words to the city about it, how slow somebody has to be, and after how long without a word somebody else's is over. */
+const SAY = 0.3, STILL = 1.8 /* the ground always pulls a little */, HUSH = 1, /** How long the light behind a rush stays. */ TAIL = 0.55;
 /** How wide the great ball is drawn. Half of that is its bright core. */
 const ORB = 2.1;
-const FROST: Tint = [0.62, 0.86, 1], TWINE: Tint = [0.72, 0.7, 0.6], DARK: Tint = [0.05, 0.06, 0.08];
+const WHITE: Tint = [1, 1, 1], FROST: Tint = [0.62, 0.86, 1], TWINE: Tint = [0.72, 0.7, 0.6], DARK: Tint = [0.05, 0.06, 0.08];
 /** Whether a hero throws feathers, and what those look like. */
 const winged = (g: Guise) => (g.form.wear.parts as string[]).includes('wings');
 const plumes = (g: Guise) => feathersOf(g.form);
 const real = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v), spot = (m: any): Spot | null => (m && [m.x, m.y, m.z].every(real) ? { x: m.x, y: m.y, z: m.z } : null), list = (v: unknown): Spot | null => (Array.isArray(v) && v.length === 3 && v.every(real) ? { x: v[0], y: v[1], z: v[2] } : null);
 /** Powers with a button that is held, those the player's own steps take care of, and those that end with a bang. */
-const HOLD = new Set(['heat', 'ice']), STEPS = new Set(['line', 'dash', 'blink', 'fly', 'jump', 'run', 'climb', 'sense']), BURSTS = new Set(['orb', 'disc', 'rocket']);
+const HOLD = new Set(['heat', 'ice']), STEPS = new Set(['line', 'dash', 'blink', 'fly', 'jump', 'run', 'climb', 'sense', 'charge']), BURSTS = new Set(['orb', 'disc', 'rocket']);
 
 /**
  * What heroes do to the world around them, seen from this page. The city decides whether a power may be used at all and what it does to other players;
  * everything that belongs to this page's part of the city, people, cars and the giant, is hurt here, and only by this player's own powers.
  */
 export class Feats {
-  casts: Cast[] = []; /** The car this player holds over their head. */ load: Vehicle | null = null; private loadT = 0; private asked = 0; private beam: { p: string; t: number; bite: number; pain: number; dry: boolean; o: Spot; e: Spot; on: boolean } = { p: '', t: 0, bite: 0, pain: 0, dry: false, o: { x: 0, y: 0, z: 0 }, e: { x: 0, y: 0, z: 0 }, on: false }; private beams = new Map<string, Beam>(); private domes = new Map<string, { left: number; all: number; c: Tint }>(); private twins = new Map<string, Twins>(); private stuck: Held[] = []; private blasts: (Spot & { r: number; t: number; all: number; c: Tint })[] = []; private flung: { v: Vehicle; t: number } | null = null; private seeing = 0; private sight = 0; private facing = 0; private warnedAt = -9; private time = 0;
+  casts: Cast[] = []; /** The car this player holds over their head. */ load: Vehicle | null = null; private loadT = 0; private asked = 0; private beam: { p: string; t: number; bite: number; pain: number; dry: boolean; o: Spot; e: Spot; on: boolean } = { p: '', t: 0, bite: 0, pain: 0, dry: false, o: { x: 0, y: 0, z: 0 }, e: { x: 0, y: 0, z: 0 }, on: false }; private beams = new Map<string, Beam>(); private domes = new Map<string, { left: number; all: number; c: Tint }>(); private twins = new Map<string, Twins>(); private stuck: Held[] = []; private blasts: (Spot & { r: number; t: number; all: number; c: Tint })[] = []; private flung: { v: Vehicle; t: number } | null = null; /** Energy the player gathers: whether they want to, whether it has begun, since when, their health, and whether this press of the button is used up. */ private soak = { want: false, on: false, t: 0, hp: 0, say: 0, spent: false }; private auras = new Map<string, { t: number; quiet: number }>(); private tails: { c: Tint; pts: (Spot & { t: number })[] }[] = []; private seeing = 0; private sight = 0; private facing = 0; private warnedAt = -9; private time = 0;
   constructor(private g: Game) {}
   // ------------------------------------------------------------ the player's own hands
   private get level() { return clamp(Math.round((this.g.hero.now?.form.might || 1) * 1.7), 1, 5) - 1; }
@@ -57,19 +60,19 @@ export class Feats {
   /** Whether there is anything to aim, so the crosshair helps. */
   get aims() { const h = this.g.hero; return this.free && this.bare && ['bolt', 'heat', 'ice', 'ray', 'orb', 'disc', 'rocket', 'snare', 'blink', 'line'].some((p) => h.has(p)); }
   /** What the fists of somebody strong do, or nothing for anyone else. */
-  get fists() { const { hero, player: p } = this.g; return hero.now && hero.has('lift') && p.weapon === 'fists' ? { dmg: Math.round(SUPER.damage[this.level].punch * hero.hard), shove: SUPER.strength[this.level].shove } : null; }
+  get fists() { const { hero, player: p } = this.g; return hero.now && (hero.has('lift') || hero.has('brawn')) && p.weapon === 'fists' ? { dmg: Math.round(SUPER.damage[this.level].punch * hero.hard), shove: SUPER.strength[this.level].shove } : null; }
   /** Something is about to hurt the player. Gives back whether it does not, because of a shield, an admin, or a quick step aside. */
   guards(_n: number, x?: number, z?: number, blow = false) {
     const h = this.g.hero; if (!h.now) return false; if (h.tough || this.domes.has('')) { if (x !== undefined && this.domes.has('')) this.ripple(''); return true; } if (blow || x === undefined || z === undefined || !this.free || !h.ready('sense')) return false; if (!h.spend('sense', { x, y: this.g.player.y + 1, z })) return false; this.warned(x, z); return true;
   }
   /** Whether this power is going on right now. */
-  doing(id: string) { return id === 'xray' ? this.seeing > 0 : id === 'dome' ? this.domes.has('') : id === 'twins' ? this.twins.has('') : id === 'lift' ? !!this.load : HOLD.has(id) ? this.beam.on && this.beam.p === id : this.casts.some((c) => !c.id && !c.on && c.p.id === id); }
+  doing(id: string) { return id === 'xray' ? this.seeing > 0 : id === 'dome' ? this.domes.has('') : id === 'twins' ? this.twins.has('') : id === 'lift' ? !!this.load : id === 'charge' ? this.soak.on : HOLD.has(id) ? this.beam.on && this.beam.p === id : this.casts.some((c) => !c.id && !c.on && c.p.id === id); }
   /** Danger, and where it came from. */
   warned(x: number, z: number) { const g = this.g; if (this.time - this.warnedAt < 0.4) return; this.warnedAt = this.time; g.hud.warn(x, z); g.audio.ui('check'); g.player.rig.play(CASTS.sense); g.slow(0.45, 0.35); }
   /** The buttons, once for every picture. */
   press(dt: number, play: boolean) {
     const g = this.g, i = g.input, h = g.hero, p = g.player, on = play && this.free; if (this.load && (!h.has('lift') || !on)) this.release(0, 0, 0); this.asked -= dt; this.facing -= dt; if (this.facing > 0 && on) p.heading = dampAngle(p.heading, g.cam.yaw, 22, dt);
-    if (this.seeing > 0 && ((this.seeing -= dt) <= 0 || !h.has('xray') || !p.alive)) this.seeing = 0; this.hold(dt, on); if (!on) return; if (this.load && i.hit('fire')) return this.grab(false); if (this.load && !p.aloft && i.hit('crouch')) return this.grab(true); const bare = this.bare && !this.load;
+    if (this.seeing > 0 && ((this.seeing -= dt) <= 0 || !h.has('xray') || !p.alive)) this.seeing = 0; this.hold(dt, on); this.gatherUp(dt, on); if (!on) return; if (this.load && i.hit('fire')) return this.grab(false); if (this.load && !p.aloft && i.hit('crouch')) return this.grab(true); const bare = this.bare && !this.load;
     for (const key of ['fire', 'aim', 'reload', 'power', 'sight', 'grab'] as const) {
       const id = h.slot(key); if (!id || HOLD.has(id) || STEPS.has(id)) continue; if (id === 'bolt') { if (this.shoots && i.down('fire') && (i.hit('fire') || !h.rest(id))) this.cast(id); continue; } if (!i.hit(key)) continue;
       if (id === 'lift') this.grab(i.down('crouch')); else if (id === 'xray') { if (this.seeing > 0) this.seeing = 0; else if (h.spend(id)) { this.seeing = POWERS.get(id)!.lasts!; g.audio.ui('star'); } } else if (key === 'power' || bare) this.cast(id);
@@ -77,15 +80,32 @@ export class Feats {
   }
   /** Where a hand is, or the eyes: how far ahead, to the right and up. */
   private from(id: string, up: number, ahead = 0.55, right = 0): Spot { const w = id ? this.g.net.remotes.get(id)! : this.g.player, q = id ? (w as Remote) : this.g.player.pos, s = Math.sin(w.heading), c = Math.cos(w.heading); return { x: q.x + s * ahead - c * right, y: q.y + up, z: q.z + c * ahead + s * right }; }
+  /** Whether they stand still to gather energy, or are about to. */ get rooted() { return this.soak.want; }
+  /** Energy pours in for as long as the button is held. It needs somebody who stands still, does nothing else and is left alone. */
+  private gatherUp(dt: number, on: boolean) {
+    const g = this.g, h = g.hero, i = g.input, p = g.player, S = this.soak, down = h.slot('grab') === 'charge' && i.down('grab'); if (!down) S.spent = false; if (!S.want) S.hp = p.hp;
+    if (!S.on && h.energy >= BOOK.most.energy) S.spent = true; if (!on || p.comet || p.hp < S.hp - 0.01 || (['fire', 'aim', 'reload', 'power', 'sight', 'jump'] as const).some((k) => i.hit(k))) S.spent = true;
+    S.hp = p.hp; S.want = down && !S.spent; if (!S.want) return this.settle(); if (!S.on) { if (p.rush > STILL || (p.stance === 'air' && !p.aloft)) return; S.on = true; S.t = S.say = 0; h.extra = POWERS.get('charge')!.more!; p.rig.play(CASTS.charge); }
+    S.t += dt; if ((S.say -= dt) <= 0) { S.say = SAY; g.net.send({ t: 'charge', on: true }); } if (h.energy < BOOK.most.energy) return;
+    /* full to the brim */ S.spent = true; S.want = false; this.settle(); const c = tint(h.now!.form.aura), q = this.from('', 1, 0); p.rig.charge = 1.3; this.pop(q, 3.2, c); g.fx.ring(q.x, q.y - 0.95, q.z, 3, c); g.audio.zap(0.8, q.x, q.z); g.audio.ui('star'); g.cam.shake(0.25);
+  }
+  private settle() { const S = this.soak; if (!S.on) return; S.on = false; this.g.hero.extra = 0; this.g.net.send({ t: 'charge', on: false }); this.g.player.rig.hush(CASTS.charge); }
+  /** Somebody else gathers energy. */
+  charged(m: any) { const g = this.g, r = g.net.remotes.get(m.id); if (m.off || !r || !g.hero.of(m.id)) { if (this.auras.delete(m.id)) r?.rig.hush(CASTS.charge); return; } const a = this.auras.get(m.id); if (a) a.quiet = 0; else { this.auras.set(m.id, { t: 0, quiet: 0 }); r.rig.play(CASTS.charge); } }
+  /** Shoot forward with the whole body: level over the ground, or wherever the camera looks while flying. */
+  private dive() {
+    const g = this.g, h = g.hero, p = g.player, q = POWERS.get('rush')!, y = g.cam.yaw, k = p.aloft ? Math.cos(g.cam.pitch) : 1, d: [number, number, number] = [Math.sin(y) * k, p.aloft ? Math.sin(g.cam.pitch) : 0, Math.cos(y) * k], w = g.phys.cast(p.x, p.y + 1, p.z, ...d, q.reach! + 0.6), l = w >= 0 ? Math.max(0.5, w - 0.6) : q.reach!, to = { x: p.x + d[0] * l, y: p.y + 1 + d[1] * l, z: p.z + d[2] * l };
+    if (!h.spend('rush', to)) return; p.heading = y; this.facing = q.after! + 0.1; this.begin('', h.now!, q, to, null); p.hurl(d, l, q.goes!, q.after!);
+  }
   /** Use a power towards whatever the camera points at. */
   private cast(id: string) {
-    const g = this.g, h = g.hero, p = POWERS.get(id)!, q = p.reach ? g.player.sighted(p.reach + 6) : null; let to: Spot = q || { ...g.player.pos }; this.facing = 0.35; if (q) g.player.heading = this.toward(q);
+    if (id === 'rush') return this.dive(); const g = this.g, h = g.hero, p = POWERS.get(id)!, q = p.reach ? g.player.sighted(p.reach + 6) : null; let to: Spot = q || { ...g.player.pos }; this.facing = 0.35; if (q) g.player.heading = this.toward(q);
     if (q) { const o = this.from('', HAND), x = q.x - o.x, y = q.y - o.y, z = q.z - o.z, l = Math.hypot(x, y, z) || 1, far = Math.min(l, p.reach!), w = g.phys.cast(o.x, o.y, o.z, x / l, y / l, z / l, far), t = w >= 0 && w < far ? Math.max(0.2, w - 0.1) : far; to = { x: o.x + (x / l) * t, y: o.y + (y / l) * t, z: o.z + (z / l) * t }; }
     const prey = q?.hit?.npc || q?.hit?.other || null; if (!h.spend(id, q ? to : undefined, q?.hit?.other?.id)) return; this.begin('', h.now!, p, to, id === 'rocket' ? prey : null);
   }
   private toward(q: Spot) { const p = this.g.player, x = q.x - p.x, z = q.z - p.z; return Math.hypot(x, z) > 1 ? Math.atan2(x, z) : this.g.cam.yaw; }
   /** The city would not have it after all. */
-  refused(p: string) { const c = this.casts.filter((c) => !c.id && c.p.id === p).pop(); if (c) this.casts.splice(this.casts.indexOf(c), 1); if (p === 'dome') this.domes.delete(''); if (p === 'twins') this.twins.delete(''); if (p === 'xray') this.seeing = 0; if (HOLD.has(p)) this.beam.dry = true; }
+  refused(p: string) { const c = this.casts.filter((c) => !c.id && c.p.id === p).pop(); if (c) this.casts.splice(this.casts.indexOf(c), 1); if (p === 'dome') this.domes.delete(''); if (p === 'twins') this.twins.delete(''); if (p === 'xray') this.seeing = 0; if (HOLD.has(p)) this.beam.dry = true; if (p === 'rush') this.g.player.comet = null; if (p === 'charge') { this.soak.spent = true; this.soak.want = false; this.settle(); } }
   /** Beams that last for as long as a button is held. */
   private hold(dt: number, on: boolean) {
     const g = this.g, B = this.beam, h = g.hero, i = g.input, want = on && this.bare && !this.load ? (['aim', 'reload'] as const).find((k) => HOLD.has(h.slot(k)) && i.down(k)) : undefined, id = want ? h.slot(want) : ''; if (id !== B.p) { if (B.on) this.quiet(); B.p = id; B.dry = false; B.t = 0; } if (!id || B.dry) { if (B.on) this.quiet(); return; } if (!h.drain(id, dt)) { B.dry = true; if (B.on) this.quiet(); return; }
@@ -150,7 +170,7 @@ export class Feats {
   private pop(at: Spot, r: number, c: Tint, all = 0.45) { this.blasts.push({ x: at.x, y: at.y, z: at.z, r, t: 0, all, c }); }
   private ripple(id: string) { const c = this.domes.get(id); if (c) this.pop(this.from(id, 1, 0), 2.1, c.c, 0.2); }
   update(dt: number) {
-    const g = this.g; this.time += dt; this.sight = clamp01(this.sight + (this.seeing > 0 ? dt : -dt) * 3); for (const b of this.blasts) b.t += dt; this.blasts = this.blasts.filter((b) => b.t < b.all); for (const [id, b] of this.beams) if ((b.quiet += dt) > 0.6 || !g.net.remotes.has(id)) this.beams.delete(id); for (const [id, r] of this.ropes) if ((r.t += dt) > 9 || g.net.remotes.get(id)?.rig.stance !== 'swing' && r.t > 0.5) this.ropes.delete(id);
+    const g = this.g; this.time += dt; this.sight = clamp01(this.sight + (this.seeing > 0 ? dt : -dt) * 3); for (const b of this.blasts) b.t += dt; this.blasts = this.blasts.filter((b) => b.t < b.all); for (const l of this.tails) for (const q of l.pts) q.t += dt; for (const l of this.tails) l.pts = l.pts.filter((q) => q.t < TAIL); this.tails = this.tails.filter((l) => l.pts.length || this.casts.some((c) => c.p.id === 'rush' && c.on)); if (this.soak.on) this.pour('', this.soak.t, dt); for (const [id, a] of this.auras) { a.t += dt; if ((a.quiet += dt) > HUSH || !this.still(id, 'charge')) { this.auras.delete(id); g.net.remotes.get(id)?.rig.hush(CASTS.charge); } else this.pour(id, a.t, dt); } for (const [id, b] of this.beams) if ((b.quiet += dt) > 0.6 || !g.net.remotes.has(id)) this.beams.delete(id); for (const [id, r] of this.ropes) if ((r.t += dt) > 9 || g.net.remotes.get(id)?.rig.stance !== 'swing' && r.t > 0.5) this.ropes.delete(id);
     for (const [id, d] of this.domes) if ((d.left -= dt) <= 0 || !this.still(id, 'dome')) this.domes.delete(id); for (const s of this.stuck) s.left -= dt; this.stuck = this.stuck.filter((s) => s.left > 0); for (const [id, w] of this.twins) if ((w.left -= dt) <= 0 || !this.still(id, 'twins')) { this.puffs(id, w); this.twins.delete(id); } else this.shadows(id, w, dt);
     for (const c of [...this.casts]) if (!this.still(c.id, c.p.id) || !this.fly(c, dt)) this.casts.splice(this.casts.indexOf(c), 1); if (this.stuck.length && Math.random() < dt * 5) for (const s of this.stuck) { const q = s.net ? null : this.whereIs(s.id); if (q) g.fx.smoke(q.x + rand(-1, 1), q.y + 0.3, q.z + rand(-1, 1), 0.5, 1, 0.8, 0.16); }
   }
@@ -158,11 +178,25 @@ export class Feats {
   private still(id: string, p: string) { const g = this.g; if (id) { const k = g.hero.of(id); return !!k && (k.hero.powers.includes(p) || !!k.form.adds?.includes(p)) && g.net.remotes.has(id); } return !!g.hero.now && g.player.alive && g.hero.has(p); }
   /** One power, a little further on. Gives back whether there is anything left of it. */
   private fly(c: Cast, dt: number): boolean {
-    const g = this.g, p = c.p, was = c.t; c.t += dt; if (p.id === 'palms') return this.palms(c, was); if (p.id === 'gust') return this.gust(c, was); const wait = p.after || 0; if (c.t < wait) { if (!c.id) this.facing = 0.2; c.at = this.gather(c); if (Math.random() < dt * 30) g.fx.sparks(c.at.x + rand(-1, 1), c.at.y + rand(-0.8, 0.8), c.at.z + rand(-1, 1), 1, 1.5); return true; }
+    const g = this.g, p = c.p, was = c.t; c.t += dt; if (p.id === 'palms') return this.palms(c, was); if (p.id === 'gust') return this.gust(c, was); if (p.id === 'rush') return this.rush(c, dt); const wait = p.after || 0; if (c.t < wait) { if (!c.id) this.facing = 0.2; c.at = this.gather(c); if (Math.random() < dt * 30) g.fx.sparks(c.at.x + rand(-1, 1), c.at.y + rand(-0.8, 0.8), c.at.z + rand(-1, 1), 1, 1.5); return true; }
     if (!c.on) { c.on = true; c.from = p.after ? this.gather(c) : this.from(c.id, HAND, 0.6, p.id === 'bolt' ? (Math.random() < 0.5 ? 0.2 : -0.2) : 0.15); c.at = { ...c.from }; this.turn(c, c.to); this.leave(c); if (p.id === 'ray') return true; }
     if (p.id === 'ray') { if (!c.id) this.facing = 0.2; c.from = this.gather(c); return c.t < wait + 0.6; } if (c.prey) { const q = c.prey as Npc, far = Math.hypot(q.x - c.to.x, q.z - c.to.z), gone = (q as Npc).gone === true || (c.prey && 'id' in c.prey && typeof c.prey.id === 'string' && !g.net.remotes.has(c.prey.id)); if (!gone && far < 24) this.turn(c, { x: q.x, y: q.y + 0.95, z: q.z }); }
     const v = Math.min(p.goes! * dt, c.l); if (!c.id && p.id === 'bolt') { const h = this.along(c.at, c.d, v + 0.1, 0.8)[0]; if (h) { c.at = { x: c.at.x + c.d[0] * h.t, y: c.at.y + c.d[1] * h.t, z: c.at.z + c.d[2] * h.t }; this.harm(h.q, this.force(c.g, p), c.d[0], c.d[2], 1.5); this.land(c); return false; } } c.at.x += c.d[0] * v; c.at.y += c.d[1] * v; c.at.z += c.d[2] * v; c.l -= v; c.gone += v;
     if (p.id === 'rocket' && (c.puff += dt) > 0.035) { c.puff = 0; g.fx.smoke(c.at.x, c.at.y, c.at.z, 0.4, 0.7, 0.7, 0.3); } if (c.l > 0.02 && c.t < 9) return true; this.land(c); return false;
+  }
+  /** What gathering energy does to the ground around somebody, and to their suit. */
+  private pour(id: string, t: number, dt: number) {
+    const g = this.g, w = id ? g.net.remotes.get(id)! : g.player, k = clamp01(t / 1.8), q = this.from(id, 0, 0); w.rig.charge = Math.max(w.rig.charge, 0.3 + k * 0.6); g.audio.swell(k, q.x, q.z); if (Math.random() < dt * (10 + k * 16)) { const a = Math.random() * 6.283, r = 0.7 + Math.random() * 1.6; g.fx.dust(q.x + Math.cos(a) * r, q.y + 0.1, q.z + Math.sin(a) * r, 1, [0.6, 0.56, 0.5], 1.4 + k, 0.7); } if (Math.random() < dt * k * 14) g.fx.sparks(q.x + rand(-0.9, 0.9), q.y + rand(0.2, 1.8), q.z + rand(-0.9, 0.9), 1, 2);
+  }
+  /** The body is the weapon: everybody it meets on the way is hit once, and thrown aside. */
+  private rush(c: Cast, dt: number) {
+    const g = this.g, wait = c.p.after!, me = this.from(c.id, 1, 0), a = tint(c.g.form.aura); if (c.t < wait) { if (!c.id) this.facing = 0.15; c.at = this.from(c.id, 1.05, -0.15, 0.32); return true; }
+    if (!c.on) { c.on = true; c.from = c.at = me; c.hit = new Set(); this.turn(c, c.to); this.tails.push({ c: a, pts: [{ ...me, t: 0 }] }); this.pop(me, 1.8, a, 0.28); g.fx.ring(me.x, me.y - 0.9, me.z, 2.6, a); g.fx.dust(me.x, me.y - 0.9, me.z, 12, [0.6, 0.56, 0.5], 4, 0.9); g.audio.streak(me.x, me.z); g.cam.shake(0.3 * this.near(me)); return true; }
+    const x = me.x - c.at.x, y = me.y - c.at.y, z = me.z - c.at.z, l = Math.hypot(x, y, z); if (l > 0.01) {
+      const d: [number, number, number] = [x / l, y / l, z / l]; if (!c.id) for (const { q } of this.along(c.at, d, l + 1.1, 1.5)) { const who = 'npc' in q ? q.npc : 'car' in q ? q.car : 'giant'; if (c.hit!.has(who)) continue; c.hit!.add(who); const o = 'npc' in q ? q.npc : 'car' in q ? q.car : q.giant, side = (o.x - c.at.x) * d[2] - (o.z - c.at.z) * d[0] > 0 ? 0.35 : -0.35; this.harm(q, this.force(c.g, c.p), d[0] + d[2] * side, d[2] - d[0] * side || 0.01, 14, 5); g.fx.impact(o.x, me.y, o.z, a, 1.3); g.audio.strike(true, false, o.x, o.z); g.cam.shake(0.18); if (c.hit!.size === 1) g.alarm(o.x, o.z, 40, 'player'); }
+      c.d = d; c.at = me; c.gone += l; this.tails.at(-1)?.pts.push({ ...me, t: 0 }); if (Math.random() < dt * 40) g.fx.sparks(me.x, me.y, me.z, 1, 3);
+    }
+    if (c.id ? c.t < wait + c.l / c.p.goes! + 0.1 : !!g.player.comet) return true; this.pop(me, 1.6, a, 0.25); g.fx.dust(me.x, me.y - 0.9, me.z, 8, [0.6, 0.56, 0.5], 3, 0.8); return false;
   }
   /** The wings draw back, sweep forward, and the wind they make rolls over whoever is in front. */
   private gust(c: Cast, was: number) {
@@ -207,7 +241,15 @@ export class Feats {
     for (const [id, d] of this.domes) { const q = this.from(id, 1, 0), k = Math.min(1, (d.all - d.left) * 5, d.left * 2.5), r = 1.75 * (0.7 + 0.3 * k); if (!gone(q)) E.shell(q.x, q.y, q.z, r, r, r, 0, d.c, SHIELD, k * (first && !id ? 0.45 : 1)); }
     for (const s of this.stuck) { const q = this.whereIs(s.id); if (!q || gone(q)) continue; const S = q.car?.spec, k = Math.min(1, s.left * 4); if (S) E.shell(q.x, q.y + S.ht * 0.5, q.z, S.wid * 0.72, S.ht * 0.72, S.len * 0.62, q.h, s.c, s.net ? NET : ICE, k); else E.shell(q.x, q.y + 0.92, q.z, 0.62, 1.12, 0.62, q.h, s.c, s.net ? NET : ICE, k * (first && s.id === '@' + g.net.me ? 0.4 : 1)); }
     for (const [id, w] of this.twins) { if (first && !id && !w.to) continue; const r = id ? g.net.remotes.get(id)! : null; if (r && (r.car || r.inst !== g.net.here || !r.near(120))) continue; const me: CharView = r ? { x: r.x, y: r.y, z: r.z, heading: r.heading, rig: r.rig, look: r.look } : g.me(), turn = Math.floor((w.all - w.left) / 0.9) % w.n; for (let i = 0; i < w.n; i++) { const q = this.place(id, w, i); if (w.to && w.dash > 0 && i === turn) { const u = Math.sin((w.dash / 0.36) * Math.PI); q.x += (w.to.x - q.x) * u * 0.85; q.z += (w.to.z - q.z) * u * 0.85; } g.chars.add({ ...me, x: q.x, y: q.y, z: q.z, own: false }); } }
+    for (const l of this.tails) for (let i = 1; i < l.pts.length; i++) { const A = l.pts[i - 1], B = l.pts[i], k = 1 - A.t / TAIL; E.beam(A.x, A.y, A.z, B.x, B.y, B.z, 0.5 * k, l.c, k * 0.55); E.beam(A.x, A.y, A.z, B.x, B.y, B.z, 0.13 * k, WHITE, k * 0.8); }
+    if (this.soak.on) this.aura('', this.soak.t, first); for (const [id, a] of this.auras) { const r = g.net.remotes.get(id); if (r && !r.car && r.inst === g.net.here && !gone(r)) this.aura(id, a.t, false); }
     const R = P.rope; if (R) this.rope('', R); for (const [id, r] of this.ropes) if (g.net.remotes.get(id)?.rig.stance === 'swing') this.rope(id, r); if (this.sight > 0.01) this.through();
+  }
+  /** Light rises out of the ground around somebody and circles in, brighter and faster the longer it lasts. */
+  private aura(id: string, t: number, first: boolean) {
+    const g = this.g, E = g.energy, w = id ? g.hero.of(id) : g.hero.now; if (!w) return; const c = tint(w.form.aura), q = this.from(id, 0, 0), k = clamp01(t / 1.8), on = clamp01(t * 5), T = this.time, n = 5 + Math.floor(k * 11); if (!first) E.flame(q.x, q.y, q.z, 1.1 + k * 0.8, 2.5 + k * 1.7, c, on * (0.3 + k * 0.45));
+    for (let i = 0; i < n; i++) { const f = (T * (0.8 + k * 0.9) + i * 0.618) % 1, a = i * 2.4 + T * (1.2 + k * 2.2) + f * 1.6, r = 1.75 - f * 1.35, y = q.y + f * (1.7 + k * 0.9), x = q.x + Math.cos(a) * r, z = q.z + Math.sin(a) * r, l = 0.18 + k * 0.4; E.beam(x + Math.sin(a) * l, y - l * 0.7, z - Math.cos(a) * l, x, y, z, 0.05, i % 3 ? c : WHITE, on * Math.sin(f * Math.PI) * (first ? 0.5 : 0.9)); }
+    for (let i = 0; i < 5; i++) { const a = i * 1.2566 + T * 0.8, b = a + 0.6283, d = b + 0.6283, R = 1.15 + k * 0.7, p = (s: number, r: number): [number, number, number] => [q.x + Math.cos(s) * r, q.y + 0.06, q.z + Math.sin(s) * r]; E.beam(...p(a, R), ...p(b, R * 0.46), 0.05, c, on * (0.4 + k * 0.5)); E.beam(...p(b, R * 0.46), ...p(d, R), 0.05, c, on * (0.4 + k * 0.5)); } g.glow.add(q.x, q.y + 0.4, q.z, 1.6 + k * 1.6, c[0] * k * 0.6, c[1] * k * 0.6, c[2] * k * 0.6, 0.3);
   }
   private rope(id: string, to: Spot) { const g = this.g, q = this.from(id, 1.95, 0.12, 0.12), w = id ? g.hero.of(id) : g.hero.now; g.energy.rope(q.x, q.y, q.z, to.x, to.y, to.z, 0.022, tint(w?.form.trim || '#dddddd')); }
   /** Two hot lines from the eyes, or a cone of cold from the mouth. */
@@ -215,7 +257,7 @@ export class Feats {
     const g = this.g, E = g.energy; if (ice) { E.beam(o.x, o.y - 0.1, o.z, e.x, e.y, e.z, 0.5, FROST, 0.35); return; } const hot: Tint = [Math.max(c[0], 0.9), c[1] * 0.45 + 0.12, c[2] * 0.25], s = Math.cos(h) * 0.034, t = -Math.sin(h) * 0.034, y = first ? o.y - 0.12 : o.y; for (const k of [-1, 1]) E.beam(o.x + s * k, y, o.z + t * k, e.x + s * k, e.y, e.z + t * k, 0.055, hot, 1); E.ball(e.x, e.y, e.z, 0.42 + Math.random() * 0.12, hot, 0.9); g.glow.add(e.x, e.y, e.z, 1.6, hot[0], hot[1], hot[2], 0.6);
   }
   private show(c: Cast) {
-    const g = this.g, E = g.energy, k = c.p.id, a = tint(c.g.form.aura), wait = c.p.after || 0, { x, y, z } = c.at; if (k === 'gust') { const u = clamp01((c.t - wait) / 0.55), r = 0.8 + u * c.p.reach! * 0.62; if (c.t >= wait) E.shell(x + c.d[0] * r * 0.6, y, z + c.d[2] * r * 0.6, r * 0.75, r * 0.45, r * 0.5, Math.atan2(c.d[0], c.d[2]), a, WAVE, (1 - u) * 0.45); return; } if (k === 'palms') { for (const s of [-1, 1]) { const q = this.from(c.id, 1.25, 0.55 + 0.35 * Math.abs(Math.sin(c.t * 19.6 + (s > 0 ? 0 : 1.57))), s * 0.2); E.ball(q.x, q.y, q.z, 0.3, a, 0.85); } return; }
+    const g = this.g, E = g.energy, k = c.p.id, a = tint(c.g.form.aura), wait = c.p.after || 0, { x, y, z } = c.at; if (k === 'gust') { const u = clamp01((c.t - wait) / 0.55), r = 0.8 + u * c.p.reach! * 0.62; if (c.t >= wait) E.shell(x + c.d[0] * r * 0.6, y, z + c.d[2] * r * 0.6, r * 0.75, r * 0.45, r * 0.5, Math.atan2(c.d[0], c.d[2]), a, WAVE, (1 - u) * 0.45); return; } if (k === 'rush' && c.on) { const h = Math.atan2(c.d[0], c.d[2]); E.shell(x + c.d[0] * 0.5, y + c.d[1] * 0.5, z + c.d[2] * 0.5, 0.85, 0.85, 1.7, h, a, WAVE, 0.6); E.ball(x + c.d[0] * 1.1, y + c.d[1] * 1.1, z + c.d[2] * 1.1, 0.46, a, 0.9); g.glow.add(x, y, z, 2.2, a[0] * 0.8, a[1] * 0.8, a[2] * 0.8, 0.5); return; } if (k === 'palms') { for (const s of [-1, 1]) { const q = this.from(c.id, 1.25, 0.55 + 0.35 * Math.abs(Math.sin(c.t * 19.6 + (s > 0 ? 0 : 1.57))), s * 0.2); E.ball(q.x, q.y, q.z, 0.3, a, 0.85); } return; }
     if (!c.on) { const u = clamp01(c.t / wait), q = u * u * (3 - 2 * u); if (k === 'orb') E.ball(x, y + 0.15 + q * ORB * 0.5, z, 0.4 + q * (ORB - 0.4), a, Math.min(1, c.t * 4)); else if (k === 'disc') E.disc(x, y + 0.2, z, 0.2 + q * 0.7, a, Math.min(1, c.t * 6)); else E.ball(x, y, z, 0.15 + q * 0.42, a, 1); g.glow.add(x, y, z, 0.8 + q * (k === 'orb' ? 3.4 : 1), a[0] * q * 0.7, a[1] * q * 0.7, a[2] * q * 0.7, 0.4); return; }
     if (k === 'ray') { const u = clamp01((c.t - wait) / 0.6), w = 0.95 * (1 - u * u) * Math.min(1, (c.t - wait) * 14 + 0.3), o = c.from; E.beam(o.x, o.y, o.z, c.to.x, c.to.y, c.to.z, w, a, 1 - u * u); E.ball(o.x, o.y, o.z, w * 0.62, a, 1 - u); E.ball(c.to.x, c.to.y, c.to.z, w * 2.6, a, 1 - u); g.glow.add(c.to.x, c.to.y, c.to.z, 4 * (1 - u), a[0], a[1], a[2], 0.5); return; }
     if (k === 'bolt' && winged(c.g)) { /* three black feathers instead of light */ const w = plumes(c.g), W = g.chars.wings; for (const i of [-1, 0, 1]) { const s = i * 0.13, b = Math.abs(i) * 0.22; W.dart(x + c.d[2] * s - c.d[0] * (0.5 + b), y + i * 0.05 - c.d[1] * (0.5 + b), z - c.d[0] * s - c.d[2] * (0.5 + b), c.d, 0.52, c.t * 14 + i * 2, w); } const l = Math.min(1.1, c.gone); E.beam(x - c.d[0] * (l + 0.4), y - c.d[1] * (l + 0.4), z - c.d[2] * (l + 0.4), x - c.d[0] * 0.3, y - c.d[1] * 0.3, z - c.d[2] * 0.3, 0.07, a, 0.6); return; }
@@ -229,5 +271,5 @@ export class Feats {
     for (const v of g.vehicles as Vehicle[]) { if (v === p.vehicle || (v.remote && !v.ghost)) continue; const d = Math.hypot(v.x - p.x, v.z - p.z); if (d >= r) continue; const a = wrapAngle(v.heading - Math.atan2(v.x - p.x, v.z - p.z)), w = Math.abs(Math.sin(a)) * v.spec.len + Math.abs(Math.cos(a)) * v.spec.wid; g.energy.mark(v.x, v.y + v.spec.ht * 0.5, v.z, w, v.spec.ht, [1, 0.7, 0.2], CAR, k * 0.8 * Math.min(1, (r - d) * 0.15)); }
   }
   /** The player has left the city, or becomes somebody else. */
-  reset() { this.release(0, 0, 0); this.casts = []; this.beams.clear(); this.domes.clear(); this.twins.clear(); this.ropes.clear(); this.stuck = []; this.blasts = []; this.seeing = this.sight = 0; this.beam.on = false; this.beam.p = ''; this.flung = null; }
+  reset() { this.release(0, 0, 0); this.casts = []; this.beams.clear(); this.domes.clear(); this.twins.clear(); this.ropes.clear(); this.stuck = []; this.blasts = []; this.seeing = this.sight = 0; this.settle(); this.soak.want = this.soak.spent = false; this.auras.clear(); this.tails = []; this.beam.on = false; this.beam.p = ''; this.flung = null; }
 }

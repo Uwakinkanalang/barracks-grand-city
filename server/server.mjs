@@ -192,7 +192,7 @@ export async function startServer({ port = 5179, host = 'localhost', dist = path
         if (m.t !== 'hello') return; if (m.v !== LIFE.protocol) return ws.close(4001, 'This game is a different version. Refresh the page.'); const name = text(m.name, 16), short = () => ws.close(4002, 'Pick a name with at least 2 letters.'); if (login) { if (!ws.user) return ws.close(4005, 'Log in with Discord to play in this city.'); if (c === null && !ws.busy) { ws.busy = true; Promise.race([A.refresh(ws.user.id), new Promise((r) => setTimeout(r, 4000))]).catch(() => {}).then(() => { if (ws.readyState !== 1) return; const known = A.open(ws.user.id).d.nick; if (!known && name.length < 2) { ws.busy = false; return short(); } greet(m, known || name, ws.user, !!known); }); } return; } if (name.length < 2) return short(); if (typeof m.token !== 'string' || m.token.length < 16 || m.token.length > 80) return ws.close(4002, 'Could not identify this player.');
         return greet(m, name, null);
       }
-      if (m.t !== 'state' && m.t !== 'save' && m.t !== 'w' && !((m.t === 'beam' || m.t === 'power') && c && orders.cast.active(c)) && --talk < 0) return; // everything but movement is passed on to everyone, so it is counted more strictly
+      if (m.t !== 'state' && m.t !== 'save' && m.t !== 'w' && !((m.t === 'beam' || m.t === 'power' || m.t === 'charge') && c && orders.cast.active(c)) && --talk < 0) return; // everything but movement is passed on to everyone, so it is counted more strictly
       const f = own(on, m.t); if (f) try { f(c, m); } catch (e) { console.error(`A "${m.t}" message failed:`, e); }
     });
     const greet = (m, name, user, known = false) => {
