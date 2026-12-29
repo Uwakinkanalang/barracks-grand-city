@@ -7,6 +7,7 @@ import type { CharView } from '../render/characters';
 import type { Game } from './game';
 import { POWERS, type Guise, type Power } from './hero';
 import type { Npc } from './npc';
+import { gale } from '../../server/gale.mjs';
 import { groundHeight } from '../world/citymap';
 import BOOK from './heroes.json';
 import SUPER from './superpowers.json';
@@ -142,7 +143,7 @@ export class Feats {
   /** One of them is hurt, and pushed if there is anything behind it. */
   private harm(q: Prey, d: number, x: number, z: number, push = 0, lift = 0) {
     const g = this.g, l = Math.hypot(x, z) || 1, ux = x / l, uz = z / l; if (!(d > 0)) return; if ('npc' in q) { const n = q.npc; if (lift || push > 4) n.fling(g, d, ux * push, lift, uz * push, 'player'); else n.hurt(g, d, 'player', ux, uz); g.hud.hitmark(n.state === 'dead'); g.hud.strikes?.number(n.x + rand(-0.2, 0.2), n.y + 1.8, n.z + rand(-0.2, 0.2), Math.max(1, Math.round(d)), d > 45); }
-    else if ('car' in q) { const v = q.car; g.streets?.strike(v, d * 0.5); v.hurt(d * 0.5); if (push && !v.remote) v.body.applyImpulse({ x: ux * push * v.spec.mass * 0.45, y: lift * v.spec.mass * 0.4, z: uz * push * v.spec.mass * 0.45 }, true); g.onVehicleShot(v); } else g.giant.strike(d, q.giant.x, q.giant.y, q.giant.z, q.giant.head);
+    else if ('car' in q) { const v = q.car; g.streets?.strike(v, d * 0.5, ux * push * 0.45, uz * push * 0.45, lift * 0.4); v.hurt(d * 0.5); if (push && !v.remote) v.body.applyImpulse({ x: ux * push * v.spec.mass * 0.45, y: lift * v.spec.mass * 0.4, z: uz * push * v.spec.mass * 0.45 }, true); g.onVehicleShot(v); } else g.giant.strike(d, q.giant.x, q.giant.y, q.giant.z, q.giant.head);
   }
   private burst(c: Cast) {
     const g = this.g, b = c.at, r = c.p.wide!, d = this.force(c.g, c.p); for (const n of g.npcs) { if (n.state === 'dead' || n.kind === 'actor') continue; const x = n.x - b.x, z = n.z - b.z, l = Math.hypot(x, Math.max(0, Math.abs(n.y + 0.9 - b.y) - 1), z), k = 1 - 0.65 * (l / r); if (l < r) this.harm({ npc: n }, d * k, x || 0.01, z, 9 * k, 5 * k); else if (l < r * 4) n.scare(b.x, b.z); }
@@ -202,8 +203,8 @@ export class Feats {
   private gust(c: Cast, was: number) {
     const g = this.g, p = c.p, wait = p.after!, far = p.reach!; if (c.t < wait) { if (!c.id) this.facing = 0.2; return true; } if (was >= wait) return c.t < wait + 0.7; const o = this.from(c.id, 1.2, 0.4), x = c.to.x - o.x, z = c.to.z - o.z, l = Math.hypot(x, z), h = l > 0.5 ? Math.atan2(x, z) : (c.id ? g.net.remotes.get(c.id)! : g.player).heading, dx = Math.sin(h), dz = Math.cos(h), near = this.near(o); c.at = o; c.d = [dx, 0, dz]; const w = plumes(c.g);
     for (let i = 0; i < 16; i++) { const a = h + rand(-0.75, 0.75), r = rand(1.5, far * 0.7), k = { x: o.x + Math.sin(a) * r, z: o.z + Math.cos(a) * r }; g.fx.dust(k.x, groundHeight(k.x, k.z) + 0.2, k.z, 2, [0.6, 0.56, 0.5], 4, 0.9); } g.chars.wings.shed(o.x + dx, o.y + 0.4, o.z + dz, 14, 9, w, groundHeight(o.x, o.z), 0.8); g.cam.shake(0.35 * near); g.audio.gust(o.x, o.z); if (c.id) return true;
-    const d = this.force(c.g, p), hit = (px: number, py: number, pz: number, more = 0) => { const a = px - o.x, b = pz - o.z, m = Math.hypot(a, b); return m > far + more || Math.abs(py - g.player.y) > 5 || (m > 0.6 && (a * dx + b * dz) / m < 0.55) ? 0 : 1 - 0.7 * Math.min(1, m / far); };
-    for (const n of g.npcs) { if (n.state === 'dead' || n.kind === 'actor') continue; const k = hit(n.x, n.y, n.z); if (k) this.harm({ npc: n }, d * k, n.x - o.x || 0.01, n.z - o.z, 17 * k, 7 * k); } for (const v of g.vehicles as Vehicle[]) { if (v === g.player.vehicle || v === this.load) continue; const k = hit(v.x, v.y, v.z, v.spec.wid / 2); if (k) this.harm({ car: v }, d * k * 0.6, v.x - o.x || 0.01, v.z - o.z, 14 * k, 3.5 * k); } const G = g.giant.ray(o.x, o.y + 1, o.z, dx, 0.2, dz, far); if (G) g.giant.strike(d, o.x + dx * G.t, o.y + 1, o.z + dz * G.t, G.head); g.alarm(o.x, o.z, 30, 'player'); return true;
+    const d = this.force(c.g, p), y = c.to.y - o.y, aim = l > 0.5 || Math.abs(y) > 0.5 ? [x, y, z] : c.d, hit = (px: number, py: number, pz: number, more = 0) => gale(aim, far, px - o.x, py - g.player.y, pz - o.z, more);
+    for (const n of g.npcs) { if (n.state === 'dead' || n.kind === 'actor') continue; const k = hit(n.x, n.y, n.z); if (k) this.harm({ npc: n }, d * k, n.x - o.x || 0.01, n.z - o.z, p.push! * k, p.lift! * k); } for (const v of g.vehicles as Vehicle[]) { if (v === g.player.vehicle || v === this.load) continue; const k = hit(v.x, v.y, v.z, v.spec.wid / 2); if (k) this.harm({ car: v }, d * k * 0.6, v.x - o.x || 0.01, v.z - o.z, p.push! * k * 1.7, p.lift! * k * 1.9); } const G = g.giant.ray(o.x, o.y + 1, o.z, dx, 0.2, dz, far); if (G) g.giant.strike(d, o.x + dx * G.t, o.y + 1, o.z + dz * G.t, G.head); g.alarm(o.x, o.z, 30, 'player'); return true;
   }
   private turn(c: Cast, to: Spot) { const x = to.x - c.at.x, y = to.y - c.at.y, z = to.z - c.at.z, l = Math.hypot(x, y, z); c.l = l; if (l > 0.01) c.d = [x / l, y / l, z / l]; }
   /** Where energy gathers before it goes: between the hands, at the hip, or high overhead. */

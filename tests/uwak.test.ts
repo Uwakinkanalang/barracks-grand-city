@@ -7,7 +7,7 @@ import { CHANGES } from '../src/game/change';
 import { HEROES, guise } from '../src/game/hero';
 import { BLADES, CharacterRenderer, Rig, lookFrom } from '../src/render/characters';
 import { HERO_PARTS, PARTS, loadHeroes, loadPeople } from '../src/render/people';
-import { heroLook, plumage } from '../src/render/herolook';
+import { feathersOf, heroLook, plumage } from '../src/render/herolook';
 import { unsqueeze } from '../src/render/squeeze';
 import { CASTS } from '../src/render/moves';
 import { ART } from '../src/ui/powerart';
@@ -26,6 +26,7 @@ describe('wings as a piece to wear', () => {
   it('can be given to any hero somebody makes', () => { for (const p of ['crow', 'plumes', 'wings']) { expect(HERO_PARTS.has(p), p).toBe(true); expect(BOOK.pieces.some((q) => q.id === p), p).toBe(true); } expect(BOOK.pieces.at(-1).id).toBe('casque'); });
   it('are put aside in a seat', () => { expect(BLADES.has(PARTS.indexOf('wings'))).toBe(true); });
   it('take the colour of the cape', () => { const g = guise('uwak', uwak.forms[0].id), c = new THREE.Color(g.form.wear.cape || g.form.second), p = plumage(heroLook(lookFrom(base), g)); expect(p.feather.map((v) => +v.toFixed(4))).toEqual([c.r, c.g, c.b].map((v) => +v.toFixed(4))); });
+  it('are black: hardly any colour in them, and only a faint cool shimmer', () => { for (const f of uwak.forms) { const g = guise('uwak', f.id); for (const p of [plumage(heroLook(lookFrom(base), g)), feathersOf(f)]) { expect(Math.max(...p.feather), f.id).toBeLessThan(0.003); expect(Math.max(...p.sheen), f.id).toBeLessThan(0.12); expect(Math.max(...p.sheen) - Math.min(...p.sheen), f.id + ' no tint').toBeLessThan(0.04); } } });
   const from = async (n, load) => { const b = fs.readFileSync(`src/assets/${n}.bin`); vi.stubGlobal('fetch', async () => ({ ok: true, arrayBuffer: async () => b.buffer.slice(b.byteOffset, b.byteOffset + b.length) })); await load('/' + n + '.bin'); };
   const scene = async () => { await from('people', loadPeople); await from('heroes', loadHeroes); const r = new CharacterRenderer(8), cam = new THREE.PerspectiveCamera(); cam.position.set(0, 2, 4); const rig = new Rig(), look = heroLook(lookFrom(base), guise('uwak', uwak.forms[0].id)), draw = (n = 1, o = {}) => { for (let i = 0; i < n; i++) { rig.update(1 / 60); r.begin(cam, null, 1 / 60); r.add({ x: 0, y: 0, z: 0, heading: 0, rig, look: { ...look, spare: undefined }, ...o }); r.end(); } return r.wings.count; }; return { r, rig, draw }; };
   it('are drawn on whoever wears them, and gone with the outfit or in a seat', async () => { const { rig, draw } = await scene(); expect(draw()).toBeGreaterThan(200); rig.stance = 'sit'; expect(draw()).toBe(0); rig.stance = 'move'; expect(draw(1, { look: lookFrom(base) })).toBe(0); });

@@ -3,6 +3,7 @@ import BOOK from '../src/game/heroes.json';
 import SUPER from '../src/game/superpowers.json';
 import { newProfile, profile } from '../src/core/store';
 import { Feats } from '../src/game/feats';
+import { kit } from '../src/ui/kit';
 import { Heroes } from '../src/game/hero';
 import { Energy } from '../src/render/energy';
 
@@ -50,6 +51,17 @@ describe('energy thrown by a hero', () => {
 });
 describe('close by', () => {
   it('a gust waits for the wings, then throws back people and cars in front and leaves those behind alone', () => { const a = person(0, 5), back = person(0, -4), far = person(0, 40), v = car(3, 8), s = page('uwak', BOOK.heroes.find((h) => h.id === 'uwak')!.forms[0].id, { npcs: [a, back, far], cars: [v] }); s.g.chars.wings = { strike: vi.fn(), shed: vi.fn(), dart: vi.fn() }; s.tap('aim'); expect(s.sent[0]).toMatchObject({ t: 'power', p: 'gust' }); expect(s.g.chars.wings.strike).toHaveBeenCalledWith(s.g.player.rig); expect(a.got).toEqual([]); s.run(power('gust').after + 0.1); expect(a.got).toHaveLength(1); expect(a.push[0][2]).toBeGreaterThan(6); expect(v.body.applyImpulse).toHaveBeenCalled(); expect([...back.got, ...far.got]).toEqual([]); s.run(2); expect(a.got).toHaveLength(1); expect(s.f.casts).toEqual([]); });
+  it('Uwak never has to wait: his feathers, his dash and the storm of his wings come as often as he likes, and cost him nothing', () => {
+    const s = page('uwak', 'dusk'); s.g.chars.wings = { strike: vi.fn(), shed: vi.fn(), dart: vi.fn() }; for (let i = 0; i < 12; i++) { s.tap('aim'); s.run(0.22); } expect(s.sent.filter((m) => m.p === 'gust')).toHaveLength(12); expect(s.g.hero.energy).toBe(BOOK.most.energy);
+    s.sent.length = 0; s.run(2, 'fire'); expect(s.sent.filter((m) => m.p === 'bolt').length).toBeGreaterThan(15); expect(s.sent.length, 'not a flood').toBeLessThan(25); expect(s.g.hero.energy).toBe(BOOK.most.energy); let n = 0; for (let i = 0; i < 10; i++) { if (s.g.hero.spend('dash')) n++; s.run(0.2); } expect(n).toBe(10);
+    s.g.hero.energy = 0; expect(s.g.hero.spend('gust'), 'even when he is tired').toBe(true); const chips = kit(s.g)!.chips.filter((c) => ['gust', 'bolt', 'dash'].includes(c.id)); expect(chips).toHaveLength(3); for (const c of chips) expect(c, c.id).toMatchObject({ left: 0, part: 0, dry: false });
+  });
+  it('others still have to wait for the same powers', () => { const s = page('kidlat', 'spark'); expect(s.g.hero.spend('dash')).toBe(true); expect(s.g.hero.spend('dash')).toBe(false); expect(s.g.hero.energy).toBeLessThan(BOOK.most.energy); });
+  it('the storm of his wings throws people and cars far away, also the ones further off, below him, and those that belong to somebody else', () => {
+    const near = person(0, 5), far = person(2, 21), v = car(3, 12), kept = car(-3, 12, { remote: 'p2', ghost: { keep: true } }), s = page('uwak', 'dusk', { npcs: [near, far], cars: [v, kept] }); s.g.chars.wings = { strike: vi.fn(), shed: vi.fn(), dart: vi.fn() }; s.tap('aim'); s.run(0.5); expect(near.push[0][2]).toBeGreaterThan(30); expect(near.push[0][1]).toBeGreaterThan(8); expect(far.push[0][2]).toBeGreaterThan(15);
+    const q = v.body.applyImpulse.mock.calls[0][0]; expect(q.z / v.spec.mass, 'metres per second').toBeGreaterThan(16); expect(q.y / v.spec.mass).toBeGreaterThan(5); expect(kept.body.applyImpulse).not.toHaveBeenCalled(); const [w, , vx, vz, vy] = s.g.streets.strike.mock.calls.find((c: any) => c[0] === kept)!; expect(w).toBe(kept); expect(Math.hypot(vx, vz)).toBeGreaterThan(16); expect(vy).toBeGreaterThan(5);
+    const low = person(0, 12), t = page('uwak', 'dusk', { npcs: [low] }); t.g.chars.wings = { strike: vi.fn(), shed: vi.fn(), dart: vi.fn() }; t.g.player.y = t.g.player.pos.y = 12; t.g.player.sighted = () => ({ x: 0, y: 0, z: 12, dx: 0, dy: -0.7, dz: 0.7, hit: null }); t.tap('aim'); t.run(0.5); expect(low.got, 'from the air').toHaveLength(1);
+  });
   it('six quick palms hit whoever stands in front, and the last throws them back', () => { const a = person(0, 2.5), back = person(0, -2), s = page('perlas', 'reef', { npcs: [a, back] }); s.tap('aim'); s.run(1.3); expect(a.got).toHaveLength(6); expect(a.total()).toBeCloseTo(force('palms', 'perlas', 'reef'), 0); expect(a.push.length).toBe(1); expect(back.got).toEqual([]); });
   it('a dome keeps harm away for a while, but not for ever', () => { const s = page('perlas', 'reef'); expect(s.f.guards(10, 5, 5)).toBe(false); s.tap('power'); s.run(0.3); expect(s.f.guards(10, 5, 5)).toBe(true); expect(s.draw()).toBeGreaterThan(0); s.run(5); expect(s.f.guards(10, 5, 5)).toBe(false); expect(s.draw()).toBe(0); });
   it('somebody an admin made tough is not hurt by anything', () => { const s = page('perlas', 'reef'); s.g.hero.heard({ may: [], on: 'perlas', form: 'reef', can: [], tough: true }); expect(s.f.guards(10, 5, 5)).toBe(true); s.g.hero.heard({ may: [], on: '', form: '', can: [], tough: true }); expect(s.f.guards(10, 5, 5), 'only as a hero').toBe(false); });

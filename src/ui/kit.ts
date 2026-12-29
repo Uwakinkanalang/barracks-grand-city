@@ -13,7 +13,7 @@ const SLOTS: Slot[] = ['fire', 'aim', 'reload', 'power', 'sight', 'grab'], /** T
 /** What a hero sees of their powers, or nothing for everybody else. */
 export function kit(g: Game): Kit | null {
   const h = g.hero, p = g.player; if (!h?.now || p.vehicle || p.interior) return null; const gun = WEAPONS[p.weapon]?.mag > 0, chips: Chip[] = [];
-  for (const key of SLOTS) { const id = h.slot(key); if (!id) continue; const q = POWERS.get(id)!, left = h.rest(id), all = (q.wait * h.tune.rest) / 100; chips.push({ id, name: q.name, key, left, part: all ? Math.min(1, left / all) : 0, dry: h.energy < (q.drain ? 3 : q.cost), on: !!g.feats?.doing(id), asleep: gun && !ANY.has(key) }); }
+  for (const key of SLOTS) { const id = h.slot(key); if (!id) continue; const q = POWERS.get(id)!, T = h.terms(id), left = T.free ? 0 : h.rest(id), all = T.wait; chips.push({ id, name: q.name, key, left, part: all ? Math.min(1, left / all) : 0, dry: h.energy < (q.drain ? 3 : T.cost), on: !!g.feats?.doing(id), asleep: gun && !ANY.has(key) }); }
   const speed = p.rush, fast = speed > 9; return { energy: h.energy / BOOK.most.energy, low: chips.some((c) => c.dry && !c.asleep), chips, mode: p.aloft ? (speed < 1.5 ? 'Hovering' : 'Flying') : p.rope ? 'Swinging' : p.clung ? 'Climbing' : fast && h.sprint && p.speed > 9 ? 'Running' : h.now.form.name, speed: fast || p.aloft ? Math.round(speed * 3.6) : 0, high: p.aloft || p.rope ? Math.max(0, Math.round(p.y - groundHeight(p.x, p.z))) : 0 };
 }
 /** The powers the buttons of a phone are for right now. */

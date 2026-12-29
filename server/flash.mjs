@@ -51,7 +51,7 @@ export function createFlash({ online, D, send, note, rank, nameOf, touch, log, w
     gone(c) { if (nowOf(c)) { c.flash = 0; write(c.id, 'off', c.id); show(c); } fresh(); },
     /** Runs with every step somebody takes. Whoever keeps going faster than they may is sent back to where that began. */
     moved(c, s) {
-      const t = Date.now(), foot = !s[9] && !s[13] && !s[16] && !c.tie && s[0] < 1500, w = c.pace; if (!foot || rank(c.id) || !w) { c.pace = foot && !rank(c.id) ? { t, x: s[0], z: s[2], y: s[1], d: 0, up: 0, hops: 0, hot: 0, ok: [s[0], s[2]] } : null; return; }
+      const t = Date.now(), foot = !s[9] && !s[13] && !s[16] && !c.tie && s[0] < 1500 && /* thrown through the air by a storm */ t - (c.flung || 0) > 3500, w = c.pace; if (!foot || rank(c.id) || !w) { c.pace = foot && !rank(c.id) ? { t, x: s[0], z: s[2], y: s[1], d: 0, up: 0, hops: 0, hot: 0, ok: [s[0], s[2]] } : null; return; }
       const d = Math.hypot(s[0] - w.x, s[2] - w.z); const rise = s[1] - w.y; w.x = s[0]; w.z = s[2]; w.y = s[1]; if (d > LEAP) w.hops++; else { w.d += d; if (rise > 0 && rise < LEAP) w.up += rise; } if (t - w.t < window) return;
       const L = FLASH.levels[nowOf(c) - 1], S = swift(c), most = Math.max(L ? L.run * 1.3 + 14 : LEGS, S?.flat || 0), high = Math.max(L ? L.run * 1.3 + 14 : RISE, S?.up || 0), secs = (t - w.t) / 1000, fast = w.d / secs > most || w.up / secs > high || w.hops > 2; w.t = t; w.d = w.up = w.hops = 0; if (!fast) { w.hot = 0; w.ok = [s[0], s[2]]; return; }
       if (++w.hot < 2) return; w.hot = 0; w.x = w.ok[0]; w.z = w.ok[1]; log(`[flash] ${nameOf(c.id)} moved faster than they may and was put back`); send(c.id, { t: 'order', do: 'put', x: w.ok[0], z: w.ok[1] });

@@ -5,11 +5,13 @@ import { PARTS, type PartName } from './people';
 
 /** What the feathers of somebody's wings look like: their colour, the shimmer of the light on them, and how large the wings are. */
 export interface Feathers { feather: number[]; sheen: number[]; size: number }
+/** Black feathers stay black: the light on them is a faint, cool grey with only a breath of the aura in it. */
+const shimmer = (aura: ArrayLike<number>) => [0.05, 0.053, 0.064].map((v, i) => v + aura[i] * 0.012);
 const coats = new WeakMap<Look, Feathers>();
-export function plumage(l: Look): Feathers { let p = coats.get(l); if (!p) coats.set(l, (p = { feather: [...l.pal.slice(44, 47)], sheen: [0.16, 0.2, 0.66].map((v, i) => v * 0.6 + l.pal[48 + i] * 0.4), size: l.print === 17 && l.weave ? 1.14 : 1 })); return p; }
+export function plumage(l: Look): Feathers { let p = coats.get(l); if (!p) coats.set(l, (p = { feather: [...l.pal.slice(44, 47)], sheen: shimmer(l.pal.slice(48, 51)), size: l.print === 17 && l.weave ? 1.14 : 1 })); return p; }
 const loose = new WeakMap<Form, Feathers>();
 /** The feathers a hero throws and sheds, which are there before the hero is dressed in them. */
-export function feathersOf(f: Form): Feathers { let p = loose.get(f); if (!p) { const s = new THREE.Color(f.aura).toArray(); loose.set(f, (p = { feather: new THREE.Color((f.wear as { cape?: string }).cape || f.second).toArray(), sheen: [0.1 + s[0] * 0.4, 0.12 + s[1] * 0.4, 0.4 + s[2] * 0.4], size: 1 })); } return p; }
+export function feathersOf(f: Form): Feathers { let p = loose.get(f); if (!p) { const s = new THREE.Color(f.aura).toArray(); loose.set(f, (p = { feather: new THREE.Color((f.wear as { cape?: string }).cape || f.second).toArray(), sheen: shimmer(s), size: 1 })); } return p; }
 /** What a form is dressed in: which pieces, the pattern painted on the suit and its variation, and a few colours that differ from the form's own four. */
 export interface Wear { parts: PartName[]; print: number; kind: number; cape?: string; hair?: string; /** Their eyes shine in the colour of their aura. */ eyes?: boolean }
 const bit = (n: PartName) => PARTS.indexOf(n), HEAD = /^(head|brows|eyes)/, HAIR = /^hair/, c = new THREE.Color(), WHITE = '#f3f0ea', RUBBER = '#141519';

@@ -178,7 +178,7 @@ Eight heroes made for this game, with 20 forms and 22 powers. Admins may be any 
 | Sinag | Fly, bolts, a great ray, a falling star, blink from place to place |
 | Anino | Shadow twins, a spinning disc, dash, blink |
 | Perlas | A storm of palm strikes, a shield dome, see people through walls, dash |
-| Uwak | Turns into a crow with wings that beat, glide and fold. Fly, throw black feathers, a wing storm that blows everyone in front away, dash, see people through walls, sense danger, twins as the Storm Flock |
+| Uwak | Turns into a crow with wings that beat, glide and fold. Fly, throw black feathers, a wing storm that hurls people and cars far away, dash (these three as often as you like, without waiting and without energy), see people through walls, sense danger, twins as the Storm Flock |
 
 **Admin**, then **Superpowers** in the menu has Flash and all heroes on one page: who has what, give, take away, switch on and off, how strong, and the history.
 

@@ -76,9 +76,9 @@ export class Streets {
   /** Shots and bangs frighten people in everyone's game. */
   din(x: number, z: number, r: number) { if (!this.g.net.on || clock() - this.quiet < 0.5 || !this.ghosts.size) return; this.quiet = clock(); this.send({ t: 'din', x: n1(x), z: n1(z), r }); }
   /** Something hit a car or a person that has to stay with the other player. */
-  wound(tag: string, n: number, vx: number, vz: number) { const w = this.wounds.get(tag); this.wounds.set(tag, w ? [w[0] + n, vx, vz] : [n, vx, vz]); }
+  wound(tag: string, n: number, vx: number, vz: number, vy = 0) { const w = this.wounds.get(tag), up = vy ? [vy] : []; this.wounds.set(tag, w ? [w[0] + n, vx, vz, ...up] : [n, vx, vz, ...up]); }
   /** The player damages a car. Afterwards it is theirs to look after, unless it has to stay where it is. */
-  strike(v: Vehicle, n: number) { if (v.ghost && !this.claim(v)) this.wound(v.tag, n, 0, 0); }
+  strike(v: Vehicle, n: number, vx = 0, vz = 0, vy = 0) { if (v.ghost && !this.claim(v)) this.wound(v.tag, n, vx, vz, vy); }
 
   // ------------------------------------------------------------ taking over
   /** From now on this game looks after it. The city has the last word: if somebody else was first, it goes to them. */
@@ -101,8 +101,8 @@ export class Streets {
         for (const [id, ...h] of m.h || []) { const q = this.helis.get(id); if (!h.length) { if (q?.mesh) g.police.ground(q.mesh); this.helis.delete(id); } else if (q) { q.path.push({ t: clock(), h }); if (q.path.length > 12) q.path.shift(); } else this.helis.set(id, { path: [{ t: clock(), h }], mesh: null }); } break;
       case 'taken': { const q = this.ghosts.get(m.id); if (q && m.by === g.net.me) this.own(q); else if (q) q.host = m.by; else if (m.by !== g.net.me) this.yield_(m.id, m.by); else if (!this.mine(m.id)) this.send({ t: 'w', x: [m.id] }); break; }
       case 'blow': {
-        const v = m.id[0] === 'c' ? g.vehicles.find((c) => c.tag === m.id && !c.remote) : null, n = m.id[0] === 'p' ? g.npcs.find((c) => c.tag === m.id && !c.ghost) : null, s = Math.hypot(m.vx, m.vz);
-        if (v) { v.hurt(m.n); if (s > 0.5) v.body.applyImpulse({ x: m.vx * v.spec.mass, y: 0, z: m.vz * v.spec.mass }, true); if (v.brain instanceof TrafficBrain) v.brain.panic = 9; } if (n) { if (s > 3) n.fling(g, m.n, m.vx, 2 + s * 0.2, m.vz, null); else n.hurt(g, m.n, null, s ? m.vx / s : 0, s ? m.vz / s : 0); } break;
+        const v = m.id[0] === '@' ? (g.player.vehicle && !g.player.vehicle.remote ? g.player.vehicle : null) : m.id[0] === 'c' ? g.vehicles.find((c) => c.tag === m.id && !c.remote) : null, n = m.id[0] === 'p' ? g.npcs.find((c) => c.tag === m.id && !c.ghost) : null, s = Math.hypot(m.vx, m.vz);
+        if (v) { v.hurt(m.n); if (s > 0.5) v.body.applyImpulse({ x: m.vx * v.spec.mass, y: (m.vy || 0) * v.spec.mass, z: m.vz * v.spec.mass }, true); if (v.brain instanceof TrafficBrain) v.brain.panic = 9; } if (n) { if (s > 3) n.fling(g, m.n, m.vx, m.vy || 2 + s * 0.2, m.vz, null); else n.hurt(g, m.n, null, s ? m.vx / s : 0, s ? m.vz / s : 0); } break;
       }
       case 'din': g.alarm(m.x, m.z, m.r, 'other'); break;
       case 'anew': this.told.clear(); break;

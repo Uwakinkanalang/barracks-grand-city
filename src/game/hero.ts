@@ -5,8 +5,8 @@ import type { Game } from './game';
 /** A 3D model somebody brought in: how tall it stands, and which of its bones is which. */
 export interface Shape { id: string; high: number; bones: Record<string, number> }
 export type Form = Omit<(typeof BOOK.heroes)[number]['forms'][number], 'wear'> & { wear: { parts: string[]; print: number; kind: number; cape?: string; hair?: string; eyes?: boolean }; adds?: string[]; model?: Shape };
-export type Hero = Omit<(typeof BOOK.heroes)[number], 'forms'> & { forms: Form[]; /** How quick they are, how hard they hit and how much of a blow gets through, in percent. */ tune?: { speed: number; damage: number; guard: number }; /** An admin's own, and which version of it. */ made?: boolean; rev?: number };
-export type Power = (typeof BOOK.powers)[number] & { dmg?: number; reach?: number; wide?: number; lasts?: number; count?: number; drain?: number; after?: number; goes?: number; /** Energy that comes in per second while it is gathered. */ more?: number };
+export type Hero = Omit<(typeof BOOK.heroes)[number], 'forms' | 'free'> & { forms: Form[]; /** Powers that cost them nothing, and the short moment between two uses of each. */ free?: Record<string, number>; /** How quick they are, how hard they hit and how much of a blow gets through, in percent. */ tune?: { speed: number; damage: number; guard: number }; /** An admin's own, and which version of it. */ made?: boolean; rev?: number };
+export type Power = (typeof BOOK.powers)[number] & { dmg?: number; reach?: number; wide?: number; lasts?: number; count?: number; drain?: number; after?: number; goes?: number; /** Energy that comes in per second while it is gathered. */ more?: number; /** How hard it throws people, and how high. */ push?: number; lift?: number };
 /** Somebody who is a hero right now. */
 export interface Guise { hero: Hero; form: Form }
 export const HEROES = [...BOOK.heroes] as Hero[], POWERS = new Map((BOOK.powers as Power[]).map((p) => [p.id, p])), PACE = BOOK.pace;
@@ -33,12 +33,14 @@ export class Heroes {
   /** The power on this button, or nothing. */
   slot(key: string) { for (const p of this.can) if (POWERS.get(p)!.key === key) return p; return ''; }
   /** Seconds until this power can be used again. */ rest(power: string) { return Math.max(0, this.rests.get(power) || 0); }
-  ready(power: string) { return this.has(power) && !this.rest(power) && this.energy >= POWERS.get(power)!.cost; }
+  /** What a power costs whoever the player is right now, how long it rests after that, and whether it is always there for them. */
+  terms(power: string) { const q = POWERS.get(power)!, own = this.now?.hero.free?.[power]; return own === undefined ? { cost: q.cost, wait: (q.wait * this.tune.rest) / 100, free: false } : { cost: 0, wait: own, free: true }; }
+  ready(power: string) { return this.has(power) && !this.rest(power) && this.energy >= this.terms(power).cost; }
   tick(dt: number) { this.energy = Math.min(BOOK.most.energy, this.energy + (BOOK.refill + this.extra) * (this.tune.energy / 100) * dt); for (const [p, s] of this.rests) if (s <= dt) this.rests.delete(p); else this.rests.set(p, s - dt); }
   /** Use a power, here, towards a spot or at another player. Gives back whether there was enough energy for it. The city checks the same thing. */
   spend(power: string, at?: { x: number; y: number; z: number }, to?: string) {
-    if (!this.has(power) || this.rest(power)) return false; const g = this.g, q = POWERS.get(power)!; if (this.energy < q.cost) { if (!this.rest('')) { this.rests.set('', 2.5); g.hud.toast('Not enough energy yet'); g.audio.dry(); } return false; }
-    this.energy -= q.cost; if (q.wait) this.rests.set(power, (q.wait * this.tune.rest) / 100); g.net.send({ t: 'power', p: power, ...(at && { x: at.x, y: at.y, z: at.z }), ...(to && { to }) }); return true;
+    if (!this.has(power) || this.rest(power)) return false; const g = this.g, q = this.terms(power); if (this.energy < q.cost) { if (!this.rest('')) { this.rests.set('', 2.5); g.hud.toast('Not enough energy yet'); g.audio.dry(); } return false; }
+    this.energy -= q.cost; if (q.wait) this.rests.set(power, q.wait); g.net.send({ t: 'power', p: power, ...(at && { x: at.x, y: at.y, z: at.z }), ...(to && { to }) }); return true;
   }
   /** Keep something going that takes energy all the time. */
   drain(power: string, dt: number) { const n = (POWERS.get(power)!.drain || 0) * dt; if (!this.has(power) || this.energy < n + 0.5) return false; this.energy -= n; return true; }
