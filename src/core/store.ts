@@ -18,6 +18,8 @@ export interface Appearance {
   body?: number[];
   /** Color of the eyes. */
   eyes?: string;
+  /** The face, hair and earring that were made for one person, see `star` in src/render/characters.ts. Switched off by them: false. Never decided: left out. */
+  sign?: boolean;
 }
 export interface GarageCar { model: string; color: string; engine: number; brakes: number; armor: number }
 export interface WeaponState { mag: number; ammo: number }

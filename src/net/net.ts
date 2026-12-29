@@ -15,7 +15,7 @@ import type { Vehicle } from '../game/vehicle';
 import { packAct, unpackAct } from '../render/boarding';
 import { hoopOf, hoopWord } from '../render/ballplay';
 import { DODGE, MOVES, REEL, type Move } from '../render/moves';
-import { REPOSE, Rig, lookFrom, type Look, type Stance } from '../render/characters';
+import { REPOSE, Rig, lookFrom, comesAs, star, type Look, type Stance } from '../render/characters';
 import { heroLook } from '../render/herolook';
 import { VEHICLES } from '../render/vehicles';
 import { vault } from '../render/avatars';
@@ -111,7 +111,7 @@ export class Net {
     return new Promise((res) => {
       let ws: WebSocket; try { ws = new WebSocket(this.url); } catch { return res('That address does not look right.'); } this.ws = ws; this.status = 'Connecting'; const again = this.tries > 0, slow = setTimeout(() => ws.close(), 7000);
       ws.onopen = () => { const s = profile.getState(); this.told = ''; ws.send(JSON.stringify({ t: 'hello', v: LIFE.protocol, name: settings.getState().name, ...(account.on ? {} : { token: playerToken() }), ...(account.on && !again && !this.fresh ? {} : { look: s.look, homes: s.homes, biz: this.biz(), stay: this.g.hotel?.card ?? null }) })); };
-      ws.onmessage = (e) => { let m; try { m = JSON.parse(e.data); } catch { return; } if (this.ws !== ws || !m) return; if (m.t === 'welcome') { clearTimeout(slow); this.on = true; this.tries = 0; this.status = ''; if (m.acct) this.unpack(m, again); this.handle(m); res(''); } else if (this.on) this.handle(m); };
+      ws.onmessage = (e) => { let m; try { m = JSON.parse(e.data); } catch { return; } if (this.ws !== ws || !m) return; if (m.t === 'welcome') { clearTimeout(slow); this.on = true; this.tries = 0; this.status = ''; if (m.acct) this.unpack(m, again); star.mine = m.star === true; { const was = profile.getState().look, look = comesAs(was, star.mine, !!m.acct); if (look !== was) { profile.setState({ look }); this.g.player.refreshLook(); } } this.handle(m); res(''); } else if (this.on) this.handle(m); };
       ws.onclose = (e) => { clearTimeout(slow); if (this.ws !== ws) return res('Stopped.'); this.ws = null; const was = this.on; this.clear(); if (!was && !this.tries) { this.status = ''; return res(e.reason || 'No answer. Check the address and that the server is running.'); } res('lost'); if (e.code >= 4000 && e.code < 5000) { this.status = ''; this.tries = 0; this.g.lostCity(e.reason || 'The city closed your connection.'); return; } if (this.tries++ >= 10) { this.status = ''; this.tries = 0; this.g.lostCity('The connection to the city was lost.'); return; } if (this.tries === 1) this.g.hud.toast('Connection lost. Trying to reconnect', 'warn'); this.status = 'Reconnecting'; this.retry = Math.min(12, 1.5 * 2 ** (this.tries - 1)); };
     });
   }

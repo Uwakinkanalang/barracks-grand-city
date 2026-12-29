@@ -4,13 +4,13 @@ import { smin } from './sdf.mjs';
 const { sqrt, abs, floor, max, min } = Math, known = new Map();
 /** One head, 0 masculine and 1 feminine: a mesh with its place on the baked skin, and the edges of the lids. Points that belong to the inside of an eye or a nostril have hem 0. */
 export function gnm(dir, k) {
-  if (!dir) throw new Error('The heads are made in steps, see the top of tools/faces.py'); if (known.has(k)) return known.get(k);
+  if (!dir) throw new Error('The heads are made in steps, see the top of tools/faces.py'); const id = dir + k; if (known.has(id)) return known.get(id);
   const J = JSON.parse(fs.readFileSync(dir + '/heads.json', 'utf8')), raw = fs.readFileSync(dir + '/heads.f32'), F = new Float32Array(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.length)), n = J.n, at = k * n * 7, inner = new Set(J.inner);
   // A point that lies on two places of the flat skin becomes two points.
   const ids = new Map(), from = [], uv = [], corner = J.quads.map((v, i) => { const key = v + ':' + J.uv[i * 2] + ':' + J.uv[i * 2 + 1]; if (!ids.has(key)) { ids.set(key, from.length); from.push(v); uv.push(J.uv[i * 2], J.uv[i * 2 + 1]); } return ids.get(key); });
   const take = (off, w) => { const o = new Float32Array(from.length * w); from.forEach((v, i) => { for (let c = 0; c < w; c++) o[i * w + c] = F[at + off + v * w + c]; }); return o; }, idx = new Uint32Array((corner.length / 4) * 6), pos = take(0, 3), P = (c) => pos.subarray(c * 3, c * 3 + 3), far = (a, b) => (P(a)[0] - P(b)[0]) ** 2 + (P(a)[1] - P(b)[1]) ** 2 + (P(a)[2] - P(b)[2]) ** 2;
   for (let q = 0; q < corner.length / 4; q++) { const [a, b, c, d] = corner.slice(q * 4, q * 4 + 4); idx.set(far(a, c) <= far(b, d) ? [a, b, c, a, c, d] : [a, b, d, b, c, d], q * 6); } // the shorter way across
-  const out = { mesh: { pos, nor: take(n * 3, 3), ao: take(n * 6, 1), idx, c: new Float32Array(uv), hem: Float32Array.from(from, (v) => (inner.has(v) ? 0 : 1)) }, rims: J.rims[k] }; known.set(k, out); return out;
+  const out = { mesh: { pos, nor: take(n * 3, 3), ao: take(n * 6, 1), idx, c: new Float32Array(uv), hem: Float32Array.from(from, (v) => (inner.has(v) ? 0 : 1)) }, rims: J.rims[k] }; known.set(id, out); return out;
 }
 /** How far something is from the skin of a head, measured from the nearest points of it. Negative inside. */
 export function closest(head) {

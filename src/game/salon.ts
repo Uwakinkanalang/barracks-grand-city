@@ -25,7 +25,7 @@ export class Salon {
   open() { this.g.menus.panel(this.panel()); }
   panel(): Panel {
     const g = this.g, sell = (price: number, look: Partial<Appearance>, said: string) => { if (!spend(price)) { g.audio.ui('bad'); return 'Not enough money'; } profile.setState((s) => ({ look: { ...s.look, ...look } })); g.player.refreshLook(); g.audio.ui('buy'); this.snip = 1.6; const p = g.player; g.fx.dust(p.x, p.y + 1.2, p.z, 5, [0.12, 0.1, 0.09], 0.5, 0.05); saveGame(); return said; };
-    return { title: 'Haircut and color', fit: true, sub: 'Pick one to see it on you. Drag to look around your head.', rows: () => { const L = profile.getState().look; return [
+    return { title: 'Haircut and color', fit: true, sub: 'Pick one to see it on you. Drag to look around your head.', rows: () => { const L = profile.getState().look; return L.sign ? [{ label: 'Your own hair', price: 'Yours', on: true, note: 'It belongs to your own face. Switch that off in a wardrobe to get another cut' }] : [
       ...HAIR_NAMES.map((n, i): Row => (L.hair === i ? { label: n, on: true, price: 'Yours' } : { label: n, price: money(CUT), look: { hair: i }, buy: `Cut it for ${money(CUT)}`, act: () => sell(CUT, { hair: i }, `${n}. It suits you`) })),
       ...HAIR_COLORS.map((c, i): Row => (L.hairColor === c ? { label: SHADES[i], swatch: c, on: true, price: 'Yours' } : { label: SHADES[i], swatch: c, price: money(DYE), look: { hairColor: c }, buy: `Color it for ${money(DYE)}`, act: () => sell(DYE, { hairColor: c }, `${SHADES[i]}. Nobody will miss you now`) })) ]; } };
   }

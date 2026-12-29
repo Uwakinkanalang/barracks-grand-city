@@ -1,7 +1,7 @@
 import { account, profile, settings, type Appearance } from '../core/store';
 import { partAt } from '../game/mirror';
 import type { Game } from '../game/game';
-import { ACC_NAMES, HAIR_COLORS, HAIR_NAMES, OUTFITS, accessorize, dress, owns } from '../render/characters';
+import { ACC_NAMES, HAIR_COLORS, HAIR_NAMES, accessorize, dress, star, wardrobeOf } from '../render/characters';
 import { BODY, EYE_COLORS, SLIDERS, buildOf, plain } from '../render/faces';
 import { FIGURE, GROUPS, TONES, chance, type Part, type Tab } from './parts';
 
@@ -31,16 +31,17 @@ export function creator(g: Game, go: () => void, back: () => void) {
   };
   const draw = (top = false) => {
     const L = look(), sc = body.scrollTop, had = (document.activeElement as HTMLElement | null)?.closest('.body') ? [...body.querySelectorAll('button,input')].indexOf(document.activeElement!) : -1; let none: HTMLElement | null = null; body.replaceChildren(); e.querySelectorAll('.tabs button').forEach((b, i) => { const on = TABS[i][0] === tab; b.classList.toggle('on', on); b.setAttribute('aria-selected', String(on)); });
-    if (tab === 'body') {
+    const own = !!L.sign && star.mine, which = () => { if (star.mine) pick('Face and hair', [['Your own', own, () => set({ sign: true })], ['One you make here', !own, () => set({ sign: false })]]); };
+    if (own && (tab === 'face' || tab === 'hair')) which(); else if (tab === 'body') {
       if (account.named) { const n = h('<p class="named">Other players see <b></b>, your name in the Barracks server.</p>'); n.querySelector('b')!.textContent = account.name; body.append(n); } else { const l = h('<label class="join">Name other players see<input maxlength="16" autocomplete="off" spellcheck="false"></label>'), i = l.querySelector('input')!; i.value = name; i.oninput = () => { name = i.value; msg.textContent = ''; }; i.onkeydown = (q) => { if (q.key === 'Enter') { q.preventDefault(); done(); } }; body.append(l); }
-      pick('Body', [['Masculine', L.gender === 0, () => set({ gender: 0 })], ['Feminine', L.gender === 1, () => set({ gender: 1 })]]); colors('Skin', TONES, L.skin, (c) => set({ skin: c })); title('Shape');
+      which(); if (!own) pick('Body', [['Masculine', L.gender === 0, () => set({ gender: 0 })], ['Feminine', L.gender === 1, () => set({ gender: 1 })]]); if (!own) colors('Skin', TONES, L.skin, (c) => set({ skin: c })); title('Shape');
       none = dials(FIGURE, (id) => buildOf(look().body)[BODY.indexOf(id as never)], (id, v) => { const b = buildOf(look().body); b[BODY.indexOf(id as never)] = v; figure(b, false); }, () => set({ body: undefined }));
     } else if (tab === 'face') {
-      pick('', [['Faces', part === 'faces', () => open('face')], ...GROUPS.map((q): [string, boolean, () => void] => [q.name, part === q.id, () => open('face', q.id)])]); const q = GROUPS.find((x) => x.id === part);
+      which(); pick('', [['Faces', part === 'faces', () => open('face')], ...GROUPS.map((q): [string, boolean, () => void] => [q.name, part === q.id, () => open('face', q.id)])]); const q = GROUPS.find((x) => x.id === part);
       if (!q) faces(); else { title(q.name); none = dials(q.dials, (id) => face()[1 + SLIDERS.indexOf(id as never)], (id, v) => { const f = face(); f[1 + SLIDERS.indexOf(id as never)] = v; shape(f, false); }, () => { const f = face(); for (const [id] of q.dials) f[1 + SLIDERS.indexOf(id)] = 0; shape(f, true); }); } if (!q || q.id === 'eyes') colors('Eye color', EYE_COLORS, L.eyes, (c) => set({ eyes: c }));
-    } else if (tab === 'hair') { pick('Hair', HAIR_NAMES.map((n, i) => [n, L.hair === i, () => set({ hair: i })])); colors('Hair color', HAIR_COLORS, L.hairColor, (c) => set({ hairColor: c })); }
-    else { pick('Outfit', OUTFITS.filter((o) => owns(profile.getState(), o)).map((o) => [o.name, L.outfit === o.id, () => set(dress(L, o.id))])); pick('Accessories', ACC_NAMES.map((n, i) => [n, !!(L.accessory & (1 << i)), () => set({ accessory: accessorize(L.accessory, i) })])); }
-    const more = h('<div class="more"></div>'), dice = h(`<button class="btn alt small cut">${WORD[tab]}</button>`); dice.onclick = () => { const was = look(); set(chance(tab, was, OUTFITS.filter((o) => owns(profile.getState(), o)).map((o) => o.id)), true); undo = was; draw(); }; more.append(dice); if (undo) { const b = h('<button class="btn alt small cut">Undo</button>'), was = undo; b.onclick = () => { profile.setState({ look: was }); set({}); }; more.append(b); } if (none) more.append(none); body.append(more);
+    } else if (tab === 'hair') { which(); pick('Hair', HAIR_NAMES.map((n, i) => [n, L.hair === i, () => set({ hair: i })])); colors('Hair color', HAIR_COLORS, L.hairColor, (c) => set({ hairColor: c })); }
+    else { pick('Outfit', wardrobeOf(profile.getState()).map((o) => [o.name, L.outfit === o.id, () => set(dress(L, o.id))])); pick('Accessories', ACC_NAMES.map((n, i) => [n, !!(L.accessory & (1 << i)), () => set({ accessory: accessorize(L.accessory, i) })])); }
+    const more = h('<div class="more"></div>'), dice = h(`<button class="btn alt small cut">${WORD[tab]}</button>`); dice.onclick = () => { const was = look(); set(chance(tab, was, wardrobeOf(profile.getState()).map((o) => o.id)), true); undo = was; draw(); }; if (!own || tab === 'clothes') more.append(dice); if (undo) { const b = h('<button class="btn alt small cut">Undo</button>'), was = undo; b.onclick = () => { profile.setState({ look: was }); set({}); }; more.append(b); } if (none) more.append(none); body.append(more);
     body.scrollTop = top ? 0 : sc; if (had >= 0) body.querySelectorAll<HTMLElement>('button,input')[had]?.focus({ preventScroll: true });
   };
   for (const [id, n] of TABS) { const b = h(`<button role="tab">${n}</button>`); b.onclick = () => open(id); e.querySelector('.tabs')!.append(b); }

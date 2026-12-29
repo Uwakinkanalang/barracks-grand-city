@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { unsqueeze } from '../src/render/squeeze';
 import { ACC_NAMES, HAIR_COLORS, OUTFITS, WRAP, dress, lookFrom, owns, starter, wearing } from '../src/render/characters';
-import { COSTUME_PARTS, HERO_PARTS, PARTS, PeopleMeshes, loadPeople, loadWardrobe } from '../src/render/people';
+import { COSTUME_PARTS, HERO_PARTS, SIGNATURE_PARTS, PARTS, PeopleMeshes, loadPeople, loadWardrobe } from '../src/render/people';
 import * as THREE from 'three';
 import { newProfile } from '../src/core/store';
 // @ts-ignore: plain JavaScript, shared with the server
@@ -17,7 +17,7 @@ const from = async (n: string, load: (url: string) => Promise<void>) => { const 
 describe('the costumes come in a file of their own', () => {
   it('nobody has to wait for them before playing: the first download has none of their models', async () => {
     const names = async (n: string) => Object.keys((await unsqueeze<{ items: object }>(bin(n))).head.items), first = await names('people'), later = await names('wardrobe');
-    expect(later.sort()).toEqual([...COSTUME_PARTS].sort()); for (const n of COSTUME_PARTS) expect(first).not.toContain(n); for (const n of PARTS) expect(first.includes(n) || later.includes(n) || HERO_PARTS.has(n), n).toBe(true); for (const n of HERO_PARTS) expect(first.includes(n) || later.includes(n), n).toBe(false); expect(bin('wardrobe').byteLength).toBeLessThan(4 * 1048576);
+    expect(later.sort()).toEqual([...COSTUME_PARTS].sort()); for (const n of COSTUME_PARTS) expect(first).not.toContain(n); for (const n of PARTS) expect(first.includes(n) || later.includes(n) || HERO_PARTS.has(n) || SIGNATURE_PARTS.has(n), n).toBe(true); for (const n of [...HERO_PARTS, ...SIGNATURE_PARTS]) expect(first.includes(n) || later.includes(n), n).toBe(false); expect(bin('wardrobe').byteLength).toBeLessThan(4 * 1048576);
   });
   it('until they arrive, whoever wears one is drawn in ordinary clothes', () => {
     for (const id of COSTUMES) for (const gender of [0, 1] as const) { const look = lookFrom({ ...base, ...dress(base, id), gender }), names = (l: { parts: number[] }) => l.parts.map((p) => PARTS[p] as string); expect(names(look).some((n) => COSTUME_PARTS.has(n as never))).toBe(true); expect(look.spare, id).toBeTruthy(); expect(names(look.spare!).filter((n) => COSTUME_PARTS.has(n as never))).toEqual([]); expect(look.spare!.gender).toBe(gender); expect(look.spare!.print, 'no costume pattern').toBeLessThan(6); }
