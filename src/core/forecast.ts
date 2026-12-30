@@ -16,6 +16,6 @@ export const weatherNow = () => order.weather ?? weatherIn(Math.floor(cityTime()
 const WARM: Record<Weather, number> = { clear: 0, cloudy: -2, rain: -4, storm: -5, fog: -3 };
 export const degrees = (w: Weather, hour: number) => Math.round(27.5 + 4.5 * Math.cos(((hour - 14.5) / 24) * Math.PI * 2) + WARM[w]);
 export interface Outlook { weather: Weather; hour: number; /** Minutes from now, outside the game. */ minutes: number; temp: number }
-export function forecast(now: number, hour: number, n: number): Outlook[] {
-  const s = Math.floor(now / SLOT_MS); return Array.from({ length: n }, (_, i) => { const minutes = i ? ((s + i) * SLOT_MS - now) / 60000 : 0, h = (hour + minutes) % 24, weather = order.weather ?? weatherIn(s + i); return { weather, hour: h, minutes, temp: degrees(weather, h) }; });
+export function forecast(now: number, hour: number, n: number, rate = 1): Outlook[] {
+  const s = Math.floor(now / SLOT_MS); return Array.from({ length: n }, (_, i) => { const minutes = i ? ((s + i) * SLOT_MS - now) / 60000 : 0, h = (hour + minutes * rate) % 24, weather = order.weather ?? weatherIn(s + i); return { weather, hour: h, minutes, temp: degrees(weather, h) }; });
 }
