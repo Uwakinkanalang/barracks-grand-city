@@ -47,6 +47,8 @@ export const coin = { sign: '₱' };
 export const money = (n: number) => (n < 0 ? '-' : '') + coin.sign + Math.floor(Math.abs(n)).toLocaleString('en-US');
 /** The hour of the day in the Philippines (UTC+8, no summer time), whatever the player's own clock is set to. */
 export const phHour = (now: number) => (((now / 3600000 + 8) % 24) + 24) % 24;
+/** The same time the way people say it: 3:25 AM. */
+export const clock12 = (h: number) => { const [hh, mm] = clockText(h).split(':'); return `${+hh % 12 || 12}:${mm} ${+hh < 12 ? 'AM' : 'PM'}`; };
 export const clockText = (h: number) => {
   const hh = Math.floor(h) % 24, mm = Math.floor((h % 1) * 60);
   return `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
