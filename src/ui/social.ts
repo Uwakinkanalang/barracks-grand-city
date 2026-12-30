@@ -26,6 +26,12 @@ export class SocialHud {
   private mine(i: number) {
     const g = this.g, p = g.player, v = p.vehicle; if (!settings.getState().tags || g.mode !== 'play' || !p.alive || p.aiming || g.phone.lens || g.cam.first || p.rig.stance === 'asleep') return false; /* in a shared bed the two names would cover each other */ const name = g.net.people.get(g.net.me)?.name || settings.getState().name || 'You'; if (p.guest) { const c = g.me(); return this.tag(i, name, 'me', p.hp, c.x, tagOver(p.guest.v, p.guest.n), c.z); } return this.tag(i, name, 'me', p.hp, p.pos.x, v && v.spec.kind !== 'moto' ? v.pos.y + v.spec.ht + 0.3 : crown(p.rig, p.pos.y, p.look.scale), p.pos.z);
   }
+  /** The names of the pets close by. The player's own goes with the setting for their own name. */
+  private petNames(i: number) {
+    const g = this.g, p = g.player; if (g.mode !== 'play' || g.phone.lens) return i; const c = g.cam.cam.position, own = settings.getState().tags && !g.cam.first;
+    for (const q of g.pets.all()) { if (q.size < 0.5 || q.pet.id.startsWith('shop') || q.pet.id.startsWith('try') || (q === g.pets.mine && !own)) continue; const d = Math.hypot(q.x - c.x, q.z - c.z); if (d > 25) continue; if (!p.interior && d > 6 && !g.nav.clear(c.x, c.z, q.x, q.z)) continue; if (this.tag(i, q.pet.name, 'pet', -1, q.x, q.y + q.long * 0.75 + 0.2, q.z)) i++; }
+    return i;
+  }
   reply(yes: boolean) { const a = this.g.net.asks[0]; if (a) this.g.net.answer(a, yes); }
   /** Everything that was said, oldest first, with the newest in view unless the player has scrolled back. */
   private tell(end: boolean) {
@@ -42,6 +48,7 @@ export class SocialHud {
     const g = this.g, N = g.net, m = g.kitchen.meter || (g.kitchen.open ? null : g.tasks.meter), a = N.asks[0]; this.meter.classList.toggle('on', !!m); if (m) { const [b, t, s] = this.meter.children as unknown as HTMLElement[], [bar, z] = t.children as unknown as HTMLElement[]; b.textContent = m.label; t.style.display = m.secs < 0 && m.at < 0 ? 'none' : ''; z.style.display = m.at >= 0 ? '' : 'none'; if (m.at >= 0) { bar.className = 'pin'; bar.style.transform = ''; bar.style.left = `${m.at * 100}%`; const Z = band(); z.style.left = `${(m.zone - Z) * 100}%`; z.style.width = `${Z * 200}%`; z.className = Math.abs(m.at - m.zone) < Z ? 'hot' : ''; } else { bar.className = ''; bar.style.left = ''; bar.style.transform = `scaleX(${Math.max(0, m.secs)})`; } this.meter.classList.toggle('ok', m.flash > 0 && m.good); this.meter.classList.toggle('miss', m.flash > 0 && !m.good); s.textContent = m.of ? `${m.n} of ${m.of}  ·  press ${g.input.device === 'pad' ? 'X' : g.input.touch.on ? 'here' : 'E'} inside the band` : m.secs < 0 ? `Press ${g.input.device === 'pad' ? 'X' : g.input.touch.on ? 'here' : 'E'}` : ''; }
     const key = a ? a.id : ''; if (key !== this.shown) { this.shown = key; this.card.classList.toggle('on', !!a); if (a) this.card.firstElementChild!.textContent = g.life.asking(a); } const n = N.on ? N.others.length + 1 : 0; this.badge.textContent = N.on ? `${n} online` : N.status; this.badge.style.display = N.on || N.status ? '' : 'none'; let i = 0; if (this.mine(0)) i = 1;
     if (N.on) { const c = g.cam.cam, here = N.here; for (const r of N.remotes.values()) { if (r.inst !== here) continue; const d = Math.hypot(r.x - c.position.x, r.z - c.position.z); if (d > 70) continue; if (!g.player.interior && d > 6 && !g.nav.clear(c.position.x, c.position.z, r.x, r.z)) continue; const R = r.car, G = g.lifts.of(r.id); if (this.tag(i, r.quiet > 6 ? `${r.name} (away)` : r.name, N.book.friends.includes(r.id) ? 'pal' : '', r.hp, r.x, G ? tagOver(G.v, G.n) : R && R.spec.kind !== 'moto' ? r.y + R.spec.ht + 0.3 : R ? r.y + 1.95 : crown(r.rig, r.y, r.look.scale), r.z)) i++; } }
+    i = this.petNames(i);
     for (; i < this.pool.length; i++) this.pool[i].style.display = 'none';
   }
 }
