@@ -45,6 +45,8 @@ export const esc = (s: string) => s.replace(/[&<>"']/g, (c) => '&#' + c.charCode
 /** The sign in front of amounts. Bcash and game money are both counted in pesos. */
 export const coin = { sign: '₱' };
 export const money = (n: number) => (n < 0 ? '-' : '') + coin.sign + Math.floor(Math.abs(n)).toLocaleString('en-US');
+/** The hour of the day in the Philippines (UTC+8, no summer time), whatever the player's own clock is set to. */
+export const phHour = (now: number) => (((now / 3600000 + 8) % 24) + 24) % 24;
 export const clockText = (h: number) => {
   const hh = Math.floor(h) % 24, mm = Math.floor((h % 1) * 60);
   return `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
