@@ -21,7 +21,7 @@ export const filled = (i: number) => ((Math.imul(i + 1, 0x9e3779b1) >>> 0) / 429
 export class Traffic {
   maxCars = 16; maxPeds = 30; private slotCar = new Map<number, Vehicle>(); private slotCool = new Map<number, number>(); private tick = 0; private pt = 0; private swap = 0; /** Parked cars that were moved or damaged, by the spot they came from. */ private loose = new Map<number, Vehicle>();
   constructor(private g: Game) {}
-  density() { const h = this.g.hour; return h < 5 ? 0.42 : h < 7 ? 0.7 : h < 20 ? 1 : h < 23 ? 0.85 : 0.55; }
+  density() { const h = this.g.daytime ?? this.g.hour; return h < 5 ? 0.42 : h < 7 ? 0.7 : h < 20 ? 1 : h < 23 ? 0.85 : 0.55; }
   update(dt: number) {
     const g = this.g, p = g.player; if (p.interior) return; if ((this.tick -= dt) < 0) { this.tick = 0.22; this.cars(); this.parked(); } if ((this.pt -= dt) < 0) { this.pt = 0.16; this.peds(); }
   }
