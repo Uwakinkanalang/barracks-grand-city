@@ -134,3 +134,10 @@ body.phone-out #touch .b{display:none}body.touch .phone{width:306px;right:calc(8
 #touch button.dry svg{opacity:.38}#touch button.live{border-color:var(--amber);background:rgba(255,176,32,.45)}#touch button[data-icon^="p:"]::before{content:'';position:absolute;inset:0;border-radius:50%;background:conic-gradient(rgba(12,11,8,.74) calc(var(--rest,0)*1turn),transparent 0)}#touch button[data-icon^="p:"] svg{position:relative}
 .lock{position:absolute;left:0;top:0;pointer-events:none}.lock[hidden]{display:none}.lock i{position:absolute;width:26%;height:26%;border:0 solid #ff7a4a;filter:drop-shadow(0 0 2px #000)}.lock i:nth-child(1){left:0;top:0;border-width:3px 0 0 3px}.lock i:nth-child(2){right:0;top:0;border-width:3px 3px 0 0}.lock i:nth-child(3){left:0;bottom:0;border-width:0 0 3px 3px}.lock i:nth-child(4){right:0;bottom:0;border-width:0 3px 3px 0}
 @media (max-aspect-ratio:1/1){body.touch .gun{left:calc(16px + var(--sl));bottom:calc(166px + var(--sb));max-width:158px}body.touch .gun b+span{display:block;margin:2px 0 0}body.touch .bars{width:136px}}
+/* mouse and keyboard: a round map at the top left, with the weapon, bars and money stacked at the top right */
+body:not(.touch) .map{left:calc(22px + var(--sl));right:auto;top:calc(20px + var(--st));width:212px}body:not(.touch) .map .frame{clip-path:none;border-radius:50%;background:#0c0c0c;padding:6px}body:not(.touch) .map .frame canvas{width:200px;height:200px;clip-path:none;border-radius:50%}
+body:not(.touch) .gun{top:calc(108px + var(--st));bottom:auto;right:calc(22px + var(--sr))}
+body:not(.touch) .bars{left:auto;right:calc(22px + var(--sr));bottom:auto;top:calc(178px + var(--st));width:220px}
+body:not(.touch) .money{left:auto;right:calc(22px + var(--sr));top:calc(20px + var(--st));min-width:220px;box-sizing:border-box;text-align:right;justify-content:end;border-left:0;border-right:4px solid var(--amber)}
+body:not(.touch) .heat{top:calc(240px + var(--st))}body:not(.touch) .toasts{top:calc(240px + var(--st))}
+body:not(.touch) .goal{top:calc(248px + var(--st))}
