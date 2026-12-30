@@ -1,6 +1,6 @@
 import { RINGTONES, STATIONS } from '../core/audio';
 import { cityTime, forecast, type Weather } from '../core/forecast';
-import { clamp01, clockText, coin, money } from '../core/math';
+import { clamp01, clock12, clockText, coin, money } from '../core/math';
 import { PETS, type Pet } from '../../server/pets.mjs';
 import { profile, saveGame, settings, type Plugin } from '../core/store';
 import { SITS_A_DAY, bankNote, calm, freshLegs, homeOf } from '../game/economy';
@@ -69,7 +69,7 @@ export class PhoneUi {
   }
   press() { const e = document.activeElement as HTMLElement; if (this.body.contains(e)) e.click(); }
   /** Once a second: distances, health and the clock move on. Never under a finger, and never while something is being typed. */
-  tick() { if (this.held || this.p.lens) return; if (document.activeElement instanceof HTMLInputElement && this.body.contains(document.activeElement)) { const t = this.body.querySelector('header time'); if (t) t.textContent = clockText(this.g.daytime); return; } this.draw(); }
+  tick() { if (this.held || this.p.lens) return; if (document.activeElement instanceof HTMLInputElement && this.body.contains(document.activeElement)) { const t = this.body.querySelector('header time'); if (t) t.textContent = clock12(this.g.daytime); return; } this.draw(); }
   draw(fresh = false) {
     if (!this.p.open) return; const t = this.top, F = this.p.prefs, view = t ? this.screen(t.app, t.arg) : this.home(); this.root.classList.toggle('large', F.plugins.large); this.root.classList.toggle('home', !t); const html = view.outerHTML; if (!fresh && html === this.painted) return; this.painted = html;
     const old = this.body.querySelector('.scroll'), y = old?.scrollTop || 0, all = () => [...this.body.querySelectorAll<HTMLElement>('button,input')], i = all().indexOf(document.activeElement as HTMLElement), typed = document.activeElement instanceof HTMLInputElement && this.body.contains(document.activeElement) ? document.activeElement.selectionStart : null; this.body.replaceChildren(view); const now = this.body.querySelector('.scroll'), end = now?.classList.contains('end');
@@ -79,7 +79,7 @@ export class PhoneUi {
   // ------------------------------------------------------------ building blocks
   private tile(app: AppId) { const i = raw('tile', ICON[app]); i.style.background = TINT[app]; return i; }
   private face(id: string) { const N = this.g.net, n = N.nameOf(id), e = el('i', 'face' + (N.people.get(id)?.on ? ' on' : ''), (n.match(/[\p{L}\p{N}]/u)?.[0] || [...n][0] || '').toUpperCase()); let h = 7; for (const c of id + n) h = (h * 31 + c.charCodeAt(0)) >>> 0; e.style.background = ['#35c2b0', '#ffb020', '#ff7a55', '#c79bff', '#6fb7ff', '#a5dc86', '#ff6a9a'][h % 7]; return e; }
-  private app(title: string, kids: Kid[], end?: Kid, stick = false) { const b = btn('bk', () => this.back()); b.innerHTML = G.back; b.setAttribute('aria-label', 'Back'); return el('div', 'app', el('header', '', b, el('h2', '', title), el('time', '', clockText(this.g.daytime))), el('div', 'scroll' + (stick ? ' end' : ''), ...kids), end); }
+  private app(title: string, kids: Kid[], end?: Kid, stick = false) { const b = btn('bk', () => this.back()); b.innerHTML = G.back; b.setAttribute('aria-label', 'Back'); return el('div', 'app', el('header', '', b, el('h2', '', title), el('time', '', clock12(this.g.daytime))), el('div', 'scroll' + (stick ? ' end' : ''), ...kids), end); }
   private list(items: Item[]) { return el('div', 'list', ...items.map((r) => { const b = btn('it' + (r.on ? ' on' : ''), () => r.act?.(), r.icon || null, el('span', '', el('b', '', r.label), r.note ? el('small', '', r.note) : null), r.dot ? el('em', '', String(r.dot)) : null, r.side ? el('u', '', r.side) : null); b.disabled = !!r.off || !r.act; if (r.off) b.classList.add('off'); if (r.tint) b.style.setProperty('--c', r.tint); return b; })); }
   private h(t: string) { return el('h3', '', t); }
   private bar(label: string, v: number, color: string, side = String(Math.round(v))) { const i = el('i'); i.style.transform = `scaleX(${clamp01(v / 100)})`; i.style.background = color; return el('div', 'gauge', el('span', '', label), el('b', '', side), el('div', '', i)); }
@@ -97,7 +97,7 @@ export class PhoneUi {
     const grid = el('div', 'grid', ...APPS.map(([id, name], i) => { const b = btn('ic', () => this.go(id), this.tile(id), el('span', '', name)); if (!i) b.dataset.focus = ''; const k = badge[id]; if (k) b.append(el('em', '', k > 9 ? '9+' : String(k))); return b; }));
     const quick = el('div', 'quick'); if (F.plugins.torch) quick.append(this.toggle(G.torch, p.torch ? 'Light on' : 'Light off', p.torch, () => { p.torch = !p.torch; g.audio.ui('move'); this.draw(); })); quick.append(this.toggle(F.quiet ? G.quiet : G.bell, F.quiet ? 'Silent' : 'Sound on', !F.quiet, () => { g.audio.ui('move'); p.set({ quiet: !F.quiet }); }));
     const off = btn('off2', () => p.close()); off.innerHTML = G.down; off.setAttribute('aria-label', 'Put the phone away');
-    const e = el('div', 'hs', el('div', 'status', el('span', '', N.on ? 'Grand Mobile' : 'No signal'), el('b', '', clockText(g.daytime)), el('span', '', `Day ${s.day}`), off), el('div', 'clk', clockText(g.daytime)), ...widgets, grid, quick); e.style.background = pic ? `linear-gradient(rgba(12,11,9,.25),rgba(12,11,9,.55)),url("${pic.src}") center/cover` : (WALLS[F.wall] || WALLS[0])[1]; return e;
+    const e = el('div', 'hs', el('div', 'status', el('span', '', N.on ? 'Grand Mobile' : 'No signal'), el('b', '', clock12(g.daytime)), el('span', '', `Day ${s.day}`), off), el('div', 'clk', clock12(g.daytime)), ...widgets, grid, quick); e.style.background = pic ? `linear-gradient(rgba(12,11,9,.25),rgba(12,11,9,.55)),url("${pic.src}") center/cover` : (WALLS[F.wall] || WALLS[0])[1]; return e;
   }
   private toggle(icon: string, label: string, on: boolean, f: () => void) { const b = btn('tog' + (on ? ' on' : ''), f, raw('', icon), label); b.setAttribute('aria-pressed', String(on)); return b; }
   private screen(app: AppId, arg: string): HTMLElement { switch (app) { case 'contacts': return arg.startsWith('job:') ? this.giver(arg.slice(4)) : arg ? this.person(arg) : this.contacts(); case 'messages': return arg ? this.thread(arg) : this.threads(); case 'photos': return arg ? this.photo(+arg) : this.album(); case 'music': return this.music(); case 'maps': return this.maps(); case 'rides': return this.rides(arg); case 'garage': return this.garage(); case 'bcash': return arg === 'to' ? this.payee() : arg ? this.pay(arg) : this.bcash(); case 'fitness': return this.fitness(); case 'weather': return this.weather(); case 'pets': return arg ? this.pet(arg) : this.pets(); default: return this.setup(); } }
