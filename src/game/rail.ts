@@ -40,7 +40,7 @@ export class Rail {
   readonly riders = new Riders(SIT);
   /** Draw them, the player's own coach first so that it is never the one left empty. */
   crowd(eye: { x: number; z: number }, dt: number, add: (c: CharView) => void) {
-    const R = this.ride; this.riders.begin(); if (R) this.riders.draw(R.line, R.k, R.c, this.trip(R.line, R.k), eye, dt, add);
+    const R = this.ride; this.riders.update(dt, this.g.player, TRAINS.map(({ line, k }) => ({ line, k, trip: this.trip(line, k) }))); this.riders.drawWalkers(eye, dt, add); this.riders.begin(); if (R) this.riders.draw(R.line, R.k, R.c, this.trip(R.line, R.k), eye, dt, add);
     for (const { line, k } of TRAINS) { const trip = this.trip(line, k); for (const c of [-1, 0, 1]) if (!R || R.line !== line || R.k !== k || R.c !== c) this.riders.draw(line, k, c, trip, eye, dt, add); }
   }
   /** Let the trains move on. Small differences from the city's clock are made up for little by little, so nothing jumps. */
@@ -103,7 +103,7 @@ export class Rail {
   }
   /** The closest free place to sit, or -1. */
   private free(R: Ride) { const taken = this.others(R); let best = -1, bd = 1.5; SEATS.forEach((s, n) => { const d = Math.hypot(s.x - R.x, s.z - R.z); if (d < bd && !taken.some((q) => Math.hypot(q.x - s.x, q.z - s.z) < 0.5)) { bd = d; best = n; } }); return best; }
-  private others(R: Ride) { const out: { x: number; z: number }[] = this.riders.on(R.line, R.k, R.c).map((q) => ({ x: q.x, z: q.z })); for (const r of this.g.net?.remotes.values() ?? []) { const w = r.rail; if (w && LINES[w[0]] === R.line && w[1] === R.k && w[2] === R.c) out.push({ x: w[3], z: w[4] }); } return out; }
+  private others(R: Ride) { const out: { x: number; z: number }[] = this.riders.on(R.line, R.k, R.c).flatMap((q) => [{ x: q.x, z: q.z }, { x: q.place.x, z: q.place.z }]); for (const r of this.g.net?.remotes.values() ?? []) { const w = r.rail; if (w && LINES[w[0]] === R.line && w[1] === R.k && w[2] === R.c) out.push({ x: w[3], z: w[4] }); } return out; }
   private machine(h: Halt): Panel {
     const g = this.g, l = h.line, buy = (n: number, price: number) => () => { if (profile.getState().tickets + n > 99) return 'You have plenty of tickets'; if (!spend(price, `${l.tag} ticket`)) { g.audio.ui('bad'); return 'Not enough money'; } profile.setState((s) => ({ tickets: s.tickets + n })); g.audio.ui('buy'); saveGame(); return n > 1 ? `${n} tickets are yours` : 'The ticket is yours'; };
     return { title: `${l.tag} ${nice(h.stop.name)}`, sub: () => { const n = profile.getState().tickets; return `One ticket takes you to any station. You have ${n || 'no'} ticket${n === 1 ? '' : 's'}.`; }, rows: () => [{ label: 'One ticket', price: money(TICKET), act: buy(1, TICKET) }, { label: 'Five tickets', price: money(FIVE), act: buy(5, FIVE) }, ...([1, -1] as const).filter((dir) => h.end !== dir).map((dir) => ({ label: `Next train to ${nice(this.last(l, dir))}`, price: this.when(h, dir), off: true }))] };
