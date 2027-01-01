@@ -30,7 +30,7 @@ export interface Person { id: string; name: string; look: Appearance; homes: Rec
 /** A key card for the hotel room of another player. */
 export interface RoomKey { owner: string; id: string; no: number; plus: boolean }
 export interface Contract { owner: string; biz: string; worker: string; share: number; jobs: number; earned: number; made: number; ownerName: string; workerName: string }
-export interface Ask { id: string; kind: 'visit' | 'job' | 'apply' | 'meet' | 'hug' | 'kiss' | 'hands' | 'cuddle' | 'smooch' | 'bed' | 'treat' | 'room' | 'knock'; from: string; name: string; home?: string; biz?: string; /** The food that is offered. */ k?: string; /** The hotel room it is about. */ hotel?: string; no?: number; share?: number; left: number }
+export interface Ask { id: string; kind: 'visit' | 'job' | 'apply' | 'meet' | 'hug' | 'kiss' | 'hands' | 'cuddle' | 'smooch' | 'bed' | 'treat' | 'room' | 'knock' | 'party'; from: string; name: string; home?: string; biz?: string; /** The food that is offered. */ k?: string; /** The hotel room it is about. */ hotel?: string; no?: number; share?: number; left: number }
 /** One private message. */
 export interface Text { from: string; text: string; at: number }
 /** What the city remembers for this player's phone. */
@@ -94,7 +94,7 @@ export class Remote {
 }
 
 export class Net {
-  on = false; me = ''; people = new Map<string, Person>(); remotes = new Map<string, Remote>(); staff: Contract[] = []; asks: Ask[] = []; /** Hotel rooms of others the player can go into, and who can come into theirs. */ keys: RoomKey[] = []; mates: string[] = []; status = ''; book = blank(); threads = new Map<string, Text[]>(); /** What has been said to everyone, also before the player joined. */ room: Said[] = []; /** The same, without the people the player has blocked. */ get spoken() { return spoken(this.room, this.book.blocked); }
+  on = false; me = ''; people = new Map<string, Person>(); remotes = new Map<string, Remote>(); staff: Contract[] = []; asks: Ask[] = []; /** Who is in the player's party, the leader first. */ party: string[] = []; /** Hotel rooms of others the player can go into, and who can come into theirs. */ keys: RoomKey[] = []; mates: string[] = []; status = ''; book = blank(); threads = new Map<string, Text[]>(); /** What has been said to everyone, also before the player joined. */ room: Said[] = []; /** The same, without the people the player has blocked. */ get spoken() { return spoken(this.room, this.book.blocked); }
   private ws: WebSocket | null = null; private url = ''; private sendT = 0; private meT = 0; private told = ''; private tries = 0; private retry = 0; private lastSent = ''; private fresh = false; private held: object | null = null; private keptAt = 0; private capped = 0;
   constructor(private g: Game) { setInterval(() => { if (this.on && document.hidden) this.state(); }, 1500); const away = () => { if (account.keep && this.on && g.mode !== 'title' && g.mode !== 'creator') { g.persist(); saveGame(); this.flush(); } }; addEventListener('pagehide', away); document.addEventListener('visibilitychange', () => { if (document.hidden) away(); }); }
   /** The room the player is in, named the way every player's game names it. */
@@ -120,7 +120,7 @@ export class Net {
   /** The city handed over the player's progress and money. After a short interruption the game carries on with what it has. */
   private unpack(m: any, again: boolean) {
     const key = `${m.you}@${this.city}`; let save = m.acct.save as Partial<Profile> | null; try { const u = JSON.parse(localStorage.getItem(UNSENT) || 'null'); if (u?.key === key && u.at > (m.acct.at || 0)) { save = u.s; this.held = u.s; } localStorage.removeItem(UNSENT); } catch { /* nothing was left over */ }
-    this.me = m.you; account.named = m.acct.named === true; if (!again) profile.setState(save ? mergeProfile(save) : { ...newProfile(), look: profile.getState().look }, true); teller.open(key, m.acct, (op) => this.send({ t: 'op', op }), (o, a) => this.heard(o, a)); account.keep = (p) => this.keep(p); this.told = ' '; if (again) saveGame();
+    this.me = m.you; this.party = []; account.named = m.acct.named === true; if (!again) profile.setState(save ? mergeProfile(save) : { ...newProfile(), look: profile.getState().look }, true); teller.open(key, m.acct, (op) => this.send({ t: 'op', op }), (o, a) => this.heard(o, a)); account.keep = (p) => this.keep(p); this.told = ' '; if (again) saveGame();
   }
   /** Progress goes to the city, at most every two seconds. Money and property are left out: the city already knows. */
   private keep(p: Profile) { const { cash: _c, bank: _b, properties: _p, paid: _d, wires: _w, ...s } = p; this.held = s; if (!this.on) { try { localStorage.setItem(UNSENT, JSON.stringify({ key: `${this.me}@${this.city}`, at: Date.now() + cityClock.skew, s })); } catch { /* storage blocked */ } } else if (clock() - this.keptAt > 2) this.flush(); }
@@ -150,9 +150,9 @@ export class Net {
   private saw(id: string, s: State) { const p = this.people.get(id); if (!p || id === this.me) return; let r = this.remotes.get(id); if (!r) this.remotes.set(id, (r = new Remote(this.g, id, p.name, p.look))); r.push(s); }
   private handle(m: any) {
     const g = this.g, H = g.hud; switch (m.t) {
-      case 'welcome': album.from(this.url); vault.from(this.url); this.me = m.you; this.room = m.room || []; for (const p of m.people) this.who(p); for (const [id, s] of m.states) this.saw(id, s); g.streets.slots(m.slots || []); g.tv.again(); g.syncClock(m.hour, true); this.tell(m.now); this.version(m.build); g.admin.welcome(m.rank || ''); g.speedster.welcome(m.flash); g.hero.welcome(m.cast); g.admin.sets(m.world); if (settings.getState().calm) this.send({ t: 'calm', on: true }); if (!teller.live) for (const w of pendingWires(this.city)) this.send({ t: 'wire', id: w.id, to: w.to, amount: w.amount }); break;
+      case 'welcome': album.from(this.url); vault.from(this.url); this.me = m.you; this.party = []; this.room = m.room || []; for (const p of m.people) this.who(p); for (const [id, s] of m.states) this.saw(id, s); g.streets.slots(m.slots || []); g.tv.again(); g.syncClock(m.hour, true); this.tell(m.now); this.version(m.build); g.admin.welcome(m.rank || ''); g.speedster.welcome(m.flash); g.hero.welcome(m.cast); g.admin.sets(m.world); if (settings.getState().calm) this.send({ t: 'calm', on: true }); if (!teller.live) for (const w of pendingWires(this.city)) this.send({ t: 'wire', id: w.id, to: w.to, amount: w.amount }); break;
       case 'person': { const old = this.people.get(m.p.id); this.who(m.p); g.life.repaint(m.p.id); if (m.p.id !== this.me && !!old?.on !== m.p.on) H.toast(m.p.on ? `${m.p.name} joined the city` : `${m.p.name} left the city`); break; }
-      case 'hit': g.company.hear(m); break; case 'greet': g.company.greet(m); break; case 'tie': g.company.tied(m); break; case 'bed': g.slumber.refused(); break; case 'treat': g.treats.heard(m); break; case 'passed': g.treats.passed(m); break; case 'pantry': g.hosts.asked(m); break; case 'served': g.hosts.served(m); break;
+      case 'party': this.party = m.members; break; case 'hit': g.company.hear(m); break; case 'greet': g.company.greet(m); break; case 'tie': g.company.tied(m); break; case 'bed': g.slumber.refused(); break; case 'treat': g.treats.heard(m); break; case 'passed': g.treats.passed(m); break; case 'pantry': g.hosts.asked(m); break; case 'served': g.hosts.served(m); break;
       case 's': for (const [id, s] of m.s) this.saw(id, s); break;
       case 'taken': if (m.home) g.flats.taken(m.home); else g.streets.hear(m); break;
       case 'w': case 'blow': case 'din': case 'anew': case 'slot': g.streets.hear(m); break;
