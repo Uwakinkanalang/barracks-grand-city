@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { money, pick, rand } from '../core/math';
-import { saveGame } from '../core/store';
+import { money, rand } from '../core/math';
+import { saveGame, settings } from '../core/store';
 import type { CharView } from '../render/characters';
 import { benchesOf, type Bench } from '../render/vehicles';
 import { groundHeight } from '../world/citymap';
@@ -40,6 +40,14 @@ function cartModel(c: { sign: string; color: string; food: string }) {
   return g;
 }
 
+/** Say a line out loud with the device's own voice, Filipino where it has one, and show it on screen. */
+function speak(g: Game, who: string, line: string) {
+  g.hud.say(who, line);
+  const S = typeof speechSynthesis === 'undefined' ? null : speechSynthesis, o = settings.getState(), volume = o.master * o.sfx; if (!S || volume <= 0) return;
+  const u = new SpeechSynthesisUtterance(line), voice = S.getVoices().find((v) => /^(fil|tl)\b/i.test(v.lang.replace('_', '-')));
+  u.lang = 'fil-PH'; if (voice) u.voice = voice; u.volume = Math.min(1, volume); u.pitch = rand(0.9, 1.2); S.speak(u);
+}
+
 export class Gigs {
   now: Shift | null = null;
   constructor(private g: Game) {}
@@ -64,7 +72,7 @@ export class Gigs {
     const g = this.g, s = this.now; if (!s) return; this.now = null; g.setObjective(null); if (s.serving) g.tasks.cancel();
     if (s.cart) { g.scene.remove(s.cart); s.cart.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) { m.geometry.dispose(); const t = m.material as THREE.MeshStandardMaterial; t.map?.dispose(); t.dispose(); } }); }
     if (s.car) { s.car.persistent = false; if (s.car !== g.player.vehicle) g.removeVehicle(s.car); }
-    saveGame(); if (!quiet) g.hud.toast(`Work finished. ${money(s.earned)} earned`, 'cash');
+    saveGame(); if (!quiet) g.hud.toast(s.earned ? `Work finished. ${money(s.earned)} earned` : 'Work finished. No fare or sale was completed, so there is no pay', 'cash');
   }
   private pay(n = 1) { const s = this.now!, v = Math.max(1, Math.round(wageAt('depot', 1, false) * GIGS[s.id].rate * rand(0.85, 1.15) * n)); earn(v); s.earned += v; this.g.audio.ui('buy'); this.g.hud.toast(`${money(v)} earned`, 'cash'); }
   private person(at: Spot, h = 0): Person { const who = new Npc('ped', at.x, at.z); who.rig.stance = 'move'; return { who, x: at.x, z: at.z, h }; }
@@ -102,7 +110,7 @@ export class Gigs {
   prompts(add: (k: 'interact' | 'job', t: string, a: () => void) => void) {
     const g = this.g, s = this.now, p = g.player; if (!s) return; add('job', 'Finish work', () => this.stop());
     const c = s.waiting; if (!s.cart || !c || s.serving || p.vehicle || Math.hypot(c.x - s.front.x, c.z - s.front.z) > 0.2 || Math.hypot(p.x - s.cart.position.x, p.z - s.cart.position.z) > 2.6) return;
-    add('interact', 'Serve the customer', () => { s.serving = true; g.tasks.start({ label: s.id === 'food' ? 'Fry and skewer in time' : 'Bag the pandesal in time', taps: 3, view: 0.75, pin: { x: p.x, z: p.z, h: Math.atan2(c.x - p.x, c.z - p.z), stance: 'work' }, done: () => { if (this.now !== s) return; s.serving = false; s.waiting = null; s.next = rand(3, 8); this.pay(); saveGame(); } }); });
+    add('interact', 'Serve the customer', () => { s.serving = true; g.tasks.start({ label: s.id === 'food' ? 'Fry and skewer in time' : 'Bag the pandesal in time', taps: 3, view: 0.75, pin: { x: p.x, z: p.z, h: Math.atan2(c.x - p.x, c.z - p.z), stance: 'work' }, done: () => { if (this.now !== s) return; s.serving = false; s.waiting = null; s.next = rand(3, 8); speak(g, 'Customer', 'Bayad po!'); this.pay(); saveGame(); } }); });
   }
   update(dt: number) {
     const g = this.g, s = this.now, p = g.player; if (!s) return;
@@ -128,7 +136,7 @@ export class Gigs {
     if (s.fares.some((f) => f.left)) return;
     if (Math.hypot(v.x - at.x, v.z - at.z) > 7.5 || Math.abs(v.speed) > 1.6) return;
     g.audio.door();
-    if (full) { this.alight(v); this.pay(s.aboard); s.aboard = 0; s.dest = null; saveGame(); } else { this.board(v, s.waiting!.who, s.waiting!); s.aboard++; s.waiting = null; g.hud.say('Passenger', pick(['Bayad po!', 'Para po sa tabi, mamaya.', 'Salamat, manong.', 'Dahan-dahan lang po.'])); }
+    if (full) { this.alight(v); speak(g, 'Passenger', s.id === 'jeepney' ? 'Para po!' : 'Para po! Bayad po.'); if (s.id !== 'jeepney') this.pay(s.aboard); s.aboard = 0; s.dest = null; saveGame(); } else { this.board(v, s.waiting!.who, s.waiting!); if (s.id === 'jeepney') this.pay(); s.aboard++; s.waiting = null; speak(g, 'Passenger', 'Bayad po!'); }
   }
   draw(dt: number, add: (v: CharView) => void) {
     const s = this.now; if (!s) return;
