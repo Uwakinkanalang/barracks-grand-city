@@ -141,3 +141,9 @@ body:not(.touch) .bars{left:auto;right:calc(22px + var(--sr));bottom:auto;top:ca
 body:not(.touch) .money{left:auto;right:calc(22px + var(--sr));top:calc(20px + var(--st));min-width:220px;box-sizing:border-box;text-align:right;justify-content:end;border-left:0;border-right:4px solid var(--amber)}
 body:not(.touch) .heat{top:calc(240px + var(--st))}body:not(.touch) .toasts{top:calc(240px + var(--st))}
 body:not(.touch) .goal{top:calc(248px + var(--st))}
+
+.party{display:none;position:absolute;left:calc(14px + var(--sl));top:38%;width:230px;pointer-events:auto;background:#101214e6;border-radius:8px;padding:8px;color:#fff;font-size:13px;z-index:5}.party.on{display:block}
+.party .fold{position:absolute;left:100%;top:0;background:#101214e6;color:#fff;border:0;border-radius:0 8px 8px 0;padding:8px 10px;white-space:nowrap;cursor:pointer}.party .mate{padding:4px 0;border-bottom:1px solid #ffffff22}.party .mate span{display:block;text-align:right}
+.party .mate i{display:block;position:relative;height:14px;background:#4a1712;border-radius:7px;overflow:hidden}.party .mate b{display:block;height:100%;background:#e0261c}.party .mate em{position:absolute;inset:0;text-align:center;font-size:11px;line-height:14px;font-style:normal}
+.party .quit{margin-top:6px;width:100%;background:#ffffff1f;color:#fff;border:0;border-radius:6px;padding:6px;cursor:pointer}
+body.phone-out .party{display:none}
