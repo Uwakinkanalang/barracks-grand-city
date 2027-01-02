@@ -154,7 +154,7 @@ export class Company {
     for (const r of l) { const b = pose(r.rig, r.tie); if (b?.role !== 'held') continue; const L = this.leader(b.with); if (!L) continue; const s = SEAT[b.style]; r.x = L.x + Math.sin(L.heading) * s.ahead; r.y = L.y; r.z = L.z + Math.cos(L.heading) * s.ahead; r.heading = L.heading + s.turn; r.rig.speed = 0; r.settle(dt); }
   }
   /** Step off to one side, whichever has room. */
-  private setDown(id: string) { const g = this.g, p = g.player, L = this.leader(id); if (!L) return; const c = Math.cos(L.heading), s = Math.sin(L.heading), side = g.phys.cast(L.x, L.y + 0.6, L.z, c, 0, -s, 1) >= 0 ? -0.8 : 0.8; p.x = L.x + c * side; p.z = L.z - s * side; p.y = L.y; p.prev.set(p.x, p.y, p.z); p.walk.place(p.x, p.y, p.z); }
+  private setDown(id: string) { const g = this.g, p = g.player, L = this.leader(id); if (!L) return; const c = Math.cos(L.heading), s = Math.sin(L.heading), side = g.phys.cast(L.x, L.y + 0.6, L.z, c, 0, -s, 1) >= 0 ? -0.8 : 0.8; p.setDownAt(L.x + c * side, L.y, L.z - s * side); }
   /** Line up everyone who hugs or kisses, from where they both really are. Every screen works this out for itself, so all of them show the same, however late the news comes in. */
   private couples(dt: number, l: Remote[]) {
     const g = this.g, p = g.player, me = g.net.me, all = new Map<string, Held>([[me, { x: p.pos?.x ?? p.x, y: p.pos?.y ?? p.y, z: p.pos?.z ?? p.z, heading: p.heading, rig: p.rig, look: p.look, tie: this.tie }]]); for (const r of l) if (!r.car && r.inst === g.net.here) all.set(r.id, r); const beat = (this.hearts -= dt) < 0; if (beat) this.hearts = 0.95;

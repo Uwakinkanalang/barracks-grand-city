@@ -94,6 +94,8 @@ export class Player implements CharView {
   /** Jump up at a given speed, and if asked along a set path for a while. */
   /** Flying as a hero. */ aloft = false; private aloftT = 0;
   launch(up: number, along?: { x: number; z: number; t: number }) { this.vy = up; this.coyote = 0; this.crouch = false; this.leap = along ? { ...along } : null; }
+  /** Stand somewhere at once, as after being carried. */
+  setDownAt(x: number, y: number, z: number) { this.x = x; this.y = y; this.z = z; this.prev.set(x, y, z); this.walk.place(x, y, z); }
   /** Fixed-rate movement through the character controller. */
   step(dt: number) {
     this.prev.set(this.x, this.y, this.z); this.reel = Math.max(0, this.reel - dt); this.shaken -= dt; this.tied = Math.max(0, this.tied - dt); const g = this.g, i = g.input, active = g.mode === 'play' && this.alive && !this.cheat.held && !this.tied && !g.feats?.rooted; if (g.feats?.rooted) this.wantJump = 0; if (this.vehicle) { const v = this.vehicle; this.x = v.x; this.y = v.y; this.z = v.z; this.speed = Math.abs(v.speed); this.prev.set(this.x, this.y, this.z); this.walk.park(v.x, v.y, v.z); return; }
