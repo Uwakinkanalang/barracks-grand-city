@@ -3,7 +3,7 @@ import { settings } from '../core/store';
 import type { Remote } from '../net/net';
 import type { Blow } from '../render/moves';
 import type { Look, Rig } from '../render/characters';
-import { HANDS_APART } from '../render/embrace';
+import { HANDS_APART, RIDE } from '../render/embrace';
 import { legsFor, standoff, together, type Hips } from '../render/kiss';
 import { WEAPONS } from './combat';
 import type { Game } from './game';
@@ -20,8 +20,6 @@ export type Greeting = 'hug' | 'kiss' | 'hands' | 'wave' | 'princess' | 'piggy' 
 export type Carry = 'princess' | 'piggy';
 /** Carrying, being carried, or waving, and with whom. */
 const bondOf = (tie: string) => { const m = /^(?:(carry|held)-(princess|piggy)|(wave)):(.+)$/.exec(tie); return m && { role: (m[1] || m[3]) as 'carry' | 'held' | 'wave', style: m[2] as Carry, with: m[4] }; };
-/** Where the carried one's hips are, in front of (or behind) the carrier, and how they are turned. */
-const SEAT = { princess: { ahead: 0.36, turn: Math.PI / 2 }, piggy: { ahead: -0.27, turn: 0 } };
 /** Where to stand for it, facing which way, and how many seconds that takes at least. `mx` and `mz` are the point halfway between them, and `sit` says who is sitting down, if anyone. */
 interface Meeting { kind: 'hug' | 'kiss'; with: string; x: number; z: number; h: number; mx?: number; mz?: number; sit?: 'me' | 'them' | 'both'; wait: number }
 /** The same, once it is known where exactly both of them will stand. */
@@ -144,14 +142,15 @@ export class Company {
     this.couples(dt, l); this.carrying(dt, l);
   }
   private waved = 0;
+  private scaleOf(id: string) { const g = this.g; return (id === g.net.me ? g.player.look?.scale : g.net.remotes.get(id)?.look.scale) || 1; }
   /** Where the player is while someone carries them. */
-  get carried() { const b = bondOf(this.tie); if (b?.role !== 'held') return null; const L = this.leader(b.with); if (!L) return null; const s = SEAT[b.style]; return { x: L.x + Math.sin(L.heading) * s.ahead, y: L.y, z: L.z + Math.cos(L.heading) * s.ahead, h: L.heading + s.turn }; }
+  get carried() { const b = bondOf(this.tie); if (b?.role !== 'held') return null; const L = this.leader(b.with); if (!L) return null; const s = RIDE[b.style]; this.g.player.rig.lift = s.up * this.scaleOf(b.with) / (this.g.player.look?.scale || 1); return { x: L.x + Math.sin(L.heading) * s.ahead, y: L.y, z: L.z + Math.cos(L.heading) * s.ahead, h: L.heading + s.turn }; }
   /** Pose carriers, riders and wavers. Every screen works this out from the ties. */
   private carrying(dt: number, l: Remote[]) {
     const g = this.g, p = g.player, mine = bondOf(this.tie); if (mine && (!p.alive || p.vehicle || p.stance === 'swim' || p.stance === 'down')) this.loose();
     const pose = (rig: Rig, tie: string) => { const b = bondOf(tie); rig.bear = b?.role === 'carry' ? b.style : null; rig.ride = b?.role === 'held' ? b.style : null; rig.waving = b?.role === 'wave'; return b; };
     const me = pose(p.rig, this.tie); if (me?.role === 'wave') { const r = g.net.remotes.get(me.with); if (r && p.speed < 0.2) p.heading = dampAngle(p.heading, Math.atan2(r.x - p.x, r.z - p.z), 10, dt); if ((this.waved += dt) > 2.5) this.loose(); } else this.waved = 0;
-    for (const r of l) { const b = pose(r.rig, r.tie); if (b?.role !== 'held') continue; const L = this.leader(b.with); if (!L) continue; const s = SEAT[b.style]; r.x = L.x + Math.sin(L.heading) * s.ahead; r.y = L.y; r.z = L.z + Math.cos(L.heading) * s.ahead; r.heading = L.heading + s.turn; r.rig.speed = 0; r.settle(dt); }
+    for (const r of l) { const b = pose(r.rig, r.tie); if (b?.role !== 'held') continue; const L = this.leader(b.with); if (!L) continue; const s = RIDE[b.style]; r.x = L.x + Math.sin(L.heading) * s.ahead; r.y = L.y; r.z = L.z + Math.cos(L.heading) * s.ahead; r.heading = L.heading + s.turn; r.rig.speed = 0; r.rig.lift = s.up * this.scaleOf(b.with) / r.look.scale; r.settle(dt); }
   }
   /** Step off to one side, whichever has room. */
   private setDown(id: string) { const g = this.g, p = g.player, L = this.leader(id); if (!L) return; const c = Math.cos(L.heading), s = Math.sin(L.heading), side = g.phys.cast(L.x, L.y + 0.6, L.z, c, 0, -s, 1) >= 0 ? -0.8 : 0.8; p.setDownAt(L.x + c * side, L.y, L.z - s * side); }
