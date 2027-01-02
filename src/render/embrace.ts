@@ -30,13 +30,15 @@ export function smooching(t: Float32Array, set: Set, time: number, side: 1 | -1)
 }
 /** One arm reaches out sideways to meet the other one's hand. `side` 1 is the left hand, -1 the right one. Both swing along with the same step. */
 export function clasping(t: Float32Array, side: 1 | -1, phase: number, moving: number) { grasp(t, side > 0 ? 0 : 1, [side * 0.262, 0.0, 0.03 + Math.sin(phase) * 0.07 * moving], [side * 0.5, -0.3, -1], [-0.05, 0, side * 0.32]); }
+/** Where the hips of someone carried are, measured from the feet of a carrier of normal height. */
+export const RIDE = { princess: { ahead: 0.36, turn: Math.PI / 2, up: 1.15, tilt: -0.9 }, piggy: { ahead: -0.27, turn: 0, up: 1.12, tilt: 0.2 } };
 /** The carrier's arms: in front under someone's back and knees, or behind under their thighs. */
 export function bearing(t: Float32Array, set: Set, style: 'princess' | 'piggy') {
-  if (style === 'princess') { set(1, -0.08); grasp(t, 0, [0.3, 0.1, 0.34], [1, -0.6, -0.4]); grasp(t, 1, [-0.3, 0.1, 0.34], [-1, -0.6, -0.4]); } else { set(1, 0.24); set(3, -0.15); grasp(t, 0, [0.23, -0.05, -0.22], [1, 0, -0.4]); grasp(t, 1, [-0.23, -0.05, -0.22], [-1, 0, -0.4]); }
+  if (style === 'princess') { set(1, -0.08); set(2, -0.04); grasp(t, 0, [0.3, 0.13, 0.36], [1, -0.7, -0.3]); lay(t, 0, [-0.5, 0, 1], [0, 1, 0]); grasp(t, 1, [-0.28, 0.3, 0.34], [-1, -0.7, -0.3]); lay(t, 1, [0.5, 0, 1], [0, 0.5, -1]); } else { set(1, 0.2); set(3, -0.14); grasp(t, 0, [0.27, 0.03, -0.08], [1, 0, -0.6]); grasp(t, 1, [-0.27, 0.03, -0.08], [-1, 0, -0.6]); }
 }
-/** The one who is carried. Gives back how far the whole body tips, and how far it is lifted. */
-export function riding(t: Float32Array, set: Set, style: 'princess' | 'piggy', time: number) {
-  const b = Math.sin(time * 1.5) * 0.012;
-  if (style === 'princess') { set(10, -0.45, 0, 0.04); set(13, -0.6, 0, -0.04); set(11, 1.15); set(14, 1.3); set(1, 0.2 + b); set(3, 0.3, 0.3); set(4, -1.5, 0, -0.35); set(5, -0.8); set(7, -0.5, 0, 0.1); set(8, -1.2); return { tilt: -1.05, y: 0.15 }; }
-  set(10, -1.35, 0, 0.45); set(13, -1.35, 0, -0.45); set(11, 1.4); set(14, 1.4); set(1, 0.1 + b); set(3, -0.15, 0.2); grasp(t, 0, [0.15, 0.4, 0.36], [1, -0.4, -0.2]); grasp(t, 1, [-0.15, 0.4, 0.36], [-1, -0.4, -0.2]); return { tilt: 0.2, y: 0.2 };
+/** The one who is carried. `lift` is the height of their hips. Gives back how far the body tips about the hips, and how far it is lifted. */
+export function riding(t: Float32Array, set: Set, style: 'princess' | 'piggy', time: number, lift: number) {
+  const b = Math.sin(time * 1.5) * 0.012, q = { tilt: RIDE[style].tilt, y: lift - 0.95 };
+  if (style === 'princess') { set(10, -0.62, 0, 0.03); set(13, -0.7, 0, -0.03); set(11, 1.25); set(14, 1.35); set(12, 0.3); set(15, 0.3); set(1, 0.18 + b); set(2, 0.1); set(3, 0.35, 0.35); grasp(t, 0, [0.3, 0.36, 0.18], [1, -0.6, -0.2]); grasp(t, 1, [-0.04, 0.12, 0.2], [-1, -0.4, -0.2]); return q; }
+  set(10, -1.35, 0, 0.5); set(13, -1.35, 0, -0.5); set(11, 1.45); set(14, 1.45); set(12, 0.3); set(15, 0.3); set(1, 0.08 + b); set(3, -0.12, 0.25); grasp(t, 0, [0.12, 0.34, 0.4], [1, -0.4, -0.2]); grasp(t, 1, [-0.12, 0.34, 0.4], [-1, -0.4, -0.2]); return q;
 }
