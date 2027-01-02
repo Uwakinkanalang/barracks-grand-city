@@ -1,8 +1,7 @@
 import * as THREE from 'three';
 import { makeCanvas } from '../render/textures';
 import { U } from '../render/shared';
-import { account } from '../net/account';
-import { profile, settings } from '../core/store';
+import { account, profile, settings } from '../core/store';
 import type { Game } from './game';
 
 interface Plate { id: string; mesh: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>; g: CanvasRenderingContext2D; text: string }
