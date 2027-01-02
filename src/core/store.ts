@@ -35,6 +35,12 @@ export interface Profile {
   bank: number;
   health: number;
   armor: number;
+  /** How full and how clean the player is, and how full each pet is, from 0 to 100. */
+  food: number;
+  clean: number;
+  petFood: Record<string, number>;
+  /** The real moment those were last worked out. */
+  needsAt: number;
   weapons: Partial<Record<WeaponId, WeaponState>>;
   weapon: WeaponId;
   look: Appearance;
@@ -98,7 +104,7 @@ export interface PhonePrefs { wall: number; /** A photo taken with the phone, us
 
 export const newProfile = (): Profile => ({
   started: false,
-  cash: 250, bank: 1200, health: 100, armor: 0,
+  cash: 250, bank: 1200, health: 100, armor: 0, food: 100, clean: 100, petFood: {}, needsAt: 0,
   weapons: { fists: { mag: 0, ammo: 0 }, blade: { mag: 0, ammo: 0 } }, weapon: 'fists',
   look: { gender: 0, skin: '#a9744f', hair: 1, hairColor: '#1b1512', outfit: 'fatigue', accessory: 0 },
   outfits: ['fatigue', 'street'],
@@ -136,6 +142,9 @@ export function mergeProfile(raw: Partial<Profile> | null): Profile {
   if (typeof p.stay?.id !== 'string' || !Number.isFinite(p.stay.till)) p.stay = null; else p.stay = { id: p.stay.id, till: p.stay.till, ...(Number.isInteger(p.stay.no) && p.stay.no! > 200 ? { no: p.stay.no } : {}), ...(p.stay.plus === true ? { plus: true } : {}) }; p.tickets = Math.max(0, Math.min(99, Math.floor(Number(p.tickets) || 0))); p.bag = stock(p.bag); for (const k of ['properties', 'hiring', 'homes'] as const) if (!p[k] || typeof p[k] !== 'object') p[k] = {} as never; p.pets = cleanPets(p.pets, p.homes);
   if (!Array.isArray(p.paid)) p.paid = []; if (!Array.isArray(p.ledger)) p.ledger = []; p.wires = Array.isArray(p.wires) ? p.wires.filter((w) => w && typeof w.id === 'string' && typeof w.to === 'string' && w.amount > 0) : [];
   for (const k of ['power', 'stamina', 'grit', 'focus'] as const) p.fit[k] = Number.isFinite(p.fit[k]) ? Math.min(100, Math.max(0, p.fit[k])) : 0;
+  for (const k of ['food', 'clean'] as const) p[k] = Number.isFinite(p[k]) ? Math.min(100, Math.max(0, p[k])) : 100;
+  if (!Number.isFinite(p.needsAt) || p.needsAt < 0) p.needsAt = 0;
+  p.petFood = p.petFood && typeof p.petFood === 'object' ? { ...p.petFood } : {};
   if (!Number.isFinite(p.cash) || p.cash < 0) p.cash = 0;
   if (!Number.isFinite(p.bank) || p.bank < 0) p.bank = 0;
   for (const id of ['fists', 'blade'] as const) if (!p.weapons?.[id]) p.weapons = { ...p.weapons, [id]: { mag: 0, ammo: 0 } };
