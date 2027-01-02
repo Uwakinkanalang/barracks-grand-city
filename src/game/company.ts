@@ -16,7 +16,12 @@ export { HANDS_APART };
 /** A blow as it travels between players: who, with what, how hard, which way, and what it does to their balance. */
 export interface Struck { from: string; to: string; w: string; d: number; x: number; z: number; push: number; lift: number; stun: number }
 /** What two people can do together if both want it. */
-export type Greeting = 'hug' | 'kiss' | 'hands';
+export type Greeting = 'hug' | 'kiss' | 'hands' | 'wave' | 'princess' | 'piggy' | 'askprincess' | 'askpiggy';
+export type Carry = 'princess' | 'piggy';
+/** Carrying, being carried, or waving, and with whom. */
+const bondOf = (tie: string) => { const m = /^(?:(carry|held)-(princess|piggy)|(wave)):(.+)$/.exec(tie); return m && { role: (m[1] || m[3]) as 'carry' | 'held' | 'wave', style: m[2] as Carry, with: m[4] }; };
+/** Where the carried one's hips are, in front of (or behind) the carrier, and how they are turned. */
+const SEAT = { princess: { ahead: 0.36, turn: Math.PI / 2 }, piggy: { ahead: -0.27, turn: 0 } };
 /** Where to stand for it, facing which way, and how many seconds that takes at least. `mx` and `mz` are the point halfway between them, and `sit` says who is sitting down, if anyone. */
 interface Meeting { kind: 'hug' | 'kiss'; with: string; x: number; z: number; h: number; mx?: number; mz?: number; sit?: 'me' | 'them' | 'both'; wait: number }
 /** The same, once it is known where exactly both of them will stand. */
@@ -31,7 +36,7 @@ const HUG = 0.15;
 const THERE = { mine: 0.12, theirs: 0.3, turn: 0.4, /** Next to a chair, which keeps feet further off than someone who bends over needs to be. */ chair: 0.34 };
 /** Seconds to wait for someone whose device is slow before giving up. */
 const PATIENCE = 6;
-const KINDS: { kind: Greeting; label: string; note: string }[] = [{ kind: 'hug', label: 'Hug', note: 'A warm one' }, { kind: 'kiss', label: 'Kiss', note: 'A quick one' }, { kind: 'hands', label: 'Hold hands', note: 'You lead, they walk along beside you' }];
+const KINDS: { kind: Greeting; label: string; note: string }[] = [{ kind: 'wave', label: 'Wave', note: 'A friendly hello' }, { kind: 'princess', label: 'Carry in your arms', note: 'Princess carry' }, { kind: 'piggy', label: 'Give a piggyback', note: 'They ride on your back' }, { kind: 'askprincess', label: 'Ask to be carried', note: 'Princess carry' }, { kind: 'askpiggy', label: 'Ask for a piggyback', note: 'You ride on their back' }, { kind: 'hug', label: 'Hug', note: 'A warm one' }, { kind: 'kiss', label: 'Kiss', note: 'A quick one' }, { kind: 'hands', label: 'Hold hands', note: 'You lead, they walk along beside you' }];
 /** What someone can be doing and still be greeted. */
 const FREE = new Set(['move', 'phone', 'talk']);
 /** Sitting down, someone can only be offered food. */
@@ -83,7 +88,7 @@ export class Company {
     for (const r of g.net.remotes.values()) { const d = Math.hypot(r.x - p.x, r.z - p.z); if (d < bd && !r.car && r.hp !== 0 && r.inst === g.net.here && (FREE.has(r.rig.stance) || (seated && AT_TABLE.has(r.rig.stance))) && !r.tie.startsWith('seat:') && !this.foe(r) && Math.abs(r.y - p.y) < 1.5) { bd = d; b = r; } } return b;
   }
   prompts(add: (key: Prompt['key'], text: string, act: () => void) => void, taken: (k: 'interact' | 'job') => boolean) {
-    const g = this.g, key = !taken('interact') ? 'interact' : !taken('job') ? 'job' : null; if (!key) return; if (this.linked) return add(key, `Let go of ${g.net.nameOf(this.led || this.tie.slice(5))}`, () => this.loose()); const r = this.close(true); if (r) r.rig.stance === 'recline' || (AT_TABLE.has(r.rig.stance) && r.rig.eating) ? add(key, `Offer ${r.name} food`, () => g.menus.panel(g.treats.menu(r))) : add(key, `Greet ${r.name}`, () => g.menus.panel(this.options(r)));
+    const g = this.g, key = !taken('interact') ? 'interact' : !taken('job') ? 'job' : null; if (!key) return; const bond = bondOf(this.tie); if (bond && bond.role !== 'wave') return add(key, bond.role === 'carry' ? `Put ${g.net.nameOf(bond.with)} down` : 'Get down', () => this.loose()); if (this.linked) return add(key, `Let go of ${g.net.nameOf(this.led || this.tie.slice(5))}`, () => this.loose()); const r = this.close(true); if (r) r.rig.stance === 'recline' || (AT_TABLE.has(r.rig.stance) && r.rig.eating) ? add(key, `Offer ${r.name} food`, () => g.menus.panel(g.treats.menu(r))) : add(key, `Greet ${r.name}`, () => g.menus.panel(this.options(r)));
   }
   private options(r: Remote): Panel { const g = this.g; return { title: `Greet ${r.name}`, sub: 'It only happens if they accept.', rows: () => (g.net.party.includes(r.id) ? [] : [{ label: 'Invite to party', note: 'Party members cannot hurt each other', act: () => { g.net.send({ t: 'party', to: r.id }); g.menus.close(); } }]).concat(KINDS.filter((k) => k.kind === 'kiss' || !AT_TABLE.has(r.rig.stance)).map((k) => ({ label: k.label, note: k.note, act: () => { g.net.send({ t: 'greet', to: r.id, kind: k.kind }); g.menus.close(); } }))).concat({ label: 'Offer food', note: 'From your bag, or the plate in your hands', act: () => g.menus.panel(g.treats.menu(r)) }) }; }
   /** Both said yes: walk up to each other. */
@@ -105,7 +110,7 @@ export class Company {
   }
   /** The city says who holds whose hand, or who sits where. */
   tied(m: { tie?: string; led?: string }) {
-    const g = this.g, N = g.net; if (m.tie !== undefined && m.tie !== this.tie) { const was = this.tie; this.tie = m.tie; this.spot = null; this.sides.delete(''); if (was.startsWith('hand:') && !m.tie) g.hud.toast(`${N.nameOf(was.slice(5))} let go`); if (this.hand) { g.tasks.cancel(); g.hud.toast(`You are holding hands with ${N.nameOf(m.tie.slice(5))}`, 'good'); } if (m.tie.startsWith('seat:')) this.seated(m.tie); else if (was.startsWith('seat:')) g.player.alight(); if (m.tie.startsWith('bed:')) g.slumber.tied(was); const old = pairOf(was), now = pairOf(m.tie); if (old && !now) { this.meeting = null; if (this.holding) g.tasks.cancel(); else if (g.player.rig.stance === 'lounge') g.hud.toast(`${N.nameOf(old.with)} let go`); } if (now && g.player.rig.stance === 'lounge') g.hud.toast(`${N.nameOf(now.with)} is kissing you`, 'good'); }
+    const g = this.g, N = g.net; if (m.tie !== undefined && m.tie !== this.tie) { const was = this.tie; if (bondOf(was)?.role === 'held') this.setDown(bondOf(was)!.with); this.tie = m.tie; this.spot = null; this.sides.delete(''); if (was.startsWith('hand:') && !m.tie) g.hud.toast(`${N.nameOf(was.slice(5))} let go`); if (this.hand) { g.tasks.cancel(); g.hud.toast(`You are holding hands with ${N.nameOf(m.tie.slice(5))}`, 'good'); } if (m.tie.startsWith('seat:')) this.seated(m.tie); else if (was.startsWith('seat:')) g.player.alight(); if (m.tie.startsWith('bed:')) g.slumber.tied(was); const old = pairOf(was), now = pairOf(m.tie); if (old && !now) { this.meeting = null; if (this.holding) g.tasks.cancel(); else if (g.player.rig.stance === 'lounge') g.hud.toast(`${N.nameOf(old.with)} let go`); } if (now && g.player.rig.stance === 'lounge') g.hud.toast(`${N.nameOf(now.with)} is kissing you`, 'good'); }
     if (m.led !== undefined && m.led !== this.led) { const was = this.led; this.led = m.led; if (was && !m.led) g.hud.toast(`${N.nameOf(was)} let go`); if (m.led) g.hud.toast(`You are holding hands with ${N.nameOf(m.led)}. Lead the way`, 'good'); }
   }
   /** The city found the player a seat. */
@@ -116,7 +121,7 @@ export class Company {
     for (const r of N.remotes.values()) { const d = Math.hypot(r.x - p.x, r.z - p.z); if (d < bd && r.inst === N.here && !r.car && !r.tie && r.rig.stance === 'lounge') { b = r; bd = d; } } const r = b; return r && { text: `Kiss ${r.name}`, act: () => N.send({ t: 'greet', to: r.id, kind: 'kiss' }) };
   }
   /** Let go of whatever holds the player to someone else. */
-  loose() { if (!this.tie && !this.led) return; this.tie = this.led = ''; this.spot = null; this.sides.delete(''); this.g.net.send({ t: 'loose' }); }
+  loose() { if (!this.tie && !this.led) return; const b = bondOf(this.tie); if (b?.role === 'held') this.setDown(b.with); this.tie = this.led = ''; this.spot = null; this.sides.delete(''); this.g.net.send({ t: 'loose' }); }
   /** Nobody is around any more. */
   reset() { this.tie = this.led = ''; this.spot = null; this.meeting = null; this.holding = false; this.sides.clear(); this.rivals.clear(); this.g.player.stroll = null; }
   /** The place at someone's left side, or behind them where there is no room for two. */
@@ -136,8 +141,20 @@ export class Company {
   arrange(dt: number) {
     const g = this.g, p = g.player, l = [...g.net.remotes.values()]; if (this.linked && (!p.alive || p.vehicle || p.stance === 'swim' || p.stance === 'down')) this.loose(); p.rig.clasp = this.hand && this.spot?.near ? -1 : 0; for (const r of l) if (!r.tie.startsWith('hand:')) r.rig.clasp = 0; if (this.hand && this.spot?.near) { const L = this.leader(this.tie.slice(5)); if (L) L.rig.clasp = 1; }
     for (const id of this.sides.keys()) if (id && !g.net.remotes.get(id)?.tie.startsWith('hand:')) this.sides.delete(id); for (const r of l) if (r.tie.startsWith('hand:') && !r.car) { this.place(r, dt); r.settle(dt); }
-    this.couples(dt, l);
+    this.couples(dt, l); this.carrying(dt, l);
   }
+  private waved = 0;
+  /** Where the player is while someone carries them. */
+  get carried() { const b = bondOf(this.tie); if (b?.role !== 'held') return null; const L = this.leader(b.with); if (!L) return null; const s = SEAT[b.style]; return { x: L.x + Math.sin(L.heading) * s.ahead, y: L.y, z: L.z + Math.cos(L.heading) * s.ahead, h: L.heading + s.turn }; }
+  /** Pose carriers, riders and wavers. Every screen works this out from the ties. */
+  private carrying(dt: number, l: Remote[]) {
+    const g = this.g, p = g.player, mine = bondOf(this.tie); if (mine && (!p.alive || p.vehicle || p.stance === 'swim' || p.stance === 'down')) this.loose();
+    const pose = (rig: Rig, tie: string) => { const b = bondOf(tie); rig.bear = b?.role === 'carry' ? b.style : null; rig.ride = b?.role === 'held' ? b.style : null; rig.waving = b?.role === 'wave'; return b; };
+    const me = pose(p.rig, this.tie); if (me?.role === 'wave') { const r = g.net.remotes.get(me.with); if (r && p.speed < 0.2) p.heading = dampAngle(p.heading, Math.atan2(r.x - p.x, r.z - p.z), 10, dt); if ((this.waved += dt) > 2.5) this.loose(); } else this.waved = 0;
+    for (const r of l) { const b = pose(r.rig, r.tie); if (b?.role !== 'held') continue; const L = this.leader(b.with); if (!L) continue; const s = SEAT[b.style]; r.x = L.x + Math.sin(L.heading) * s.ahead; r.y = L.y; r.z = L.z + Math.cos(L.heading) * s.ahead; r.heading = L.heading + s.turn; r.rig.speed = 0; r.settle(dt); }
+  }
+  /** Step off to one side, whichever has room. */
+  private setDown(id: string) { const g = this.g, p = g.player, L = this.leader(id); if (!L) return; const c = Math.cos(L.heading), s = Math.sin(L.heading), side = g.phys.cast(L.x, L.y + 0.6, L.z, c, 0, -s, 1) >= 0 ? -0.8 : 0.8; p.x = L.x + c * side; p.z = L.z - s * side; p.y = L.y; p.prev.set(p.x, p.y, p.z); p.walk.place(p.x, p.y, p.z); }
   /** Line up everyone who hugs or kisses, from where they both really are. Every screen works this out for itself, so all of them show the same, however late the news comes in. */
   private couples(dt: number, l: Remote[]) {
     const g = this.g, p = g.player, me = g.net.me, all = new Map<string, Held>([[me, { x: p.pos?.x ?? p.x, y: p.pos?.y ?? p.y, z: p.pos?.z ?? p.z, heading: p.heading, rig: p.rig, look: p.look, tie: this.tie }]]); for (const r of l) if (!r.car && r.inst === g.net.here) all.set(r.id, r); const beat = (this.hearts -= dt) < 0; if (beat) this.hearts = 0.95;
