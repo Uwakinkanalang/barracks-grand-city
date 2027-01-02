@@ -1,3 +1,4 @@
+import './game/hotdogStall';
 import '@fontsource/big-shoulders-stencil-display/800';
 import '@fontsource/big-shoulders-stencil-display/700';
 import '@fontsource/barlow-condensed/500.css';
