@@ -75,7 +75,7 @@ export class Player implements CharView {
   bind(s: number) { this.callOff(); this.stroll = null; this.g.company.loose(); this.g.fight.stop(); this.tied = Math.max(this.tied, s); this.rope = this.clung = this.leap = this.bolt = this.comet = null; this.aloft = false; }
   /** Take a blow from another player, who stands at `fx`, `fz`. */
   struck(m: { w: string; d: number; x: number; z: number; push: number; lift: number; stun: number }, fx: number, fz: number) {
-    if (!this.alive || this.g.mode !== 'play' || this.vehicle || this.interior) return; this.hurt(m.d, fx, fz, true); if (!this.alive || this.aboard || this.g.rail.ride || !m.stun) return; this.g.fight.heat = Math.max(this.g.fight.heat, 4); if (this.shaken > 0 || this.stance === 'swim') return;
+    if (!this.alive || this.g.mode !== 'play' || this.vehicle || this.interior) return; this.hurt(m.d, fx, fz, true); if (!this.alive || this.aboard || this.g.rail.ride || !m.stun) return; this.g.fight.heat = Math.max(this.g.fight.heat, 4); if (this.shaken > 0 || this.stance === 'swim' || this.g.company.carried) return; // a bump does not knock someone out of another's arms
     this.callOff(); this.stroll = null; this.g.company.loose(); this.g.fight.stop(); this.comet = null; this.vx = m.x * m.push; this.vz = m.z * m.push; if (m.lift > 2.5 || this.stance === 'air') { this.tumble(0.9); this.vy = clamp(m.lift, 2.6, 11); this.shaken = 2.2; this.blown = m.w === 'gust'; return; } if (this.stance !== 'ground') return;
     this.reel = Math.min(0.6, m.stun); this.shaken = this.reel + 0.5; this.heading = Math.atan2(-m.x, -m.z); this.rig.play(REEL[Math.random() < 0.5 ? 0 : 1], 0.5 / Math.max(0.3, this.reel));
   }
