@@ -39,6 +39,6 @@ export function bearing(t: Float32Array, set: Set, style: 'princess' | 'piggy') 
 /** The one who is carried. `lift` is the height of their hips. Gives back how far the body tips about the hips, and how far it is lifted. */
 export function riding(t: Float32Array, set: Set, style: 'princess' | 'piggy', time: number, lift: number) {
   const b = Math.sin(time * 1.5) * 0.012, q = { tilt: RIDE[style].tilt, y: lift - 0.95 };
-  if (style === 'princess') { set(10, -0.62, 0, 0.03); set(13, -0.7, 0, -0.03); set(11, 1.25); set(14, 1.35); set(12, 0.3); set(15, 0.3); set(1, 0.18 + b); set(2, 0.1); set(3, 0.35, 0.35); grasp(t, 0, [0.3, 0.36, 0.18], [1, -0.6, -0.2]); grasp(t, 1, [-0.04, 0.12, 0.2], [-1, -0.4, -0.2]); return q; }
+  if (style === 'princess') { set(10, -0.62, 0, 0.03); set(13, -0.7, 0, -0.03); set(11, 1.25); set(14, 1.35); set(12, 0.3); set(15, 0.3); set(1, 0.18 + b); set(2, 0.1); set(3, 0.35, 0.35); /* this arm goes over the carrier's shoulder, with the hand behind their back */ grasp(t, 0, [0.49, 0.23, 0.26], [0, 0.85, 0.6]); lay(t, 0, [0, -0.78, 0.62], [-1, 0, 0]); grasp(t, 1, [-0.04, 0.12, 0.2], [-1, -0.4, -0.2]); return q; }
   set(10, -1.35, 0, 0.5); set(13, -1.35, 0, -0.5); set(11, 1.45); set(14, 1.45); set(12, 0.3); set(15, 0.3); set(1, 0.08 + b); set(3, -0.12, 0.25); grasp(t, 0, [0.12, 0.34, 0.4], [1, -0.4, -0.2]); grasp(t, 1, [-0.12, 0.34, 0.4], [-1, -0.4, -0.2]); return q;
 }
