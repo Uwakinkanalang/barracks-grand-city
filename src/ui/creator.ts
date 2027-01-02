@@ -1,7 +1,7 @@
 import { account, profile, settings, type Appearance } from '../core/store';
 import { partAt } from '../game/mirror';
 import type { Game } from '../game/game';
-import { ACC_NAMES, HAIR_COLORS, HAIR_NAMES, accessorize, dress, star, wardrobeOf } from '../render/characters';
+import { ACC_NAMES, hasAccessory, HAIR_COLORS, HAIR_NAMES, accessorize, dress, star, wardrobeOf } from '../render/characters';
 import { BODY, EYE_COLORS, SLIDERS, buildOf, plain } from '../render/faces';
 import { FIGURE, GROUPS, TONES, chance, type Part, type Tab } from './parts';
 
@@ -40,7 +40,7 @@ export function creator(g: Game, go: () => void, back: () => void) {
       which(); pick('', [['Faces', part === 'faces', () => open('face')], ...GROUPS.map((q): [string, boolean, () => void] => [q.name, part === q.id, () => open('face', q.id)])]); const q = GROUPS.find((x) => x.id === part);
       if (!q) faces(); else { title(q.name); none = dials(q.dials, (id) => face()[1 + SLIDERS.indexOf(id as never)], (id, v) => { const f = face(); f[1 + SLIDERS.indexOf(id as never)] = v; shape(f, false); }, () => { const f = face(); for (const [id] of q.dials) f[1 + SLIDERS.indexOf(id)] = 0; shape(f, true); }); } if (!q || q.id === 'eyes') colors('Eye color', EYE_COLORS, L.eyes, (c) => set({ eyes: c }));
     } else if (tab === 'hair') { which(); pick('Hair', HAIR_NAMES.map((n, i) => [n, L.hair === i, () => set({ hair: i })])); colors('Hair color', HAIR_COLORS, L.hairColor, (c) => set({ hairColor: c })); }
-    else { pick('Outfit', wardrobeOf(profile.getState()).map((o) => [o.name, L.outfit === o.id, () => set(dress(L, o.id))])); pick('Accessories', ACC_NAMES.map((n, i) => [n, !!(L.accessory & (1 << i)), () => set({ accessory: accessorize(L.accessory, i) })])); }
+    else { pick('Outfit', wardrobeOf(profile.getState()).map((o) => [o.name, L.outfit === o.id, () => set(dress(L, o.id))])); pick('Accessories', ACC_NAMES.flatMap((n, i) => (hasAccessory(profile.getState(), i) ? [[n, !!(L.accessory & (1 << i)), () => set({ accessory: accessorize(L.accessory, i) })] as [string, boolean, () => void]] : []))); }
     const more = h('<div class="more"></div>'), dice = h(`<button class="btn alt small cut">${WORD[tab]}</button>`); dice.onclick = () => { const was = look(); set(chance(tab, was, wardrobeOf(profile.getState()).map((o) => o.id)), true); undo = was; draw(); }; if (!own || tab === 'clothes') more.append(dice); if (undo) { const b = h('<button class="btn alt small cut">Undo</button>'), was = undo; b.onclick = () => { profile.setState({ look: was }); set({}); }; more.append(b); } if (none) more.append(none); body.append(more);
     body.scrollTop = top ? 0 : sc; if (had >= 0) body.querySelectorAll<HTMLElement>('button,input')[had]?.focus({ preventScroll: true });
   };
