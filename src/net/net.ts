@@ -30,7 +30,7 @@ export interface Person { id: string; name: string; look: Appearance; homes: Rec
 /** A key card for the hotel room of another player. */
 export interface RoomKey { owner: string; id: string; no: number; plus: boolean }
 export interface Contract { owner: string; biz: string; worker: string; share: number; jobs: number; earned: number; made: number; ownerName: string; workerName: string }
-export interface Ask { id: string; kind: 'visit' | 'job' | 'apply' | 'meet' | 'hug' | 'kiss' | 'hands' | 'cuddle' | 'smooch' | 'bed' | 'treat' | 'room' | 'knock' | 'party'; from: string; name: string; home?: string; biz?: string; /** The food that is offered. */ k?: string; /** The hotel room it is about. */ hotel?: string; no?: number; share?: number; left: number }
+export interface Ask { id: string; kind: 'visit' | 'job' | 'apply' | 'meet' | 'hug' | 'kiss' | 'hands' | 'wave' | 'princess' | 'piggy' | 'askprincess' | 'askpiggy' | 'cuddle' | 'smooch' | 'bed' | 'treat' | 'room' | 'knock' | 'party'; from: string; name: string; home?: string; biz?: string; /** The food that is offered. */ k?: string; /** The hotel room it is about. */ hotel?: string; no?: number; share?: number; left: number }
 /** One private message. */
 export interface Text { from: string; text: string; at: number }
 /** What the city remembers for this player's phone. */
