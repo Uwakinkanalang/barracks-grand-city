@@ -151,3 +151,6 @@ body.phone-out .party{display:none}
 .money .needs{grid-column:1/-1;display:flex;gap:8px;justify-content:flex-end;margin-top:4px}.needs i{display:grid;place-items:center;width:34px;height:34px;border-radius:50%;font-style:normal;font-size:15px;background:radial-gradient(#101214 56%,transparent 58%),conic-gradient(var(--c) calc(var(--v,100) * 1%),#ffffff26 0)}
 .needs i:nth-child(1){--c:#4fd16b}.needs i:nth-child(2){--c:#4fb3ff}.needs i:nth-child(3){--c:#ffb020}.needs i.low{--c:#ff4d3d}
 body:not(.touch) .bars{top:calc(222px + var(--st))}body:not(.touch) .gun{top:calc(152px + var(--st))}body:not(.touch) .heat{top:calc(284px + var(--st))}body:not(.touch) .toasts{top:calc(284px + var(--st))}
+
+/* health and stamina are rings with the rest, so only armour keeps a bar */
+.bars .hp,.bars .st{display:none}.needs i:nth-child(1){--c:#ff4d4d}.needs i:nth-child(2){--c:#ffd23f}.needs i:nth-child(3){--c:#4fd16b}.needs i:nth-child(4){--c:#4fb3ff}.needs i:nth-child(5){--c:#ffb020}.needs i.low{--c:#ff4d3d;animation:needlow 1s infinite alternate}@keyframes needlow{to{opacity:.45}}
