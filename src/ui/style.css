@@ -154,3 +154,12 @@ body:not(.touch) .bars{top:calc(222px + var(--st))}body:not(.touch) .gun{top:cal
 
 /* health and stamina are rings with the rest, so only armour keeps a bar */
 .bars .hp,.bars .st{display:none}.needs i:nth-child(1){--c:#ff4d4d}.needs i:nth-child(2){--c:#ffd23f}.needs i:nth-child(3){--c:#4fd16b}.needs i:nth-child(4){--c:#4fb3ff}.needs i:nth-child(5){--c:#ffb020}.needs i.low{--c:#ff4d3d;animation:needlow 1s infinite alternate}@keyframes needlow{to{opacity:.45}}
+
+/* the bank: two groups of four big buttons */
+.panel.bank{width:min(520px,calc(100vw - 28px))}.bank .wal{justify-content:space-between;font-size:20px}
+.bank .rows{grid-template-columns:repeat(4,1fr);gap:8px;padding:12px 18px}
+.bank .row{display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;min-height:62px;padding:6px;background:#ffffff14;border-radius:8px}
+.bank .row>i,.bank .row .pr,.bank .row small:empty{display:none}
+.bank .row.head,.bank .row:not(.head):has(small){grid-column:auto}.bank .row.head{grid-column:1/-1;min-height:0;align-items:flex-start;background:none;opacity:1;padding:6px 0 0;color:var(--amber);cursor:default}
+@media (max-width:420px){.bank .rows{grid-template-columns:repeat(2,1fr)}}
+.bank .amount{display:flex;gap:8px;padding:12px 18px 0}.bank .amount input{flex:1;min-width:0;font:600 20px var(--ui);color:var(--bone);background:#00000059;border:2px solid #ffffff33;border-radius:8px;padding:8px 12px}.bank .amount input:focus{border-color:var(--amber);outline:0}
